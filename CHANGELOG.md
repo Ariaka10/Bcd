@@ -2,81 +2,39 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
-## [1.7.11] — 2026-11-30
+## [1.7.11] — 2026-11-30 · Rodage sur le PC de l'école (versions 1.7.6 à 1.7.11)
 
-### Ajouté
-- **Import des élèves sans colonne « Classe » : une classe par niveau**. Nouvelle case « Une classe par niveau » :
-  les élèves sont rangés d'après la colonne « Niveau » (PS, MS, GS, CP… ; « MOYENNE SECTION » devient « MS »).
-  Les classes manquantes sont créées, à renommer ensuite si besoin. Sans cette case ni classe de destination,
-  le message d'erreur propose maintenant cette solution.
-- **Usagers en grille** : boutons « ☰ Liste » / « ▦ Grille ». La grille montre l'avatar, le prénom et le nom,
-  la classe, les livres empruntés et le code secret ; la sélection (changer de classe, archiver…) y fonctionne aussi.
-  Le choix est gardé sur cet ordinateur.
+Corrections et petites améliorations, au fil de l'enregistrement des premiers vrais livres et élèves.
 
-### Corrigé
-- Barre de sélection des usagers : la liste « Changer de classe… » s'affichait en blanc sur blanc.
+### Ajout des livres
+- **Chercher un livre par son titre** : lien « 📖 Pas d'ISBN, ou livre introuvable ? Chercher par le titre » sous la
+  case ISBN, et bouton direct quand un ISBN ne donne rien. La BnF (complétée par Open Library) propose les éditions
+  correspondantes avec éditeur, année, pages, ISBN et couverture ; on choisit la bonne et le formulaire se remplit.
+  Un livre déjà au catalogue est signalé ; un ISBN tapé ou scanné juste avant est gardé (celui du livre en main).
+- **Livres anciens (ISBN à 10 chiffres)** : la notice est cherchée sous les deux formes, 10 et 13 chiffres. Avant,
+  « Aucune notice trouvée » pour de nombreux livres d'avant 2007 (ex. 2211040713 → « Une étoile pour toi »).
+- **Auteurs, éditeurs et collections déjà saisis proposés pendant la frappe**, les plus utilisés d'abord ; pour
+  plusieurs auteurs, seul celui en cours est complété. Même orthographe d'un livre à l'autre.
+- **« ; » espacé automatiquement** dans Auteur(s), Mots-clés et Sujets (« Dahl, Roald ; Blake, Quentin »).
+- **Champs numériques** : lettres refusées (frappe et collage), et **chiffres sans verrouillage des majuscules** sur
+  un clavier français (« é » → 2, « ç » → 9…) ; les douchettes réglées en QWERTY en profitent aussi.
+- **Erreur 429 de Google Books** : après un refus, Google est laissé de côté 15 minutes, sans message d'erreur ;
+  la BnF et Open Library prennent le relais.
 
-## [1.7.10] — 2026-11-30
+### Catalogue
+- **Vue en grille** (« ☰ Liste » / « ▦ Grille ») : couverture, titre, auteur, cote et disponibilité ; sélection
+  conservée pour les actions groupées. Choix gardé sur cet ordinateur.
 
-### Ajouté
-- **Plusieurs enseignants par classe** (Usagers → Classes) : cases à cocher au lieu d'une liste à choix unique
-  (temps partiel, décharge de direction…). La liste des classes les affiche tous, et chaque enseignant retrouve
-  sa classe par défaut dans Usagers. L'enseignant déjà choisi est repris, y compris depuis une ancienne sauvegarde.
-
-### Modifié
-- **Chiffres sans verrouillage des majuscules** (clavier français) : dans les champs numériques (ISBN, année, pages,
-  nombre d'exemplaires, réglages), les touches de la rangée du haut écrivent leur chiffre même sans Maj
-  (« é » → 2, « ç » → 9…). Le pavé numérique fonctionne comme avant, tiret compris pour l'ISBN.
-  Les douchettes réglées en clavier QWERTY en profitent aussi.
-
-### Corrigé
-- **Import ONDE : classe dans une colonne « Libellé »**. Dans certains exports ONDE, la classe n'est pas dans une colonne
-  « Classe » mais « Libellé » : elle est maintenant reconnue (sans confusion avec « Libellé niveau »).
-- **Icône « Cartes de connexion »** (Usagers) : l'émoji 🪪, trop récent pour Windows 10, s'affichait comme un petit
-  rectangle ; remplacé par 📇. C'était le seul émoji de BCD dans ce cas.
-
-## [1.7.9] — 2026-11-30
-
-### Ajouté
-- **Catalogue en grille** : boutons « ☰ Liste » / « ▦ Grille » au-dessus des résultats. La grille montre la couverture,
-  le titre, l'auteur, la cote et la disponibilité (48 livres par page) ; la sélection pour les actions groupées
-  (thème, liste, étiquettes…) y fonctionne aussi. Le choix est gardé sur cet ordinateur.
-
-### Modifié
-- **Champs numériques : lettres refusées**, à la frappe comme au collage. Année, pages, nombre d'exemplaires et réglages :
-  chiffres seulement ; ISBN : chiffres, X, tiret et espace ; indice Dewey : chiffres et point.
-
-## [1.7.8] — 2026-11-30
-
-### Ajouté
-- **Chercher un livre par son titre** (ajout d'un document) : lien « 📖 Pas d'ISBN, ou livre introuvable ? Chercher par
-  le titre » sous la case ISBN, et bouton direct quand un ISBN ne donne rien. Titre (et auteur, facultatif) : la BnF,
-  complétée par Open Library, propose les livres correspondants avec éditeur, année, pages, ISBN et couverture ;
-  on choisit la bonne édition et le formulaire se remplit. Les résultats hors sujet sont écartés, et un livre déjà
-  au catalogue est signalé. Si un ISBN avait été tapé ou scanné, c'est lui qui est gardé (celui du livre en main).
-- **« ; » espacé automatiquement** dans les champs Auteur(s), Mots-clés et Sujets : taper « ; » écrit « ; » entouré
-  d'espaces (« Dahl, Roald ; Blake, Quentin »), sans doubler les espaces déjà tapés.
-
-## [1.7.7] — 2026-11-30
+### Élèves et classes
+- **Plusieurs enseignants par classe** (cases à cocher) ; l'enseignant déjà choisi est repris, y compris depuis une
+  ancienne sauvegarde.
+- **Usagers en grille** : avatar, prénom, nom, classe, livres empruntés ; sélection conservée.
+- **Import ONDE** : classe reconnue dans une colonne « Libellé » ; et, sans colonne de classe, case
+  **« Une classe par niveau »** (« MOYENNE SECTION » → MS…).
 
 ### Corrigé
-- **Livres anciens (ISBN à 10 chiffres) : « Aucune notice trouvée »**. Avant 2007, les livres n'avaient qu'un ISBN à
-  10 chiffres, et la BnF ne connaît souvent que celui-là ; BCD le convertissait en 13 chiffres avant de chercher.
-  La notice est maintenant cherchée sous les deux formes (BnF, Open Library, Google Books) ; la couverture en profite
-  aussi. Exemple : 2211040713 → « Une étoile pour toi » (L'École des loisirs, 1996).
-
-## [1.7.6] — 2026-11-30
-
-### Ajouté
-- **Auteurs, éditeurs et collections déjà saisis proposés pendant la frappe** (formulaire d'un livre) : dès 2 lettres,
-  la liste des noms déjà présents dans le catalogue s'affiche, les plus utilisés d'abord, avec leur nombre de livres.
-  Clic, ou ↑ ↓ puis Entrée. Pour plusieurs auteurs (« Nom, Prénom ; Nom, Prénom »), seul l'auteur en cours est complété.
-  Majuscules et accents ignorés : un éditeur garde la même orthographe d'un livre à l'autre.
-
-### Corrigé
-- **Erreur 429 de Google Books** à l'ajout de livres : sans clé d'accès, Google limite le nombre de demandes.
-  Après un refus, il est laissé de côté 15 minutes (notices, couvertures et recherche par titre), sans message
-  d'erreur ; la BnF et Open Library prennent le relais.
+- Icône « Cartes de connexion » affichée comme un petit rectangle sous Windows 10 (🪪 remplacé par 📇).
+- Liste « Changer de classe… » illisible (blanc sur blanc) dans la barre de sélection des usagers.
 
 ## [1.7.5] — 2026-11-17
 

@@ -339,13 +339,13 @@ async function renderImport(app, query = {}) {
       <h2 style="margin-top:0">Depuis ONDE</h2>
       <ol class="small">
         <li>Dans ONDE, menu <b>Élèves → Listes et extractions</b>, choisissez <b>Extraction</b> (ou « Exports CSV »).</li>
-        <li>Sélectionnez l'année scolaire, toutes les classes, puis cochez au minimum <i>Nom, Prénom, Date de naissance, Niveau, Classe</i>.</li>
+        <li>Sélectionnez l'année scolaire, toutes les classes, puis cochez au minimum <i>Nom, Prénom, Date de naissance, Niveau, Classe</i> (la classe apparaît souvent sous le nom « Libellé »).</li>
         <li>Enregistrez le fichier <b>.csv</b> puis déposez-le ci-dessous.</li></ol>
       <p class="small muted">Tout autre fichier CSV (séparateur « ; » ou « , ») convient s'il contient au moins les colonnes <b>Nom</b> et <b>Prénom</b>
-        (et <b>Classe</b>, sinon choisissez la classe de destination). Les classes manquantes sont créées automatiquement.</p>
+        (et <b>Classe</b> ou <b>Libellé</b>, sinon choisissez la classe de destination). Les classes manquantes sont créées automatiquement.</p>
       <form class="grid grid-2" id="f">
         <label class="span-2">Fichier<input type="file" name="file" accept=".csv,.txt,text/csv" required></label>
-        <label>Classe de destination (si le fichier n'a pas de colonne « Classe »)
+        <label>Classe de destination (si le fichier n'a pas de colonne « Classe » ou « Libellé »)
           <input name="class_name" list="classes" placeholder="Ex. : CP"><datalist id="classes">${classes.map((c) => `<option value="${esc(c.name)}">`).join('')}</datalist></label>
         <label class="check" style="align-self:end"><input type="checkbox" name="archive_missing" ${query.rentree ? 'checked' : ''}>
           Archiver les élèves absents du fichier (élèves partis — à utiliser à la rentrée avec la liste complète de l'école)</label>

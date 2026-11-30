@@ -75,3 +75,14 @@ test('analyse UNIMARC (format BnF)', () => {
   assert.equal(guessType({ ...n, subjects: 'Roman' }), 'roman');
   assert.equal(guessType({ title: 'Les volcans', dewey: '551.21' }), 'documentaire');
 });
+
+test('import ONDE : la classe dans une colonne « Libellé »', () => {
+  const csv = 'Nom élève;Prénom élève;Date naissance;Libellé niveau;Libellé\nMARTIN;Léa;03/09/2021;MOYENNE SECTION;MS - Mme Dupont\n';
+  const { students, errors } = parseStudentList(csv);
+  assert.deepEqual(errors, []);
+  assert.equal(students[0].class_name, 'MS - Mme Dupont'); // pas « MOYENNE SECTION » (niveau)
+  assert.equal(students[0].birth_date, '2021-09-03');
+  // « Libellé niveau » seul n'est jamais pris pour la classe
+  const r = parseStudentList('Nom;Prénom;Libellé niveau\nMARTIN;Léa;MS\n', { defaultClass: 'MS' });
+  assert.equal(r.students[0].class_name, 'MS');
+});

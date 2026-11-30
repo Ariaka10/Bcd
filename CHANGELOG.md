@@ -11,6 +11,8 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
   Les douchettes réglées en clavier QWERTY en profitent aussi.
 
 ### Corrigé
+- **Import ONDE : classe dans une colonne « Libellé »**. Dans certains exports ONDE, la classe n'est pas dans une colonne
+  « Classe » mais « Libellé » : elle est maintenant reconnue (sans confusion avec « Libellé niveau »).
 - **Icône « Cartes de connexion »** (Usagers) : l'émoji 🪪, trop récent pour Windows 10, s'affichait comme un petit
   rectangle ; remplacé par 📇. C'était le seul émoji de BCD dans ce cas.
 

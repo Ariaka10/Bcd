@@ -536,3 +536,10 @@ html.high-contrast .badge { outline: 1px solid rgba(0, 0, 0, .35); }
   font-size: .9rem; }
 .doc-nav { display: inline-flex; align-items: center; gap: .4rem; margin-left: .5rem; color: var(--muted); }
 .doc-nav b { color: var(--text); }
+
+/* Suggestions pendant la saisie (auteurs, éditeurs, collections) */
+.ac-wrap { position: relative; }
+.ac-list { position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 30; margin: 0; padding: .25rem; list-style: none;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); max-height: 260px; overflow-y: auto; }
+.ac-list li { display: flex; justify-content: space-between; gap: .75rem; padding: .45rem .6rem; border-radius: 6px; cursor: pointer; }
+.ac-list li:hover, .ac-list li[aria-selected="true"] { background: var(--primary-soft); }

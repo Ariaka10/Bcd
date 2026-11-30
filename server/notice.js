@@ -155,10 +155,34 @@ export async function fromOpenLibrary(isbn) {
   };
 }
 
-export async function fromGoogleBooks(isbn) {
-  const res = await fetchWithTimeout(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
+/*
+ * Google Books, sans clé d'accès, limite fortement le nombre de demandes par adresse Internet (erreur 429).
+ * Après un refus, il est laissé de côté un moment (15 minutes, ou la durée qu'il indique), sans message d'erreur :
+ * la BnF et Open Library suffisent pour la plupart des livres.
+ */
+const GOOGLE_PAUSE_MS = 15 * 60 * 1000;
+let googleBlockedUntil = 0;
+
+/** Pour les tests. */
+export const resetGooglePause = () => { googleBlockedUntil = 0; };
+export const googlePaused = () => Date.now() < googleBlockedUntil;
+
+/** Demande à Google Books (`query` : partie après « volumes? »). null s'il est en pause ou vient de refuser. */
+export async function googleBooks(query) {
+  if (googlePaused()) return null;
+  const res = await fetchWithTimeout(`https://www.googleapis.com/books/v1/volumes?${query}`);
+  if (res.status === 429 || res.status === 403) {
+    const wait = Number(res.headers?.get?.('retry-after'));
+    googleBlockedUntil = Date.now() + (wait > 0 ? Math.min(wait * 1000, 3600_000) : GOOGLE_PAUSE_MS);
+    return null;
+  }
   if (!res.ok) throw new Error(`Google Books : HTTP ${res.status}`);
-  const v = (await res.json()).items?.[0]?.volumeInfo;
+  return res.json();
+}
+
+export async function fromGoogleBooks(isbn) {
+  const data = await googleBooks(`q=isbn:${isbn}`);
+  const v = data?.items?.[0]?.volumeInfo;
   if (!v) return null;
   return {
     title: v.title ?? '',

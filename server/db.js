@@ -134,6 +134,14 @@ CREATE TABLE IF NOT EXISTS themes (
   position INTEGER NOT NULL DEFAULT 0
 );
 
+-- Enseignants d'une classe (plusieurs possibles : temps partiel, décharge de direction, ATSEM…).
+-- classes.teacher_id garde le premier, pour les anciennes sauvegardes.
+CREATE TABLE IF NOT EXISTS class_teachers (
+  class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (class_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS document_themes (
   document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
   theme_id INTEGER NOT NULL REFERENCES themes(id) ON DELETE CASCADE,
@@ -327,6 +335,10 @@ export function ensureDefaults(db) {
   // (ou une mise à jour en cours d'année) n'a pas besoin de l'assistant avant la prochaine rentrée.
   ins.run('school_year_done', currentSchoolYear());
   db.exec('CREATE INDEX IF NOT EXISTS idx_loans_class ON loans(class_id)');
+  // v1.7.10 : plusieurs enseignants par classe. L'enseignant déjà choisi (ou celui d'une ancienne sauvegarde) est repris.
+  db.exec(`INSERT OR IGNORE INTO class_teachers (class_id, user_id)
+    SELECT c.id, c.teacher_id FROM classes c JOIN users u ON u.id = c.teacher_id
+    WHERE NOT EXISTS (SELECT 1 FROM class_teachers x WHERE x.class_id = c.id)`);
   // v1.4 : les types « CD » et « DVD » sont regroupés dans « Multimédia » (cote MM).
   db.exec(`UPDATE documents SET cote = 'MM' || substr(cote, CASE WHEN cote LIKE 'DVD%' THEN 4 ELSE 3 END)
       WHERE doc_type IN ('audio', 'video') AND (cote LIKE 'CD%' OR cote LIKE 'DVD%');

@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { HttpError } from './util.js';
 
 // Ordre sans importance : les clés étrangères sont désactivées pendant la restauration.
-const TABLES = ['settings', 'classes', 'users', 'documents', 'copies', 'loans', 'lists', 'list_items',
+const TABLES = ['settings', 'classes', 'class_teachers', 'users', 'documents', 'copies', 'loans', 'lists', 'list_items',
   'themes', 'document_themes', 'reviews', 'reservations', 'covers', 'cover_rejects'];
 
 function stamp(d = new Date()) {

@@ -20,7 +20,7 @@ function tabs(active) {
     <a href="#/usagers" class="${active === 'list' ? 'active' : ''}">👧 Usagers</a>
     <a href="#/classes" class="${active === 'classes' ? 'active' : ''}">🏫 Classes</a>
     <a href="#/import" class="${active === 'import' ? 'active' : ''}">📥 Importer (ONDE / CSV)</a>
-    <a href="#/cartes" class="${active === 'cards' ? 'active' : ''}">🪪 Cartes de connexion</a></div>` : '';
+    <a href="#/cartes" class="${active === 'cards' ? 'active' : ''}">📇 Cartes de connexion</a></div>` : '';
 }
 
 /* ---------- Liste ---------- */
@@ -28,7 +28,7 @@ function tabs(active) {
 async function renderList(app, query) {
   const classes = await api.get('/classes');
   if (query.class_id === undefined && state.user.role === 'enseignant') {
-    const mine = classes.find((c) => c.teacher_id === state.user.id);
+    const mine = classes.find((c) => c.teacher_ids.includes(state.user.id));
     if (mine) query.class_id = String(mine.id);
   }
   const classFilter = query.class_id && query.class_id !== 'none' ? query.class_id : undefined;
@@ -48,7 +48,7 @@ async function renderList(app, query) {
   app.innerHTML = `<div class="page-head"><h1>Usagers</h1>
       <div class="row">${isAdmin() ? '<a class="btn" href="#/import">📥 Importer des élèves</a>' : ''}
         ${query.class_id && query.class_id !== 'none' ? `<a class="btn" href="#/classe/${query.class_id}">🏫 Fiche de la classe</a>` : ''}
-        <a class="btn" href="#/cartes${qs({ class_id: query.class_id })}">🪪 Cartes de connexion</a>
+        <a class="btn" href="#/cartes${qs({ class_id: query.class_id })}">📇 Cartes de connexion</a>
         <button class="btn btn-primary" id="add">➕ Nouvel usager</button></div></div>
     ${tabs('list')}
     ${departed.size ? `<a class="card reminder alert-departed" href="#/prets?vue=partis">⚠️ <b>${plural(departed.size, 'élève parti', 'élèves partis')}
@@ -263,7 +263,7 @@ async function renderClassSheet(app, id) {
   const late = loans.filter((l) => l.overdue).length;
   app.innerHTML = `<div class="page-head no-print"><a href="javascript:history.back()" class="btn btn-ghost">← Retour</a>
       <div class="row"><select id="cls" style="width:auto">${classes.map((c) => `<option value="${c.id}" ${c.id === cls.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-        <a class="btn" href="#/cartes?class_id=${cls.id}">🪪 Cartes de connexion</a>
+        <a class="btn" href="#/cartes?class_id=${cls.id}">📇 Cartes de connexion</a>
         <button class="btn btn-primary" onclick="bcdPrint()">🖨️ Imprimer</button></div></div>
     <div class="card">
       <h1 style="margin-bottom:.2rem">🏫 ${esc(cls.name)}</h1>
@@ -296,7 +296,7 @@ async function renderClasses(app) {
   const adults = [...teachers, ...admins];
   app.innerHTML = `<div class="page-head"><h1>Classes</h1><button class="btn btn-primary" id="add">➕ Nouvelle classe</button></div>
     ${tabs('classes')}
-    ${classes.length ? `<div class="table-wrap"><table><thead><tr><th>Classe</th><th>Niveau</th><th>Enseignant</th><th class="num">Élèves</th><th class="num">Prêts en cours</th><th></th></tr></thead>
+    ${classes.length ? `<div class="table-wrap"><table><thead><tr><th>Classe</th><th>Niveau</th><th>Enseignant(s)</th><th class="num">Élèves</th><th class="num">Prêts en cours</th><th></th></tr></thead>
     <tbody>${classes.map((c) => `<tr><td><a href="#/classe/${c.id}"><b>${esc(c.name)}</b></a> <a class="small" href="#/usagers?class_id=${c.id}">(élèves)</a></td><td>${esc(c.level ?? '')}</td>
       <td>${esc(c.teacher_name ?? '')}</td><td class="num">${c.students}</td><td class="num">${c.active_loans}</td>
       <td class="num nowrap"><button class="icon-btn edit" data-id="${c.id}">✏️</button><button class="icon-btn del" data-id="${c.id}">🗑️</button></td></tr>`).join('')}
@@ -306,13 +306,16 @@ async function renderClasses(app) {
     const dlg = modal(c.id ? 'Modifier la classe' : 'Nouvelle classe', `<form class="grid" id="f">
       <label>Nom<input name="name" value="${esc(c.name ?? '')}" required placeholder="CE1 A"></label>
       <label>Niveau<input name="level" value="${esc(c.level ?? '')}" placeholder="CE1"></label>
-      <label>Enseignant<select name="teacher_id"><option value="">—</option>${adults.map((t) =>
-        `<option value="${t.id}" ${c.teacher_id === t.id ? 'selected' : ''}>${esc(t.first_name)} ${esc(t.last_name)}</option>`).join('')}</select></label>
+      <fieldset class="teacher-picks"><legend>Enseignant(s) <span class="muted small">— cochez-en un ou plusieurs</span></legend>
+        ${adults.length ? adults.map((t) => `<label class="check"><input type="checkbox" class="teacher-cb" value="${t.id}"
+          ${(c.teacher_ids ?? []).includes(t.id) ? 'checked' : ''}> ${esc(t.first_name)} ${esc(t.last_name)}${t.role === 'admin' ? ' <span class="muted small">(direction)</span>' : ''}</label>`).join('')
+        : '<p class="muted small">Aucun enseignant : créez d\'abord leurs comptes dans Usagers.</p>'}</fieldset>
       <div class="actions"><button type="button" class="btn" data-close>Annuler</button><button class="btn btn-primary">Enregistrer</button></div></form>`);
     $('#f', dlg).onsubmit = async (e) => {
       e.preventDefault();
       try {
         const data = formData(e.target);
+        data.teacher_ids = $$('.teacher-cb', dlg).filter((cb) => cb.checked).map((cb) => Number(cb.value));
         if (c.id) await api.put(`/classes/${c.id}`, data); else await api.post('/classes', data);
         dlg.close(); navigate(location.hash);
       } catch (err) { toast(err.message, 'error'); }
@@ -339,13 +342,13 @@ async function renderImport(app, query = {}) {
       <h2 style="margin-top:0">Depuis ONDE</h2>
       <ol class="small">
         <li>Dans ONDE, menu <b>Élèves → Listes et extractions</b>, choisissez <b>Extraction</b> (ou « Exports CSV »).</li>
-        <li>Sélectionnez l'année scolaire, toutes les classes, puis cochez au minimum <i>Nom, Prénom, Date de naissance, Niveau, Classe</i>.</li>
+        <li>Sélectionnez l'année scolaire, toutes les classes, puis cochez au minimum <i>Nom, Prénom, Date de naissance, Niveau, Classe</i> (la classe apparaît souvent sous le nom « Libellé »).</li>
         <li>Enregistrez le fichier <b>.csv</b> puis déposez-le ci-dessous.</li></ol>
       <p class="small muted">Tout autre fichier CSV (séparateur « ; » ou « , ») convient s'il contient au moins les colonnes <b>Nom</b> et <b>Prénom</b>
-        (et <b>Classe</b>, sinon choisissez la classe de destination). Les classes manquantes sont créées automatiquement.</p>
+        (et <b>Classe</b> ou <b>Libellé</b>, sinon choisissez la classe de destination). Les classes manquantes sont créées automatiquement.</p>
       <form class="grid grid-2" id="f">
         <label class="span-2">Fichier<input type="file" name="file" accept=".csv,.txt,text/csv" required></label>
-        <label>Classe de destination (si le fichier n'a pas de colonne « Classe »)
+        <label>Classe de destination (si le fichier n'a pas de colonne « Classe » ou « Libellé »)
           <input name="class_name" list="classes" placeholder="Ex. : CP"><datalist id="classes">${classes.map((c) => `<option value="${esc(c.name)}">`).join('')}</datalist></label>
         <label class="check" style="align-self:end"><input type="checkbox" name="archive_missing" ${query.rentree ? 'checked' : ''}>
           Archiver les élèves absents du fichier (élèves partis — à utiliser à la rentrée avec la liste complète de l'école)</label>
@@ -399,7 +402,7 @@ function showReport(r, dry, onConfirm) {
     ${section('Élèves archivés', r.archived)}
     ${dry ? `<div class="actions"><button class="btn btn-primary btn-lg" id="go" ${r.total ? '' : 'disabled'}>✅ Confirmer l'import</button></div>`
       : `<div class="actions">${location.hash.includes('rentree') ? '<a class="btn btn-primary" href="#/rentree">↩️ Revenir à l\'assistant de rentrée</a>' : ''}
-        <a class="btn" href="#/usagers">Voir les usagers</a><a class="btn btn-primary" href="#/cartes">🪪 Imprimer les cartes de connexion</a></div>`}
+        <a class="btn" href="#/usagers">Voir les usagers</a><a class="btn btn-primary" href="#/cartes">📇 Imprimer les cartes de connexion</a></div>`}
   </div>`;
   if (dry) $('#go').onclick = onConfirm;
   for (const b of $$('.dep-act')) {

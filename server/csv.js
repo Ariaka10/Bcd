@@ -44,7 +44,8 @@ const COLUMNS = {
   last_name: ['nom eleve', 'nom de famille', 'nom'],
   first_name: ['prenom eleve', 'prenom 1', 'prenom'],
   birth_date: ['date naissance', 'date de naissance', 'ne e le', 'naissance'],
-  class_name: ['libelle classe', 'classe', 'classes'],
+  // ONDE : la colonne de la classe s'appelle souvent simplement « Libellé » (reconnue seulement telle quelle).
+  class_name: ['libelle classe', 'classe', 'classes', '=libelle'],
   level: ['libelle niveau', 'niveau'],
   sex: ['sexe'],
   ine: ['ine', 'identifiant national eleve', 'identifiant national', 'identifiant'],
@@ -62,7 +63,11 @@ export function mapHeaders(headers) {
   for (const exact of [true, false]) {
     for (const [field, candidates] of Object.entries(COLUMNS)) {
       if (map[field] !== undefined) continue;
-      for (const cand of candidates) {
+      for (const c of candidates) {
+        // « =… » : en-tête reconnu seulement s'il est exactement celui-là (« Libellé » oui, « Libellé niveau » non).
+        const onlyExact = c.startsWith('=');
+        const cand = onlyExact ? c.slice(1) : c;
+        if (onlyExact && !exact) continue;
         const idx = keys.findIndex((k, i) => !used.has(i) && (exact ? k === cand : k.startsWith(cand + ' ')));
         if (idx !== -1) { map[field] = idx; used.add(idx); break; }
       }
@@ -104,7 +109,7 @@ export function parseStudentList(text, { defaultClass } = {}) {
     return { students: [], errors: ['Colonnes « Nom » et « Prénom » introuvables dans le fichier.'], columns: {} };
   }
   if (map.class_name === undefined && !defaultClass) {
-    errors.push('Pas de colonne « Classe » : choisissez une classe de destination.');
+    errors.push('Pas de colonne « Classe » (ou « Libellé ») : choisissez une classe de destination.');
   }
 
   const students = [];

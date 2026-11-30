@@ -2,6 +2,25 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.7.10] — 2026-11-30
+
+### Ajouté
+- **Plusieurs enseignants par classe** (Usagers → Classes) : cases à cocher au lieu d'une liste à choix unique
+  (temps partiel, décharge de direction…). La liste des classes les affiche tous, et chaque enseignant retrouve
+  sa classe par défaut dans Usagers. L'enseignant déjà choisi est repris, y compris depuis une ancienne sauvegarde.
+
+### Modifié
+- **Chiffres sans verrouillage des majuscules** (clavier français) : dans les champs numériques (ISBN, année, pages,
+  nombre d'exemplaires, réglages), les touches de la rangée du haut écrivent leur chiffre même sans Maj
+  (« é » → 2, « ç » → 9…). Le pavé numérique fonctionne comme avant, tiret compris pour l'ISBN.
+  Les douchettes réglées en clavier QWERTY en profitent aussi.
+
+### Corrigé
+- **Import ONDE : classe dans une colonne « Libellé »**. Dans certains exports ONDE, la classe n'est pas dans une colonne
+  « Classe » mais « Libellé » : elle est maintenant reconnue (sans confusion avec « Libellé niveau »).
+- **Icône « Cartes de connexion »** (Usagers) : l'émoji 🪪, trop récent pour Windows 10, s'affichait comme un petit
+  rectangle ; remplacé par 📇. C'était le seul émoji de BCD dans ce cas.
+
 ## [1.7.9] — 2026-11-30
 
 ### Ajouté

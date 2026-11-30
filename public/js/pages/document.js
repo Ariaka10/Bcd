@@ -25,6 +25,27 @@ function reviewSummary(d) {
   return `<p class="reviews">${[3, 2, 1].filter((n) => d.reviews[n]).map((n) => `<span title="${REVIEWS[n][1]}">${REVIEWS[n][0]} ${d.reviews[n]}</span>`).join(' ')}</p>`;
 }
 
+/**
+ * Taper « ; » dans une liste (auteurs, mots-clés, sujets) écrit « ; » entouré d'espaces :
+ * « Dahl, Roald ; Blake, Quentin ». Les espaces déjà tapés ne sont pas doublés.
+ */
+function autoSeparator(input) {
+  input.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    // Espace tapé par habitude juste après « ; » : il y est déjà.
+    if (e.key === ' ' && /; $/.test(input.value.slice(0, input.selectionStart))) { e.preventDefault(); return; }
+    if (e.key !== ';') return;
+    e.preventDefault();
+    const { value, selectionStart: a, selectionEnd: b } = input;
+    const before = value.slice(0, a).replace(/\s+$/, '');
+    const after = value.slice(b).replace(/^\s+/, '');
+    input.value = before ? `${before} ; ${after}` : `; ${after}`;
+    const pos = before ? before.length + 3 : 2;
+    input.setSelectionRange(pos, pos);
+    input.dispatchEvent(new Event('input', { bubbles: true })); // cote recalculée
+  });
+}
+
 /** « Beigel, Christine ; Destours, Christine » → liens « Christine Beigel, Christine Destours » (leurs autres livres). */
 function authorLinks(authors) {
   return String(authors).split(';').map((a) => a.trim()).filter(Boolean).map((a) => {
@@ -329,6 +350,7 @@ function renderForm(app, doc) {
       <label>ISBN du livre <span class="muted small">— le numéro écrit sous le code-barres, au dos (978…)</span>
         <input name="isbn" id="isbn-input" inputmode="numeric" placeholder="978…" autofocus></label>
       <button class="btn btn-primary">🔎 Chercher la notice</button></form>
+      <p class="title-search-link"><button type="button" class="btn btn-sm btn-ghost" id="title-search">📖 Pas d'ISBN, ou livre introuvable ? Chercher par le titre</button></p>
       <div id="isbn-result"></div>`}
     <form class="card" id="doc-form">
       <div class="grid grid-4">
@@ -385,6 +407,7 @@ function renderForm(app, doc) {
   attachSuggest(form.authors, 'authors', { multi: true });
   attachSuggest(form.publisher, 'publisher');
   attachSuggest(form.series, 'series');
+  for (const n of ['authors', 'keywords', 'subjects']) autoSeparator(form[n]);
   $('#cancel-form').onclick = () => leaveTo(doc ? `#/document/${doc.id}` : '#/catalogue');
   // Périodique : périodicité et abonnement ; les numéros s'ajoutent ensuite depuis sa fiche.
   const syncType = () => {
@@ -434,9 +457,62 @@ function renderForm(app, doc) {
   };
 
   const isbnForm = $('#isbn-form');
+  // ISBN tapé ou scanné mais introuvable : c'est celui du livre en main, il est gardé si l'on choisit une notice par titre.
+  let scannedIsbn = null;
+
+  /** Recherche par titre (et auteur) : liste des livres trouvés, on choisit le bon ; le formulaire est rempli. */
+  function titleSearchDialog() {
+    const dlg = modal('📖 Chercher un livre par son titre', `
+      <form class="row" id="ts-form" style="align-items:flex-end">
+        <label style="flex:2">Titre<input name="title" value="${esc(form.title.value)}" required></label>
+        <label style="flex:1">Auteur <span class="muted small">(facultatif)</span><input name="author" value="${esc(form.authors.value.split(';')[0].split(',')[0].trim())}"></label>
+        <button class="btn btn-primary">🔎 Chercher</button></form>
+      <div id="ts-results"></div>`, { wide: true });
+    const f = $('#ts-form', dlg);
+    const out = $('#ts-results', dlg);
+    f.title.focus();
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      out.innerHTML = '<p class="muted">Recherche à la BnF et sur Open Library…</p>';
+      let r;
+      try { r = await api.get('/notices' + qs({ title: f.title.value.trim(), author: f.author.value.trim() })); }
+      catch (err) { out.innerHTML = `<p class="badge badge-late">${esc(err.message)}</p>`; return; }
+      if (!r.items.length) {
+        out.innerHTML = `<p>Aucun livre trouvé${r.errors.length ? ` (${esc(r.errors.join(' ; '))})` : ''}.
+          Essayez avec moins de mots, sans l'auteur, ou saisissez la notice à la main.</p>`;
+        return;
+      }
+      out.innerHTML = `<p class="muted small">${r.items.length} résultat${r.items.length > 1 ? 's' : ''} — choisissez l'édition qui correspond à votre livre (éditeur, année).</p>
+        <div class="ts-list">${r.items.map((n, i) => `<div class="ts-item">
+          <div class="ts-cover">${n.cover_url ? `<img src="${esc(n.cover_url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span>📖</span></div>
+          <div class="grow"><b>${esc(n.title)}</b>${n.subtitle ? ` <span class="muted">— ${esc(n.subtitle)}</span>` : ''}<br>
+            ${esc(n.authors || 'Auteur inconnu')}<br>
+            <span class="muted small">${esc([n.publisher, n.pub_year, n.pages ? `${n.pages} p.` : ''].filter(Boolean).join(' · '))}
+              · ${n.isbn ? `ISBN ${esc(hyphenateIsbn(n.isbn) ?? n.isbn)}` : 'sans ISBN'} · ${n.source === 'bnf' ? 'BnF' : 'Open Library'}</span>
+            ${n.local ? `<br><span class="badge badge-late">Déjà au catalogue : <a href="#/document/${n.local.id}">${esc(n.local.title)}</a></span>` : ''}</div>
+          <button type="button" class="btn btn-primary btn-sm" data-i="${i}">Choisir</button></div>`).join('')}</div>`;
+      for (const b of $$('[data-i]', out)) {
+        b.onclick = () => {
+          const n = { ...r.items[Number(b.dataset.i)] };
+          delete n.local;
+          form.reset();
+          fill(n);
+          if (scannedIsbn) form.isbn.value = scannedIsbn; // le livre en main, même si la notice vient d'une autre édition
+          dlg.close();
+          $('#isbn-result').innerHTML = `<p class="notice-source">✅ Notice choisie (${n.source === 'bnf' ? 'BnF' : 'Open Library'}).
+            Vérifiez le type de document et la cote, puis enregistrez.</p>`;
+          form.title.focus();
+        };
+      }
+    };
+    if (f.title.value.trim().length >= 2) f.requestSubmit();
+  }
+  if ($('#title-search')) $('#title-search').onclick = () => titleSearchDialog();
+
   if (isbnForm) {
     isbnForm.onsubmit = async (e) => {
       e.preventDefault();
+      scannedIsbn = null;
       const isbn = isbnForm.isbn.value.trim();
       if (!isbn) return;
       const box = $('#isbn-result');
@@ -458,9 +534,13 @@ function renderForm(app, doc) {
         } else {
           form.reset();
           form.isbn.value = r.isbn;
-          html += `<p class="notice-source">Aucune notice trouvée pour ${esc(r.isbn)}${r.errors?.length ? ` (${esc(r.errors.join(' ; '))})` : ''}. Saisissez-la à la main.</p>`;
+          scannedIsbn = r.isbn;
+          html += `<p class="notice-source">Aucune notice trouvée pour ${esc(r.isbn)}${r.errors?.length ? ` (${esc(r.errors.join(' ; '))})` : ''}.
+            <button type="button" class="btn btn-sm btn-primary" id="title-search-2">📖 Chercher par le titre</button>
+            ou saisissez-la à la main.</p>`;
         }
         box.innerHTML = html;
+        if ($('#title-search-2')) $('#title-search-2').onclick = () => titleSearchDialog();
         const addBtn = $('#add-copy-existing');
         if (addBtn) addBtn.onclick = async () => {
           const res = await api.post(`/documents/${r.local.id}/copies`, { count: 1 });

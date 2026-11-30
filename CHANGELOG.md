@@ -2,6 +2,20 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.7.11] — 2026-11-30
+
+### Ajouté
+- **Import des élèves sans colonne « Classe » : une classe par niveau**. Nouvelle case « Une classe par niveau » :
+  les élèves sont rangés d'après la colonne « Niveau » (PS, MS, GS, CP… ; « MOYENNE SECTION » devient « MS »).
+  Les classes manquantes sont créées, à renommer ensuite si besoin. Sans cette case ni classe de destination,
+  le message d'erreur propose maintenant cette solution.
+- **Usagers en grille** : boutons « ☰ Liste » / « ▦ Grille ». La grille montre l'avatar, le prénom et le nom,
+  la classe, les livres empruntés et le code secret ; la sélection (changer de classe, archiver…) y fonctionne aussi.
+  Le choix est gardé sur cet ordinateur.
+
+### Corrigé
+- Barre de sélection des usagers : la liste « Changer de classe… » s'affichait en blanc sur blanc.
+
 ## [1.7.10] — 2026-11-30
 
 ### Ajouté

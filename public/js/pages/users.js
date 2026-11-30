@@ -44,6 +44,8 @@ async function renderList(app, query) {
   }
   const users = allUsers.filter((u) => !departed.has(u.id));
   const selected = new Set();
+  let view = 'liste';
+  try { view = localStorage.getItem('bcd-usagers-vue') === 'grille' ? 'grille' : 'liste'; } catch { /* stockage indisponible */ }
 
   app.innerHTML = `<div class="page-head"><h1>Usagers</h1>
       <div class="row">${isAdmin() ? '<a class="btn" href="#/import">📥 Importer des élèves</a>' : ''}
@@ -64,8 +66,24 @@ async function renderList(app, query) {
       <select name="active" style="width:auto">
         <option value="">Actifs</option><option value="0" ${query.active === '0' ? 'selected' : ''}>Archivés</option>
         <option value="all" ${query.active === 'all' ? 'selected' : ''}>Tous</option></select>
-      <button class="btn">Filtrer</button><span class="muted">${plural(users.length, 'usager')}</span></form>
-    ${users.length || departed.size ? `<div class="table-wrap"><table><thead><tr>
+      <button class="btn">Filtrer</button><span class="muted">${plural(users.length, 'usager')}</span>
+      <span class="view-switch inline" role="group" aria-label="Affichage">
+        <button type="button" class="btn btn-sm ${view === 'liste' ? 'active' : ''}" data-view="liste" aria-pressed="${view === 'liste'}">☰ Liste</button>
+        <button type="button" class="btn btn-sm ${view === 'grille' ? 'active' : ''}" data-view="grille" aria-pressed="${view === 'grille'}">▦ Grille</button></span></form>
+    ${(users.length || departed.size) && view === 'grille' ? `<div class="user-grid">
+      ${[...departed.values()].map((d) => `<a class="user-card departed" href="#/usager/${d.user_id}" title="Parti — livre à récupérer">
+        <span class="user-avatar">${esc(d.avatar)}</span><b>${esc(d.first_name)}</b><span class="small">${esc(d.last_name)}</span>
+        <span class="badge badge-late">⚠️ ${plural(d.books.length, 'livre')} à récupérer</span></a>`).join('')}
+      ${users.map((u) => `<div class="user-card-wrap">
+        ${isAdmin() ? `<input type="checkbox" class="sel" value="${u.id}" aria-label="Sélectionner">` : ''}
+        <a class="user-card ${u.active ? '' : 'inactive'}" href="#/usager/${u.id}">
+          <span class="user-avatar">${esc(u.avatar)}</span>
+          <b>${esc(u.first_name)}</b><span class="small">${esc(u.last_name)}</span>
+          <span class="muted small">${u.role === 'eleve' ? esc(classFilter ? '' : u.class_name ?? '') : ROLES[u.role]}</span>
+          <span class="user-badges">${u.has_code ? '<span title="Code secret défini">🔒</span>' : ''}
+            ${u.active_loans ? `<span class="badge ${u.overdue_loans ? 'badge-late' : 'badge-ok'}" title="Livres empruntés">📖 ${u.active_loans}</span>` : ''}
+            ${u.active ? '' : '<span class="badge">archivé</span>'}</span></a></div>`).join('')}</div>`
+    : users.length || departed.size ? `<div class="table-wrap"><table><thead><tr>
       ${isAdmin() ? '<th><input type="checkbox" id="all"></th>' : ''}<th>Nom</th><th>Profil</th><th>Classe</th><th>Né(e) le</th><th class="num">Prêts</th><th></th></tr></thead>
       <tbody>${[...departed.values()].map((d) => `<tr class="row-late" data-pin>
         ${isAdmin() ? '<td></td>' : ''}
@@ -87,6 +105,12 @@ async function renderList(app, query) {
 
   $('#filters').onsubmit = (e) => { e.preventDefault(); navigate('#/usagers' + qs(formData(e.target))); };
   for (const s of $$('#filters select')) s.onchange = () => $('#filters').requestSubmit();
+  for (const b of $$('[data-view]')) {
+    b.onclick = () => {
+      try { localStorage.setItem('bcd-usagers-vue', b.dataset.view); } catch { /* stockage indisponible */ }
+      navigate(location.hash);
+    };
+  }
   $('#add').onclick = () => editUser(null, classes, { class_id: query.class_id !== 'none' ? query.class_id : '' });
   for (const b of $$('.edit')) b.onclick = async () => editUser(await api.get(`/users/${b.dataset.id}`), classes);
 
@@ -350,7 +374,9 @@ async function renderImport(app, query = {}) {
         <label class="span-2">Fichier<input type="file" name="file" accept=".csv,.txt,text/csv" required></label>
         <label>Classe de destination (si le fichier n'a pas de colonne « Classe » ou « Libellé »)
           <input name="class_name" list="classes" placeholder="Ex. : CP"><datalist id="classes">${classes.map((c) => `<option value="${esc(c.name)}">`).join('')}</datalist></label>
-        <label class="check" style="align-self:end"><input type="checkbox" name="archive_missing" ${query.rentree ? 'checked' : ''}>
+        <label class="check" style="align-self:end"><input type="checkbox" name="class_from_level">
+          <span>Pas de colonne « Classe » ? <b>Une classe par niveau</b> (PS, MS, GS… d'après la colonne « Niveau »)</span></label>
+        <label class="check span-2"><input type="checkbox" name="archive_missing" ${query.rentree ? 'checked' : ''}>
           Archiver les élèves absents du fichier (élèves partis — à utiliser à la rentrée avec la liste complète de l'école)</label>
         <div class="span-2 row"><button class="btn btn-primary">👀 Prévisualiser</button></div>
       </form></div>
@@ -361,7 +387,7 @@ async function renderImport(app, query = {}) {
     e.preventDefault();
     const f = e.target;
     text = await readTextFile(f.file.files[0]);
-    const opts = { class_name: f.class_name.value.trim(), archive_missing: f.archive_missing.checked };
+    const opts = { class_name: f.class_name.value.trim(), archive_missing: f.archive_missing.checked, class_from_level: f.class_from_level.checked };
     try {
       const r = await api.post('/users/import', { text, ...opts, dry_run: true });
       showReport(r, true, async () => {
@@ -378,6 +404,7 @@ function showReport(r, dry, onConfirm) {
     <ul class="log">${items.map((i) => `<li class="${cls}">${esc(i)}</li>`).join('')}</ul></details>` : '';
   $('#preview').innerHTML = `<div class="card">
     <h2 style="margin-top:0">${dry ? 'Aperçu de l\'import' : '✅ Import réalisé'}</h2>
+    ${r.by_level ? '<p class="small">🏫 Pas de colonne « Classe » : les élèves sont rangés <b>par niveau</b> (une classe par niveau). Vous pourrez renommer les classes ensuite (Usagers → Classes).</p>' : ''}
     ${Object.keys(r.columns ?? {}).length ? `<p class="small muted">Colonnes reconnues : ${Object.entries(r.columns).map(([k, v]) => `${esc(v)}`).join(' · ')}</p>` : ''}
     <div class="stats">
       <div class="stat"><b>${r.created.length}</b><span>nouveaux élèves</span></div>

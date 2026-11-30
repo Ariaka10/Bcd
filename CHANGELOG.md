@@ -2,6 +2,18 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.7.10] — 2026-11-30
+
+### Modifié
+- **Chiffres sans verrouillage des majuscules** (clavier français) : dans les champs numériques (ISBN, année, pages,
+  nombre d'exemplaires, réglages), les touches de la rangée du haut écrivent leur chiffre même sans Maj
+  (« é » → 2, « ç » → 9…). Le pavé numérique fonctionne comme avant, tiret compris pour l'ISBN.
+  Les douchettes réglées en clavier QWERTY en profitent aussi.
+
+### Corrigé
+- **Icône « Cartes de connexion »** (Usagers) : l'émoji 🪪, trop récent pour Windows 10, s'affichait comme un petit
+  rectangle ; remplacé par 📇. C'était le seul émoji de BCD dans ce cas.
+
 ## [1.7.9] — 2026-11-30
 
 ### Ajouté

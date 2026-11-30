@@ -194,6 +194,17 @@ start();
 document.addEventListener('keydown', (e) => {
   const t = e.target;
   if (!(t instanceof HTMLInputElement) || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+  // Clavier français : la rangée du haut tape « & é " ' ( - è _ ç à » sans Maj. Dans un champ numérique,
+  // c'est la touche qui compte : elle écrit son chiffre (sans verrouillage des majuscules, douchettes comprises).
+  const digit = (String(e.code).match(/^Digit(\d)$/) || [])[1];
+  if (digit && e.key !== digit && (t.type === 'number' || (t.dataset.allow ?? '').includes('0-9'))) {
+    e.preventDefault();
+    if (!document.execCommand('insertText', false, digit)) {
+      t.value += digit;
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    return;
+  }
   if (t.type === 'number') { if (!/[0-9]/.test(e.key)) e.preventDefault(); return; }
   if (t.dataset.allow && !new RegExp(`[${t.dataset.allow}]`).test(e.key)) e.preventDefault();
 }, true);

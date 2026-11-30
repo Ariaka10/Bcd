@@ -20,7 +20,7 @@ function tabs(active) {
     <a href="#/usagers" class="${active === 'list' ? 'active' : ''}">👧 Usagers</a>
     <a href="#/classes" class="${active === 'classes' ? 'active' : ''}">🏫 Classes</a>
     <a href="#/import" class="${active === 'import' ? 'active' : ''}">📥 Importer (ONDE / CSV)</a>
-    <a href="#/cartes" class="${active === 'cards' ? 'active' : ''}">🪪 Cartes de connexion</a></div>` : '';
+    <a href="#/cartes" class="${active === 'cards' ? 'active' : ''}">📇 Cartes de connexion</a></div>` : '';
 }
 
 /* ---------- Liste ---------- */
@@ -48,7 +48,7 @@ async function renderList(app, query) {
   app.innerHTML = `<div class="page-head"><h1>Usagers</h1>
       <div class="row">${isAdmin() ? '<a class="btn" href="#/import">📥 Importer des élèves</a>' : ''}
         ${query.class_id && query.class_id !== 'none' ? `<a class="btn" href="#/classe/${query.class_id}">🏫 Fiche de la classe</a>` : ''}
-        <a class="btn" href="#/cartes${qs({ class_id: query.class_id })}">🪪 Cartes de connexion</a>
+        <a class="btn" href="#/cartes${qs({ class_id: query.class_id })}">📇 Cartes de connexion</a>
         <button class="btn btn-primary" id="add">➕ Nouvel usager</button></div></div>
     ${tabs('list')}
     ${departed.size ? `<a class="card reminder alert-departed" href="#/prets?vue=partis">⚠️ <b>${plural(departed.size, 'élève parti', 'élèves partis')}
@@ -263,7 +263,7 @@ async function renderClassSheet(app, id) {
   const late = loans.filter((l) => l.overdue).length;
   app.innerHTML = `<div class="page-head no-print"><a href="javascript:history.back()" class="btn btn-ghost">← Retour</a>
       <div class="row"><select id="cls" style="width:auto">${classes.map((c) => `<option value="${c.id}" ${c.id === cls.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-        <a class="btn" href="#/cartes?class_id=${cls.id}">🪪 Cartes de connexion</a>
+        <a class="btn" href="#/cartes?class_id=${cls.id}">📇 Cartes de connexion</a>
         <button class="btn btn-primary" onclick="bcdPrint()">🖨️ Imprimer</button></div></div>
     <div class="card">
       <h1 style="margin-bottom:.2rem">🏫 ${esc(cls.name)}</h1>
@@ -399,7 +399,7 @@ function showReport(r, dry, onConfirm) {
     ${section('Élèves archivés', r.archived)}
     ${dry ? `<div class="actions"><button class="btn btn-primary btn-lg" id="go" ${r.total ? '' : 'disabled'}>✅ Confirmer l'import</button></div>`
       : `<div class="actions">${location.hash.includes('rentree') ? '<a class="btn btn-primary" href="#/rentree">↩️ Revenir à l\'assistant de rentrée</a>' : ''}
-        <a class="btn" href="#/usagers">Voir les usagers</a><a class="btn btn-primary" href="#/cartes">🪪 Imprimer les cartes de connexion</a></div>`}
+        <a class="btn" href="#/usagers">Voir les usagers</a><a class="btn btn-primary" href="#/cartes">📇 Imprimer les cartes de connexion</a></div>`}
   </div>`;
   if (dry) $('#go').onclick = onConfirm;
   for (const b of $$('.dep-act')) {

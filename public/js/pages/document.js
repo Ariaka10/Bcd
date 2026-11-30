@@ -25,6 +25,27 @@ function reviewSummary(d) {
   return `<p class="reviews">${[3, 2, 1].filter((n) => d.reviews[n]).map((n) => `<span title="${REVIEWS[n][1]}">${REVIEWS[n][0]} ${d.reviews[n]}</span>`).join(' ')}</p>`;
 }
 
+/**
+ * Taper « ; » dans une liste (auteurs, mots-clés, sujets) écrit « ; » entouré d'espaces :
+ * « Dahl, Roald ; Blake, Quentin ». Les espaces déjà tapés ne sont pas doublés.
+ */
+function autoSeparator(input) {
+  input.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    // Espace tapé par habitude juste après « ; » : il y est déjà.
+    if (e.key === ' ' && /; $/.test(input.value.slice(0, input.selectionStart))) { e.preventDefault(); return; }
+    if (e.key !== ';') return;
+    e.preventDefault();
+    const { value, selectionStart: a, selectionEnd: b } = input;
+    const before = value.slice(0, a).replace(/\s+$/, '');
+    const after = value.slice(b).replace(/^\s+/, '');
+    input.value = before ? `${before} ; ${after}` : `; ${after}`;
+    const pos = before ? before.length + 3 : 2;
+    input.setSelectionRange(pos, pos);
+    input.dispatchEvent(new Event('input', { bubbles: true })); // cote recalculée
+  });
+}
+
 /** « Beigel, Christine ; Destours, Christine » → liens « Christine Beigel, Christine Destours » (leurs autres livres). */
 function authorLinks(authors) {
   return String(authors).split(';').map((a) => a.trim()).filter(Boolean).map((a) => {
@@ -386,6 +407,7 @@ function renderForm(app, doc) {
   attachSuggest(form.authors, 'authors', { multi: true });
   attachSuggest(form.publisher, 'publisher');
   attachSuggest(form.series, 'series');
+  for (const n of ['authors', 'keywords', 'subjects']) autoSeparator(form[n]);
   $('#cancel-form').onclick = () => leaveTo(doc ? `#/document/${doc.id}` : '#/catalogue');
   // Périodique : périodicité et abonnement ; les numéros s'ajoutent ensuite depuis sa fiche.
   const syncType = () => {

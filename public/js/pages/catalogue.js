@@ -31,11 +31,19 @@ const themeOptions = (current) => `<option value="">Tous</option>
 
 /* ---------- Recherche ---------- */
 
+/** Affichage des résultats : « liste » (tableau détaillé) ou « grille » (couvertures). Gardé sur cet ordinateur. */
+const VIEW_KEY = 'bcd-catalogue-vue';
+function getView() {
+  try { return localStorage.getItem(VIEW_KEY) === 'grille' ? 'grille' : 'liste'; } catch { return 'liste'; }
+}
+
 async function renderSearch(app, query) {
   const q = { sort: '', ...query };
   const hasAdv = ADV_FIELDS.some((f) => q[f]);
   const types = Object.entries(state.meta.doc_types);
-  const res = await api.get('/documents' + qs({ ...q, limit: 30 }));
+  const view = getView();
+  // En grille, plus de livres par page (ils prennent moins de place).
+  const res = await api.get('/documents' + qs({ ...q, limit: view === 'grille' ? 48 : 30 }));
   rememberResults(q, 'Résultats de la recherche');
   const pages = Math.ceil(res.total / res.limit);
 
@@ -61,7 +69,7 @@ async function renderSearch(app, query) {
           <label>Sujet <input name="subject" value="${esc(q.subject)}"></label>
           <label>Collection / série <input name="series" value="${esc(q.series)}"></label>
           <label>Éditeur <input name="publisher" value="${esc(q.publisher)}"></label>
-          <label>ISBN <input name="isbn" value="${esc(q.isbn)}"></label>
+          <label>ISBN <input name="isbn" value="${esc(q.isbn)}" data-allow="0-9Xx \\-" inputmode="numeric"></label>
           <label>Cote commence par <input name="cote" value="${esc(q.cote)}" placeholder="R, A, 590…"></label>
           <label>Type <select name="doc_type"><option value="">Tous</option>
             ${types.map(([k, t]) => `<option value="${k}" ${q.doc_type === k ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></label>
@@ -78,7 +86,18 @@ async function renderSearch(app, query) {
         </div></details>
     </form>
 
-    ${res.items.length ? `<div class="table-wrap" style="margin-top:1rem"><table>
+    ${res.items.length ? `<div class="view-switch no-print" role="group" aria-label="Affichage">
+        <button type="button" class="btn btn-sm ${view === 'liste' ? 'active' : ''}" data-view="liste" aria-pressed="${view === 'liste'}">☰ Liste</button>
+        <button type="button" class="btn btn-sm ${view === 'grille' ? 'active' : ''}" data-view="grille" aria-pressed="${view === 'grille'}">▦ Grille</button></div>
+      ${view === 'grille' ? `<div class="cat-grid">${res.items.map((d) => `<div class="cat-card">
+          <input type="checkbox" class="sel no-print" value="${d.id}" ${selected.has(d.id) ? 'checked' : ''} aria-label="Sélectionner">
+          <a href="#/document/${d.id}">${cover(d, 'cover-md')}
+            <span class="cat-title">${esc(d.title)}</span>
+            <span class="muted small">${esc((d.authors ?? '').split(';')[0].split(',').map((x) => x.trim()).reverse().join(' '))}</span>
+            <span class="cat-foot"><span class="cote">${esc(d.cote ?? '')}</span>
+              <span class="badge ${d.available_count ? 'badge-ok' : 'badge-late'}" title="Disponibles / exemplaires">${d.available_count}/${d.copies_count}</span></span></a>
+        </div>`).join('')}</div>`
+      : `<div class="table-wrap" style="margin-top:1rem"><table>
       <thead><tr><th class="no-print"><input type="checkbox" id="check-page" title="Sélectionner la page"></th>
         <th>Document</th><th>Cote</th><th>N°</th><th>Type</th><th class="num">Dispo.</th></tr></thead>
       <tbody>${res.items.map((d) => `<tr>
@@ -91,7 +110,7 @@ async function renderSearch(app, query) {
         <td class="small">${esc(d.numbers ?? '')}</td>
         <td class="small">${esc(typeLabel(d.doc_type))}</td>
         <td class="num"><span class="badge ${d.available_count ? 'badge-ok' : 'badge-late'}">${d.available_count}/${d.copies_count}</span></td>
-      </tr>`).join('')}</tbody></table></div>
+      </tr>`).join('')}</tbody></table></div>`}
       ${pages > 1 ? `<div class="pager">
         <button class="btn btn-sm" data-page="${res.page - 1}" ${res.page <= 1 ? 'disabled' : ''}>← Précédent</button>
         <span>Page ${res.page} / ${pages}</span>
@@ -103,6 +122,12 @@ async function renderSearch(app, query) {
   $('#search').onsubmit = (e) => { e.preventDefault(); go(formData(e.target)); };
   $('#reset').onclick = () => go({ q: $('#search').q.value });
   for (const b of $$('[data-page]')) b.onclick = () => go({ ...q, page: b.dataset.page });
+  for (const b of $$('[data-view]')) {
+    b.onclick = () => {
+      try { localStorage.setItem(VIEW_KEY, b.dataset.view); } catch { /* stockage indisponible */ }
+      go({ ...q, page: undefined }); // la taille des pages change : retour à la première
+    };
+  }
   bindSelection(q, res.total);
   if ($('#list-from-search')) $('#list-from-search').onclick = () => newListDialog({ from_search: { ...q, page: undefined, sort: undefined } }, res.total);
 }

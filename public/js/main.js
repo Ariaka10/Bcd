@@ -186,6 +186,28 @@ async function start() {
 
 start();
 
+/*
+ * Champs numériques : les lettres sont refusées à la frappe comme au collage.
+ * - type="number" (année, pages, nombre d'exemplaires, réglages) : chiffres seulement ;
+ * - data-allow="…" : caractères permis, par ex. ISBN (chiffres, X, tiret, espace) ou indice Dewey (chiffres et point).
+ */
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (!(t instanceof HTMLInputElement) || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+  if (t.type === 'number') { if (!/[0-9]/.test(e.key)) e.preventDefault(); return; }
+  if (t.dataset.allow && !new RegExp(`[${t.dataset.allow}]`).test(e.key)) e.preventDefault();
+}, true);
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (!(t instanceof HTMLInputElement) || !t.dataset.allow) return;
+  const clean = t.value.replace(new RegExp(`[^${t.dataset.allow}]`, 'g'), '').replace(/^\s+/, '');
+  if (clean !== t.value) {
+    const pos = Math.max(0, (t.selectionStart ?? clean.length) - (t.value.length - clean.length));
+    t.value = clean;
+    t.setSelectionRange(pos, pos);
+  }
+}, true);
+
 // Tri et recherche dans tous les tableaux.
 initTables();
 

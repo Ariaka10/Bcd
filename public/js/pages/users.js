@@ -28,7 +28,7 @@ function tabs(active) {
 async function renderList(app, query) {
   const classes = await api.get('/classes');
   if (query.class_id === undefined && state.user.role === 'enseignant') {
-    const mine = classes.find((c) => c.teacher_id === state.user.id);
+    const mine = classes.find((c) => c.teacher_ids.includes(state.user.id));
     if (mine) query.class_id = String(mine.id);
   }
   const classFilter = query.class_id && query.class_id !== 'none' ? query.class_id : undefined;
@@ -296,7 +296,7 @@ async function renderClasses(app) {
   const adults = [...teachers, ...admins];
   app.innerHTML = `<div class="page-head"><h1>Classes</h1><button class="btn btn-primary" id="add">➕ Nouvelle classe</button></div>
     ${tabs('classes')}
-    ${classes.length ? `<div class="table-wrap"><table><thead><tr><th>Classe</th><th>Niveau</th><th>Enseignant</th><th class="num">Élèves</th><th class="num">Prêts en cours</th><th></th></tr></thead>
+    ${classes.length ? `<div class="table-wrap"><table><thead><tr><th>Classe</th><th>Niveau</th><th>Enseignant(s)</th><th class="num">Élèves</th><th class="num">Prêts en cours</th><th></th></tr></thead>
     <tbody>${classes.map((c) => `<tr><td><a href="#/classe/${c.id}"><b>${esc(c.name)}</b></a> <a class="small" href="#/usagers?class_id=${c.id}">(élèves)</a></td><td>${esc(c.level ?? '')}</td>
       <td>${esc(c.teacher_name ?? '')}</td><td class="num">${c.students}</td><td class="num">${c.active_loans}</td>
       <td class="num nowrap"><button class="icon-btn edit" data-id="${c.id}">✏️</button><button class="icon-btn del" data-id="${c.id}">🗑️</button></td></tr>`).join('')}
@@ -306,13 +306,16 @@ async function renderClasses(app) {
     const dlg = modal(c.id ? 'Modifier la classe' : 'Nouvelle classe', `<form class="grid" id="f">
       <label>Nom<input name="name" value="${esc(c.name ?? '')}" required placeholder="CE1 A"></label>
       <label>Niveau<input name="level" value="${esc(c.level ?? '')}" placeholder="CE1"></label>
-      <label>Enseignant<select name="teacher_id"><option value="">—</option>${adults.map((t) =>
-        `<option value="${t.id}" ${c.teacher_id === t.id ? 'selected' : ''}>${esc(t.first_name)} ${esc(t.last_name)}</option>`).join('')}</select></label>
+      <fieldset class="teacher-picks"><legend>Enseignant(s) <span class="muted small">— cochez-en un ou plusieurs</span></legend>
+        ${adults.length ? adults.map((t) => `<label class="check"><input type="checkbox" class="teacher-cb" value="${t.id}"
+          ${(c.teacher_ids ?? []).includes(t.id) ? 'checked' : ''}> ${esc(t.first_name)} ${esc(t.last_name)}${t.role === 'admin' ? ' <span class="muted small">(direction)</span>' : ''}</label>`).join('')
+        : '<p class="muted small">Aucun enseignant : créez d\'abord leurs comptes dans Usagers.</p>'}</fieldset>
       <div class="actions"><button type="button" class="btn" data-close>Annuler</button><button class="btn btn-primary">Enregistrer</button></div></form>`);
     $('#f', dlg).onsubmit = async (e) => {
       e.preventDefault();
       try {
         const data = formData(e.target);
+        data.teacher_ids = $$('.teacher-cb', dlg).filter((cb) => cb.checked).map((cb) => Number(cb.value));
         if (c.id) await api.put(`/classes/${c.id}`, data); else await api.post('/classes', data);
         dlg.close(); navigate(location.hash);
       } catch (err) { toast(err.message, 'error'); }

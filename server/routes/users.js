@@ -248,27 +248,49 @@ export default function (r) {
     return importStudents(db, body);
   });
 
+  /** Enseignants d'une classe : adultes seulement ; classes.teacher_id garde le premier (compatibilité). */
+  function setTeachers(db, classId, ids) {
+    const list = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter(Number.isInteger))];
+    const ok = db.prepare(`SELECT 1 FROM users WHERE id = ? AND role IN ('admin', 'enseignant')`);
+    const valid = list.filter((id) => ok.get(id));
+    tx(db, () => {
+      db.prepare('DELETE FROM class_teachers WHERE class_id = ?').run(classId);
+      const ins = db.prepare('INSERT INTO class_teachers (class_id, user_id) VALUES (?, ?)');
+      for (const id of valid) ins.run(classId, id);
+      db.prepare('UPDATE classes SET teacher_id = ? WHERE id = ?').run(valid[0] ?? null, classId);
+    });
+  }
+  // Ancien format (un seul enseignant) accepté aussi.
+  const teachersOf = (body) => (body.teacher_ids !== undefined ? body.teacher_ids
+    : body.teacher_id !== undefined ? (body.teacher_id ? [body.teacher_id] : []) : undefined);
+
   // Classes
   r.get('/api/classes', staff, ({ db }) => db.prepare(`
-    SELECT c.id, c.name, c.level, c.teacher_id, t.first_name || ' ' || t.last_name AS teacher_name,
+    SELECT c.id, c.name, c.level, c.teacher_id,
+      (SELECT group_concat(id) FROM (SELECT u.id FROM class_teachers x JOIN users u ON u.id = x.user_id
+        WHERE x.class_id = c.id ORDER BY u.last_name, u.first_name)) AS teacher_ids,
+      (SELECT group_concat(name, ', ') FROM (SELECT u.first_name || ' ' || u.last_name AS name FROM class_teachers x
+        JOIN users u ON u.id = x.user_id WHERE x.class_id = c.id ORDER BY u.last_name, u.first_name)) AS teacher_name,
       (SELECT COUNT(*) FROM users u WHERE u.class_id = c.id AND u.role = 'eleve' AND u.active = 1) AS students,
       (SELECT COUNT(*) FROM loans l JOIN users u ON u.id = l.user_id WHERE u.class_id = c.id AND l.returned_at IS NULL) AS active_loans,
       (SELECT COUNT(*) FROM loans l WHERE l.class_id = c.id AND l.returned_at IS NULL) AS class_loans
-    FROM classes c LEFT JOIN users t ON t.id = c.teacher_id ORDER BY c.name`).all());
+    FROM classes c ORDER BY c.name`).all().map((c) => ({ ...c, teacher_ids: c.teacher_ids ? String(c.teacher_ids).split(',').map(Number) : [] })));
 
   r.post('/api/classes', admin, ({ db, body }) => {
     const name = String(body.name ?? '').trim();
     if (!name) throw new HttpError(400, 'Nom de classe requis');
-    const { lastInsertRowid } = db.prepare('INSERT INTO classes (name, level, teacher_id) VALUES (?, ?, ?)')
-      .run(name, body.level || null, body.teacher_id || null);
-    return { id: Number(lastInsertRowid) };
+    const { lastInsertRowid } = db.prepare('INSERT INTO classes (name, level) VALUES (?, ?)').run(name, body.level || null);
+    const id = Number(lastInsertRowid);
+    setTeachers(db, id, teachersOf(body) ?? []);
+    return { id };
   });
 
   r.put('/api/classes/:id', admin, ({ db, params, body }) => {
     const c = db.prepare('SELECT * FROM classes WHERE id = ?').get(params.id);
     if (!c) throw new HttpError(404, 'Classe introuvable');
-    db.prepare('UPDATE classes SET name = ?, level = ?, teacher_id = ? WHERE id = ?')
-      .run(String(body.name ?? c.name).trim(), body.level ?? c.level, body.teacher_id === undefined ? c.teacher_id : (body.teacher_id || null), c.id);
+    db.prepare('UPDATE classes SET name = ?, level = ? WHERE id = ?').run(String(body.name ?? c.name).trim(), body.level ?? c.level, c.id);
+    const teachers = teachersOf(body);
+    if (teachers !== undefined) setTeachers(db, c.id, teachers);
     return { ok: true };
   });
 

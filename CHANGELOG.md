@@ -4,6 +4,11 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
 
 ## [1.7.10] — 2026-11-30
 
+### Ajouté
+- **Plusieurs enseignants par classe** (Usagers → Classes) : cases à cocher au lieu d'une liste à choix unique
+  (temps partiel, décharge de direction…). La liste des classes les affiche tous, et chaque enseignant retrouve
+  sa classe par défaut dans Usagers. L'enseignant déjà choisi est repris, y compris depuis une ancienne sauvegarde.
+
 ### Modifié
 - **Chiffres sans verrouillage des majuscules** (clavier français) : dans les champs numériques (ISBN, année, pages,
   nombre d'exemplaires, réglages), les touches de la rangée du haut écrivent leur chiffre même sans Maj

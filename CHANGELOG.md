@@ -2,6 +2,14 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.7.7] — 2026-11-30
+
+### Corrigé
+- **Livres anciens (ISBN à 10 chiffres) : « Aucune notice trouvée »**. Avant 2007, les livres n'avaient qu'un ISBN à
+  10 chiffres, et la BnF ne connaît souvent que celui-là ; BCD le convertissait en 13 chiffres avant de chercher.
+  La notice est maintenant cherchée sous les deux formes (BnF, Open Library, Google Books) ; la couverture en profite
+  aussi. Exemple : 2211040713 → « Une étoile pour toi » (L'École des loisirs, 1996).
+
 ## [1.7.6] — 2026-11-30
 
 ### Ajouté

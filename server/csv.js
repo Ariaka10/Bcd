@@ -86,6 +86,20 @@ export function parseDate(s) {
   return null;
 }
 
+// Niveaux écrits en toutes lettres (ONDE) → nom court de la classe.
+const LEVELS = [
+  [/toute petite section|^tps$/, 'TPS'], [/petite section|^ps$/, 'PS'], [/moyenne section|^ms$/, 'MS'], [/grande section|^gs$/, 'GS'],
+  [/cours preparatoire|^cp$/, 'CP'], [/elementaire (premiere|1)|^ce1$/, 'CE1'], [/elementaire (deuxieme|2)|^ce2$/, 'CE2'],
+  [/moyen (premiere|1)|^cm1$/, 'CM1'], [/moyen (deuxieme|2)|^cm2$/, 'CM2'],
+];
+
+/** « MOYENNE SECTION » → « MS », « Cours préparatoire » → « CP » ; sinon le niveau tel quel. */
+export function levelToClass(level) {
+  const k = normalize(level).replace(/[^a-z0-9]+/g, ' ').trim();
+  if (!k) return '';
+  return LEVELS.find(([re]) => re.test(k))?.[1] ?? capitalize(level.trim());
+}
+
 function capitalize(s) {
   return String(s).toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, sep, l) => sep + l.toUpperCase());
 }
@@ -94,7 +108,7 @@ function capitalize(s) {
  * Renvoie { students: [...], errors: [...], columns } à partir du texte d'un fichier.
  * `defaultClass` sert quand le fichier n'a pas de colonne « classe ».
  */
-export function parseStudentList(text, { defaultClass } = {}) {
+export function parseStudentList(text, { defaultClass, classFromLevel = false } = {}) {
   const rows = parseCsv(text);
   const errors = [];
   let headerIdx = -1;
@@ -108,8 +122,12 @@ export function parseStudentList(text, { defaultClass } = {}) {
   if (headerIdx === -1) {
     return { students: [], errors: ['Colonnes « Nom » et « Prénom » introuvables dans le fichier.'], columns: {} };
   }
-  if (map.class_name === undefined && !defaultClass) {
-    errors.push('Pas de colonne « Classe » (ou « Libellé ») : choisissez une classe de destination.');
+  // Pas de colonne de classe : classe de destination choisie, ou une classe par niveau (PS, MS, GS…).
+  const byLevel = map.class_name === undefined && !defaultClass && classFromLevel && map.level !== undefined;
+  if (map.class_name === undefined && !defaultClass && !byLevel) {
+    errors.push(map.level !== undefined
+      ? 'Pas de colonne « Classe » (ou « Libellé ») : choisissez une classe de destination, ou cochez « Une classe par niveau ».'
+      : 'Pas de colonne « Classe » (ou « Libellé ») : choisissez une classe de destination.');
   }
 
   const students = [];
@@ -128,13 +146,13 @@ export function parseStudentList(text, { defaultClass } = {}) {
       last_name: last.toUpperCase(),
       first_name: capitalize(first),
       birth_date: parseDate(val('birth_date')),
-      class_name: val('class_name') || defaultClass || '',
+      class_name: val('class_name') || defaultClass || (byLevel ? levelToClass(val('level')) : ''),
       level: val('level'),
       sex: val('sex').toUpperCase().slice(0, 1) || null,
       ine: val('ine') || null,
     });
   }
-  return { students, errors, columns: Object.fromEntries(Object.entries(map).map(([k, i]) => [k, rows[headerIdx][i]])) };
+  return { students, errors, by_level: byLevel, columns: Object.fromEntries(Object.entries(map).map(([k, i]) => [k, rows[headerIdx][i]])) };
 }
 
 export function toCsv(rows) {

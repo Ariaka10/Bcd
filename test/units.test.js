@@ -86,3 +86,23 @@ test('import ONDE : la classe dans une colonne « Libellé »', () => {
   const r = parseStudentList('Nom;Prénom;Libellé niveau\nMARTIN;Léa;MS\n', { defaultClass: 'MS' });
   assert.equal(r.students[0].class_name, 'MS');
 });
+
+test('import sans colonne « Classe » : une classe par niveau', async () => {
+  const { levelToClass } = await import('../server/csv.js');
+  assert.equal(levelToClass('MOYENNE SECTION'), 'MS');
+  assert.equal(levelToClass('Toute petite section'), 'TPS');
+  assert.equal(levelToClass('COURS PREPARATOIRE'), 'CP');
+  assert.equal(levelToClass('Cours élémentaire deuxième année'), 'CE2');
+  assert.equal(levelToClass('GS'), 'GS');
+  assert.equal(levelToClass('Classe spéciale'), 'Classe Spéciale');
+  const csv = 'Nom;Prénom;Niveau\nMARTIN;Léa;MOYENNE SECTION\nDURAND;Tom;GRANDE SECTION\n';
+  // Sans l'option : erreur qui propose la solution
+  assert.match(parseStudentList(csv).errors[0], /Une classe par niveau/);
+  const r = parseStudentList(csv, { classFromLevel: true });
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.by_level, true);
+  assert.deepEqual(r.students.map((s) => s.class_name), ['MS', 'GS']);
+  // Une colonne « Classe » existante reste prioritaire
+  const r2 = parseStudentList('Nom;Prénom;Niveau;Classe\nMARTIN;Léa;MS;MS bleue\n', { classFromLevel: true });
+  assert.equal(r2.students[0].class_name, 'MS bleue');
+});

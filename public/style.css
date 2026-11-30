@@ -569,3 +569,20 @@ html.high-contrast .badge { outline: 1px solid rgba(0, 0, 0, .35); }
 .teacher-picks { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .8rem .7rem; margin: 0; display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .3rem .8rem; }
 .teacher-picks legend { padding: 0 .3rem; font-weight: 600; }
+
+/* Usagers en grille (avatar, prénom, nom) */
+.view-switch.inline { margin: 0 0 0 auto; display: inline-flex; }
+.user-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .8rem; }
+.user-card-wrap { position: relative; }
+.user-card-wrap .sel { position: absolute; top: .5rem; left: .5rem; z-index: 2; width: 1.1rem; height: 1.1rem; }
+.user-card { display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .8rem .5rem; height: 100%;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
+  text-decoration: none; color: inherit; text-align: center; }
+.user-card:hover { border-color: var(--primary); }
+.user-card .user-avatar { font-size: 2.6rem; line-height: 1.1; }
+.user-card.inactive { opacity: .55; }
+.user-card.departed { border: 2px solid var(--danger, #b3261e); }
+.user-card .user-badges { display: flex; gap: .3rem; flex-wrap: wrap; justify-content: center; min-height: 1.4rem; }
+
+/* Liste déroulante dans la barre de sélection (fond sombre) : texte lisible */
+.selection-bar select { background: #fff; color: var(--text); border-color: #fff; }

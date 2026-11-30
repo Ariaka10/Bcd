@@ -68,9 +68,9 @@ function findOrCreateClass(db, name, level) {
  * sont mis à jour (changement de classe) ; les autres sont créés.
  * `archive_missing` désactive les élèves absents du fichier (élèves partis en fin d'année).
  */
-export function importStudents(db, { text, class_name, dry_run, archive_missing }) {
-  const { students, errors, columns } = parseStudentList(text, { defaultClass: class_name });
-  const report = { columns, errors, created: [], moved: [], unchanged: 0, reactivated: 0, archived: [], archived_with_loans: [], new_classes: [] };
+export function importStudents(db, { text, class_name, dry_run, archive_missing, class_from_level }) {
+  const { students, errors, columns, by_level } = parseStudentList(text, { defaultClass: class_name, classFromLevel: Boolean(class_from_level) });
+  const report = { columns, errors, by_level, created: [], moved: [], unchanged: 0, reactivated: 0, archived: [], archived_with_loans: [], new_classes: [] };
   if (!students.length) return report;
 
   const run = () => {

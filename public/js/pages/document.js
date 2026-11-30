@@ -348,7 +348,7 @@ function renderForm(app, doc) {
       <button type="button" class="btn btn-ghost" id="cancel-form">Annuler</button></div>
     ${doc ? '' : `<form class="isbn-box" id="isbn-form">
       <label>ISBN du livre <span class="muted small">— le numéro écrit sous le code-barres, au dos (978…)</span>
-        <input name="isbn" id="isbn-input" inputmode="numeric" placeholder="978…" autofocus></label>
+        <input name="isbn" id="isbn-input" inputmode="numeric" data-allow="0-9Xx \\-" placeholder="978…" autofocus></label>
       <button class="btn btn-primary">🔎 Chercher la notice</button></form>
       <p class="title-search-link"><button type="button" class="btn btn-sm btn-ghost" id="title-search">📖 Pas d'ISBN, ou livre introuvable ? Chercher par le titre</button></p>
       <div id="isbn-result"></div>`}
@@ -373,7 +373,7 @@ function renderForm(app, doc) {
         ${field('series_number', 'N° dans la série')}
         ${field('pages', 'Pages', 'type="number" min="0"')}
         <label class="span-2">Sujets <span class="muted small">— séparés par « ; »</span><input name="subjects" value="${esc(d.subjects ?? '')}"></label>
-        ${field('dewey', 'Indice Dewey', 'placeholder="590"')}
+        ${field('dewey', 'Indice Dewey', 'placeholder="590" data-allow="0-9." inputmode="decimal"')}
         ${field('audience', 'Public / niveau', 'placeholder="Cycle 2, dès 6 ans…"')}
         <div class="cote-field span-2"><label>Cote <input name="cote" id="cote" value="${esc(d.cote ?? '')}" placeholder="Calculée automatiquement"></label>
           <button type="button" class="btn" id="calc-cote" title="Recalculer la cote">🔁 Calculer</button></div>
@@ -381,7 +381,7 @@ function renderForm(app, doc) {
         <label class="periodical-only">Périodicité<select name="periodicity">${['', 'hebdomadaire', 'bimensuel', 'mensuel', 'bimestriel', 'trimestriel']
           .map((p) => `<option value="${p}" ${d.periodicity === p ? 'selected' : ''}>${p || '—'}</option>`).join('')}</select></label>
         ${field('subscription_end', 'Abonnement jusqu\'au', 'type="date"', 'periodical-only')}
-        ${field('isbn', 'ISBN / EAN')}
+        ${field('isbn', 'ISBN / EAN', 'data-allow="0-9Xx \\-" inputmode="numeric"')}
         <label class="span-all">Résumé<textarea name="summary" rows="3">${esc(d.summary ?? '')}</textarea></label>
         <div class="span-2 cover-box"><div id="cover-preview">${cover(d, 'cover-md')}</div>
           <div><b>Couverture</b>

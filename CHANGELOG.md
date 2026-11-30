@@ -2,6 +2,17 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.7.9] — 2026-11-30
+
+### Ajouté
+- **Catalogue en grille** : boutons « ☰ Liste » / « ▦ Grille » au-dessus des résultats. La grille montre la couverture,
+  le titre, l'auteur, la cote et la disponibilité (48 livres par page) ; la sélection pour les actions groupées
+  (thème, liste, étiquettes…) y fonctionne aussi. Le choix est gardé sur cet ordinateur.
+
+### Modifié
+- **Champs numériques : lettres refusées**, à la frappe comme au collage. Année, pages, nombre d'exemplaires et réglages :
+  chiffres seulement ; ISBN : chiffres, X, tiret et espace ; indice Dewey : chiffres et point.
+
 ## [1.7.8] — 2026-11-30
 
 ### Ajouté

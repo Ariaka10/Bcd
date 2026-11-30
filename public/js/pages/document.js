@@ -5,6 +5,7 @@ import { addToListDialog } from './catalogue.js';
 import { speakButton, authorsSpoken } from '../speech.js';
 import { hyphenateIsbn } from '../isbn-format.js';
 import { navBar } from '../doc-nav.js';
+import { attachSuggest } from '../suggest.js';
 
 const STATES = { ok: 'Bon état', abime: 'Abîmé', perdu: 'Perdu', reparation: 'En réparation' };
 
@@ -380,6 +381,10 @@ function renderForm(app, doc) {
     </form>`;
 
   const form = $('#doc-form');
+  // Auteurs, éditeurs et collections déjà saisis : proposés pendant la frappe.
+  attachSuggest(form.authors, 'authors', { multi: true });
+  attachSuggest(form.publisher, 'publisher');
+  attachSuggest(form.series, 'series');
   $('#cancel-form').onclick = () => leaveTo(doc ? `#/document/${doc.id}` : '#/catalogue');
   // Périodique : périodicité et abonnement ; les numéros s'ajoutent ensuite depuis sa fiche.
   const syncType = () => {

@@ -8,7 +8,7 @@
 import crypto from 'node:crypto';
 import { tx, getSettings } from './db.js';
 import { toIsbn13 } from './isbn.js';
-import { fetchWithTimeout, fromBnf, parseUnimarc, unimarcToNotice } from './notice.js';
+import { fetchWithTimeout, fromBnf, parseUnimarc, unimarcToNotice, googleBooks } from './notice.js';
 
 const MIN_BYTES = 1500; // en dessous : image vide ou pixel de remplacement
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -106,9 +106,7 @@ function sources(doc, { amazon = false } = {}) {
     async () => (isbn ? `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false` : null),
     async () => {
       if (!isbn) return null;
-      const res = await fetchWithTimeout(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
-      if (!res.ok) throw new Error(`Google Books : HTTP ${res.status}`);
-      const thumb = (await res.json()).items?.[0]?.volumeInfo?.imageLinks?.thumbnail;
+      const thumb = (await googleBooks(`q=isbn:${isbn}`))?.items?.[0]?.volumeInfo?.imageLinks?.thumbnail;
       return thumb ? thumb.replace('http://', 'https://') : null;
     },
     // Amazon : en dernier recours, seulement si l'option est cochée (pas d'accès officiel, peut bloquer).
@@ -336,9 +334,8 @@ async function openLibraryByTitle(title, author) {
 
 async function googleByTitle(title, author) {
   const q = `intitle:${title}${author ? `+inauthor:${author}` : ''}`;
-  const res = await fetchWithTimeout(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=6`);
-  if (!res.ok) throw new Error(`Google Books : HTTP ${res.status}`);
-  return ((await res.json()).items ?? []).map((i) => i.volumeInfo ?? {}).filter((v) => v.imageLinks?.thumbnail).map((v) => ({
+  const data = await googleBooks(`q=${encodeURIComponent(q)}&maxResults=6`);
+  return (data?.items ?? []).map((i) => i.volumeInfo ?? {}).filter((v) => v.imageLinks?.thumbnail).map((v) => ({
     url: v.imageLinks.thumbnail.replace('http://', 'https://'),
     title: v.title, authors: (v.authors ?? []).join(', '), publisher: v.publisher, year: Number(String(v.publishedDate ?? '').slice(0, 4)) || null,
   }));

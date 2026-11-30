@@ -2,6 +2,19 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.7.6] — 2026-11-30
+
+### Ajouté
+- **Auteurs, éditeurs et collections déjà saisis proposés pendant la frappe** (formulaire d'un livre) : dès 2 lettres,
+  la liste des noms déjà présents dans le catalogue s'affiche, les plus utilisés d'abord, avec leur nombre de livres.
+  Clic, ou ↑ ↓ puis Entrée. Pour plusieurs auteurs (« Nom, Prénom ; Nom, Prénom »), seul l'auteur en cours est complété.
+  Majuscules et accents ignorés : un éditeur garde la même orthographe d'un livre à l'autre.
+
+### Corrigé
+- **Erreur 429 de Google Books** à l'ajout de livres : sans clé d'accès, Google limite le nombre de demandes.
+  Après un refus, il est laissé de côté 15 minutes (notices, couvertures et recherche par titre), sans message
+  d'erreur ; la BnF et Open Library prennent le relais.
+
 ## [1.7.5] — 2026-11-17
 
 ### Modifié — fiche d'un livre

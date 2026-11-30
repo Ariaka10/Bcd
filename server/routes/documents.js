@@ -334,6 +334,41 @@ export default function (r, deps) {
     return { ids: db.prepare(`SELECT d.id FROM documents d ${sql} ORDER BY ${order} LIMIT 5000`).all(...args).map((x) => x.id) };
   });
 
+  /*
+   * Suggestions pendant la saisie : auteurs, éditeurs ou collections déjà présents dans le catalogue,
+   * pour ne pas les retaper (et garder la même orthographe). Les plus utilisés d'abord ;
+   * ceux qui commencent par la saisie passent devant ceux qui la contiennent seulement.
+   */
+  r.get('/api/documents/suggest', catalog, ({ db, query }) => {
+    const fields = { authors: 'authors', publisher: 'publisher', series: 'series' };
+    const col = fields[query.field];
+    if (!col) throw new HttpError(400, 'Champ inconnu');
+    const term = normalize(query.q ?? '');
+    if (term.length < 2) return { items: [] };
+    const counts = new Map();
+    for (const { v } of db.prepare(`SELECT ${col} AS v FROM documents WHERE ${col} IS NOT NULL AND ${col} != ''`).all()) {
+      const values = col === 'authors' ? v.split(';') : [v];
+      for (const raw of values) {
+        const name = raw.trim();
+        if (!name) continue;
+        const key = normalize(name);
+        const c = counts.get(key);
+        if (c) c.n++;
+        else counts.set(key, { name, n: 1 });
+      }
+    }
+    const items = [];
+    for (const [key, c] of counts) {
+      // Début du nom ou d'un des mots (« chr » trouve « Beigel, Christine »)
+      const starts = key.startsWith(term);
+      if (starts || key.split(/[\s,.'-]+/).some((w) => w.startsWith(term)) || key.includes(term)) {
+        items.push({ ...c, rank: starts ? 0 : key.split(/[\s,.'-]+/).some((w) => w.startsWith(term)) ? 1 : 2 });
+      }
+    }
+    items.sort((a, b) => a.rank - b.rank || b.n - a.n || a.name.localeCompare(b.name, 'fr'));
+    return { items: items.slice(0, 8).map(({ name, n }) => ({ name, count: n })) };
+  });
+
   // Coups de cœur : livres les plus « adorés » par les élèves.
   r.get('/api/coups-de-coeur', anyUser, ({ db, user }) => {
     const restrict = restrictForStudent(db, user);

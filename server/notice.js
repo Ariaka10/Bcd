@@ -232,3 +232,76 @@ export async function lookupIsbn(raw, sources = [fromBnf, fromOpenLibrary, fromG
   notice.cover_url ||= `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`;
   return { isbn, found: true, notice: { ...notice, isbn }, errors };
 }
+
+/* ----- Recherche de notices par titre (et auteur) : livres sans ISBN ou introuvables par leur ISBN ----- */
+
+/** Mots utiles pour une requête (sans guillemets ni ponctuation qui casseraient la recherche). */
+const queryWords = (s) => String(s ?? '').replace(/[«»"“”(){}[\]:;,.!?/\\'’-]+/g, ' ').replace(/\s+/g, ' ').trim();
+const BNF_COVER = (ark) => `https://openapi.bnf.fr/couverture/image/image/recupererImage?idArk=${ark}&couverture=1&taille=originale&largeur=400&hauteur=600`;
+
+async function bnfSearch(title, author) {
+  let query = `bib.title all "${title}"`;
+  if (author) query += ` and bib.author all "${author}"`;
+  const url = `${BNF_SRU}?version=1.2&operation=searchRetrieve&recordSchema=unimarcXchange&maximumRecords=15&query=${encodeURIComponent(query)}`;
+  const res = await fetchWithTimeout(url);
+  if (!res.ok) throw new Error(`BnF : HTTP ${res.status}`);
+  const out = [];
+  for (const rec of (await res.text()).split(/<(?:[\w-]+:)?record>/).slice(1)) {
+    if (!/datafield/.test(rec)) continue;
+    const fields = parseUnimarc(rec);
+    const n = unimarcToNotice(fields);
+    if (!n.title) continue;
+    const ark = (rec.match(/ark:\/12148\/\w+/) || [])[0];
+    const isbnRaw = fields.find((f) => f.tag === '010' && f.sub.a)?.sub.a[0];
+    out.push({ ...n, isbn: isbnRaw ? toIsbn13(isbnRaw) ?? cleanIsbn(isbnRaw) : null, source: 'bnf',
+      source_url: ark ? `https://catalogue.bnf.fr/${ark}` : null, cover_url: ark ? BNF_COVER(ark) : null });
+  }
+  return out;
+}
+
+async function openLibrarySearch(title, author) {
+  const q = `title=${encodeURIComponent(title)}${author ? `&author=${encodeURIComponent(author)}` : ''}`;
+  const res = await fetchWithTimeout(`https://openlibrary.org/search.json?${q}&fields=title,subtitle,author_name,publisher,first_publish_year,isbn,cover_i,number_of_pages_median&limit=8`);
+  if (!res.ok) throw new Error(`Open Library : HTTP ${res.status}`);
+  return ((await res.json()).docs ?? []).map((d) => {
+    const isbns = (d.isbn ?? []).map((i) => toIsbn13(i)).filter(Boolean);
+    return {
+      title: d.title ?? '', subtitle: d.subtitle ?? '',
+      authors: (d.author_name ?? []).map(olAuthor).join(' ; '),
+      publisher: d.publisher?.[0] ?? '', pub_year: d.first_publish_year ?? null, pages: d.number_of_pages_median ?? null,
+      // Une œuvre a souvent plusieurs éditions : on garde une édition française si possible.
+      isbn: isbns.find((i) => i.startsWith('9782') || i.startsWith('97910')) ?? isbns[0] ?? null,
+      summary: '', subjects: '', series: '', dewey: null, source: 'openlibrary', source_url: null,
+      cover_url: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg?default=false` : null,
+    };
+  });
+}
+
+/**
+ * Notices correspondant à un titre (et éventuellement un auteur) : BnF d'abord (éditions françaises),
+ * complétée par Open Library s'il y a peu de résultats. 15 au plus, sans doublon d'ISBN.
+ */
+export async function searchNotices({ title, author }) {
+  const t = queryWords(title);
+  if (t.length < 2) return { items: [], errors: [] };
+  const a = queryWords(String(author ?? '').split(/[;&]/)[0].split(',')[0]);
+  const errors = [];
+  let items = [];
+  try { items = await bnfSearch(t, a); } catch (e) { errors.push(e.message); }
+  if (items.length < 5) {
+    try { items.push(...await openLibrarySearch(t, a)); } catch (e) { errors.push(e.message); }
+  }
+  // Le titre doit contenir chaque mot cherché (de 3 lettres ou plus) : écarte les résultats hors sujet.
+  const plain = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const needed = plain(t).split(' ').filter((w) => w.length >= 3);
+  items = items.filter((n) => { const tt = plain(`${n.title} ${n.subtitle}`); return needed.every((w) => tt.includes(w)); });
+  const seen = new Set();
+  items = items.filter((n) => {
+    const key = n.isbn || `${n.title}|${n.authors}|${n.pub_year}`.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, 15);
+  for (const n of items) fixFields(n, Object.keys(n));
+  return { items, errors: items.length ? [] : errors };
+}

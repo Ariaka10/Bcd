@@ -3,7 +3,7 @@ import { tx } from '../db.js';
 import { staff, admin, anyUser, catalog } from '../guards.js';
 import { computeCote, DOC_TYPES } from '../cote.js';
 import { toIsbn13, cleanIsbn } from '../isbn.js';
-import { lookupIsbn as defaultLookup } from '../notice.js';
+import { lookupIsbn as defaultLookup, searchNotices as defaultSearch } from '../notice.js';
 import { toCsv } from '../csv.js';
 import { fixFields } from '../text.js';
 import { getSettings } from '../db.js';
@@ -477,6 +477,18 @@ export default function (r, deps) {
       result.notice.cote = computeCote(result.notice);
     }
     return { ...result, local: local ?? null };
+  });
+
+  // Recherche de notices par titre (et auteur) : livres sans ISBN, ou introuvables par leur ISBN.
+  r.get('/api/notices', catalog, async ({ db, query }) => {
+    const r2 = await (deps.searchNotices ?? defaultSearch)({ title: query.title, author: query.author });
+    const local = db.prepare('SELECT id, title FROM documents WHERE isbn = ?');
+    for (const n of r2.items) {
+      n.doc_type = guessType(n);
+      n.cote = computeCote(n);
+      n.local = n.isbn ? local.get(n.isbn) ?? null : null; // déjà au catalogue
+    }
+    return r2;
   });
 
   // Exemplaires

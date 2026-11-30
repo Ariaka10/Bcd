@@ -2,6 +2,15 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.7.8] — 2026-11-30
+
+### Ajouté
+- **Chercher un livre par son titre** (ajout d'un document) : lien « 📖 Pas d'ISBN, ou livre introuvable ? Chercher par
+  le titre » sous la case ISBN, et bouton direct quand un ISBN ne donne rien. Titre (et auteur, facultatif) : la BnF,
+  complétée par Open Library, propose les livres correspondants avec éditeur, année, pages, ISBN et couverture ;
+  on choisit la bonne édition et le formulaire se remplit. Les résultats hors sujet sont écartés, et un livre déjà
+  au catalogue est signalé. Si un ISBN avait été tapé ou scanné, c'est lui qui est gardé (celui du livre en main).
+
 ## [1.7.7] — 2026-11-30
 
 ### Corrigé

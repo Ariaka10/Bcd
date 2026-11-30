@@ -92,3 +92,29 @@ test('livre ancien : notice BnF trouvée par son ISBN à 10 chiffres', async () 
   assert.match(query, /bib\.isbn all "9782211040716" or bib\.isbn all "2211040713"/);
   setFetch((...a) => fetch(...a));
 });
+
+test('recherche de notices par titre : résultats filtrés, déjà au catalogue signalé', async () => {
+  setFetch((url) => {
+    if (url.startsWith('https://catalogue.bnf.fr/api/SRU')) {
+      const rec = (ark, title, year, isbn) => `<srw:record><mxc:record id="ark:/12148/${ark}">
+        <mxc:datafield tag="010"><mxc:subfield code="a">${isbn}</mxc:subfield></mxc:datafield>
+        <mxc:datafield tag="200"><mxc:subfield code="a">${title}</mxc:subfield></mxc:datafield>
+        <mxc:datafield tag="214"><mxc:subfield code="c">l'École des loisirs</mxc:subfield><mxc:subfield code="d">${year}</mxc:subfield></mxc:datafield>
+        <mxc:datafield tag="700"><mxc:subfield code="a">Gay</mxc:subfield><mxc:subfield code="b">Michel</mxc:subfield></mxc:datafield>
+        </mxc:record></srw:record>`;
+      return Promise.resolve(new Response(`<srw:searchRetrieveResponse>${rec('cbA', 'Une étoile pour toi', 1996, '2-211-04071-3')}
+        ${rec('cbB', 'Une étoile pour toi', 2001, '978-2-211-06124-7')}${rec('cbC', 'Anthologie de la chanson', 1960, '')}
+        </srw:searchRetrieveResponse>`, { status: 200, headers: { 'Content-Type': 'text/xml' } }));
+    }
+    return Promise.resolve(Response.json({ docs: [] }));
+  });
+  await call('POST', '/api/documents', { title: 'Une étoile pour toi', isbn: '9782211061247' });
+  const r = (await call('GET', `/api/notices?${new URLSearchParams({ title: 'Une étoile pour toi', author: 'Gay, Michel' })}`)).data;
+  assert.deepEqual(r.items.map((n) => n.pub_year), [1996, 2001]); // l'anthologie hors sujet est écartée
+  assert.equal(r.items[0].isbn, '9782211040716'); // ISBN-10 de la notice converti
+  assert.match(r.items[0].cover_url, /idArk=ark:\/12148\/cbA/);
+  assert.equal(r.items[0].local, null);
+  assert.ok(r.items[1].local); // déjà au catalogue
+  assert.ok(r.items[0].cote);
+  setFetch((...a) => fetch(...a));
+});

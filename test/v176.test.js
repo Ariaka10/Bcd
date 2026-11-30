@@ -71,3 +71,24 @@ test('Google Books en erreur 429 : laissé de côté, sans message d\'erreur', a
   resetGooglePause();
   setFetch((...a) => fetch(...a));
 });
+
+test('livre ancien : notice BnF trouvée par son ISBN à 10 chiffres', async () => {
+  resetGooglePause();
+  let query = '';
+  setFetch((url) => {
+    if (url.startsWith('https://catalogue.bnf.fr/api/SRU')) {
+      query = decodeURIComponent(url);
+      // Notice ancienne : seul l'ISBN-10 est enregistré
+      return Promise.resolve(new Response(`<srw:searchRetrieveResponse><srw:record><mxc:record id="ark:/12148/cb35834561k">
+        <mxc:datafield tag="200"><mxc:subfield code="a">Une étoile pour toi</mxc:subfield></mxc:datafield>
+        <mxc:datafield tag="700"><mxc:subfield code="a">Gay</mxc:subfield><mxc:subfield code="b">Michel</mxc:subfield></mxc:datafield>
+        </mxc:record></srw:record></srw:searchRetrieveResponse>`, { status: 200, headers: { 'Content-Type': 'text/xml' } }));
+    }
+    return Promise.resolve(Response.json({}));
+  });
+  const r = await lookupIsbn('2211040713');
+  assert.equal(r.isbn, '9782211040716');
+  assert.equal(r.notice.title, 'Une étoile pour toi');
+  assert.match(query, /bib\.isbn all "9782211040716" or bib\.isbn all "2211040713"/);
+  setFetch((...a) => fetch(...a));
+});

@@ -7,7 +7,7 @@
  */
 import crypto from 'node:crypto';
 import { tx, getSettings } from './db.js';
-import { toIsbn13 } from './isbn.js';
+import { toIsbn13, isbn13to10 } from './isbn.js';
 import { fetchWithTimeout, fromBnf, parseUnimarc, unimarcToNotice, googleBooks } from './notice.js';
 
 const MIN_BYTES = 1500; // en dessous : image vide ou pixel de remplacement
@@ -68,14 +68,7 @@ const BNF_COVERS = 'https://openapi.bnf.fr/couverture/image/image/recupererImage
 const bnfCover = (param) => `${BNF_COVERS}?${param}&couverture=1&taille=originale&largeur=400&hauteur=600`;
 
 /** ISBN-10 (les ISBN en 979 n'en ont pas) : c'est la référence des images Amazon. */
-export function isbn10(isbn13) {
-  if (!/^978\d{10}$/.test(isbn13 ?? '')) return null;
-  const core = isbn13.slice(3, 12);
-  let sum = 0;
-  for (let i = 0; i < 9; i++) sum += (10 - i) * Number(core[i]);
-  const check = (11 - (sum % 11)) % 11;
-  return core + (check === 10 ? 'X' : String(check));
-}
+export const isbn10 = isbn13to10;
 
 /** Nom de la source d'après l'adresse de l'image (affiché sous la couverture). */
 export function originOf(url) {

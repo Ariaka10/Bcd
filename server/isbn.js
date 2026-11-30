@@ -32,3 +32,16 @@ export function toIsbn13(raw) {
   if (s.length === 13 && isValidEan13(s)) return s;
   return null;
 }
+
+/**
+ * ISBN à 10 chiffres d'un ISBN-13 en 978 (null pour 979, qui n'en a pas).
+ * Les livres d'avant 2007 ne sont souvent connus que sous cette forme (notices anciennes de la BnF).
+ */
+export function isbn13to10(isbn13) {
+  if (!/^978\d{10}$/.test(isbn13 ?? '')) return null;
+  const core = isbn13.slice(3, 12);
+  let sum = 0;
+  for (let i = 0; i < 9; i++) sum += (10 - i) * Number(core[i]);
+  const check = (11 - (sum % 11)) % 11;
+  return core + (check === 10 ? 'X' : String(check));
+}

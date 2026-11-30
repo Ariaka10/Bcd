@@ -3,7 +3,7 @@
  * Source principale : catalogue général de la BnF (API SRU, format UNIMARC).
  * Sources de secours : Open Library puis Google Books.
  */
-import { toIsbn13, cleanIsbn } from './isbn.js';
+import { toIsbn13, cleanIsbn, isbn13to10 } from './isbn.js';
 import { fixFields } from './text.js';
 
 const BNF_SRU = 'https://catalogue.bnf.fr/api/SRU';
@@ -114,7 +114,9 @@ export async function fetchWithTimeout(url, timeout = TIMEOUT_MS) {
 }
 
 export async function fromBnf(isbn) {
-  const query = `bib.isbn all "${isbn}"`;
+  // Livres anciens : la BnF n'a souvent enregistré que l'ISBN à 10 chiffres. On cherche les deux formes.
+  const old = isbn13to10(isbn);
+  const query = old ? `bib.isbn all "${isbn}" or bib.isbn all "${old}"` : `bib.isbn all "${isbn}"`;
   const url = `${BNF_SRU}?version=1.2&operation=searchRetrieve&recordSchema=unimarcXchange&maximumRecords=1&query=${encodeURIComponent(query)}`;
   const res = await fetchWithTimeout(url);
   if (!res.ok) throw new Error(`BnF : HTTP ${res.status}`);
@@ -134,9 +136,12 @@ function olAuthor(name) {
 }
 
 export async function fromOpenLibrary(isbn) {
-  const res = await fetchWithTimeout(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`);
+  const old = isbn13to10(isbn);
+  const keys = old ? `ISBN:${isbn},ISBN:${old}` : `ISBN:${isbn}`;
+  const res = await fetchWithTimeout(`https://openlibrary.org/api/books?bibkeys=${keys}&format=json&jscmd=data`);
   if (!res.ok) throw new Error(`Open Library : HTTP ${res.status}`);
-  const d = (await res.json())[`ISBN:${isbn}`];
+  const found = await res.json();
+  const d = found[`ISBN:${isbn}`] ?? (old ? found[`ISBN:${old}`] : null);
   if (!d) return null;
   return {
     title: d.title ?? '',
@@ -181,7 +186,9 @@ export async function googleBooks(query) {
 }
 
 export async function fromGoogleBooks(isbn) {
-  const data = await googleBooks(`q=isbn:${isbn}`);
+  let data = await googleBooks(`q=isbn:${isbn}`);
+  const old = isbn13to10(isbn);
+  if (!data?.items?.length && old && !googlePaused()) data = await googleBooks(`q=isbn:${old}`);
   const v = data?.items?.[0]?.volumeInfo;
   if (!v) return null;
   return {

@@ -20,6 +20,9 @@ export async function render(app) {
     ${rem.extra_backup_days != null ? `<a class="card reminder" href="#/parametres">🔑 <b>Branchez la clé USB de sauvegarde</b> :
       ${rem.extra_backup_days < 0 ? 'aucune copie faite pour le moment' : `pas de copie depuis ${rem.extra_backup_days} jours`}.
       La copie se fait toute seule à la fermeture de l'application.</a>` : ''}
+    ${rem.cloud ? `<a class="card reminder" href="#/parametres">☁️ <b>Sauvegarde en ligne</b> :
+      ${!rem.cloud.key_ok ? 'tapez la phrase secrète sur cet ordinateur pour que les envois reprennent'
+        : rem.cloud.days == null ? 'aucune copie envoyée pour le moment' : `pas de copie réussie depuis ${rem.cloud.days} jours`}${rem.cloud.error && rem.cloud.key_ok ? ` (${esc(rem.cloud.error)})` : ''}.</a>` : ''}
     ${s.subscriptions?.length ? `<div class="card reminder">📰 <b>Abonnement${s.subscriptions.length > 1 ? 's' : ''} à renouveler :</b>
       ${s.subscriptions.map((p) => `<a href="#/document/${p.id}">${esc(p.title)}</a> (${p.subscription_end < new Date().toISOString().slice(0, 10)
         ? 'terminé le' : 'jusqu\'au'} ${fmtDate(p.subscription_end)})`).join(', ')}</div>` : ''}

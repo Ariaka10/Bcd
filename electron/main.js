@@ -13,6 +13,7 @@ import { autoBackup, backupFileName, copyToExtraDir, startPeriodicBackups } from
 import { setFetch } from '../server/notice.js';
 import { createUsbWatcher } from '../server/usb.js';
 import { listDrives } from './drives.js';
+import { createSecretStore } from './secrets.js';
 import { DatabaseSync } from 'node:sqlite';
 import { checkForUpdate, updateInfo, installUpdate, updateProgress } from './updater.js';
 
@@ -26,6 +27,9 @@ let win;
 let dataDir;
 let backupDir;
 let backedUpOnQuit = false;
+let cloud; // sauvegarde en ligne chiffrée
+let cloudBaseline = 0; // modifications de la base au dernier envoi
+let cloudDoneOnClose = false;
 
 if (!app.requestSingleInstanceLock()) {
   // Déjà ouverte : on remet simplement la fenêtre existante au premier plan.
@@ -44,6 +48,35 @@ function fatal(err) {
   if (SMOKE_TEST) fs.writeFileSync(SMOKE_TEST, 'ECHEC ' + (err?.stack ?? err));
   else dialog.showErrorBox('BCD — erreur au démarrage', String(err?.message ?? err));
   app.exit(1);
+}
+
+const changes = () => db.prepare('SELECT total_changes() AS n').get().n;
+
+/** Faut-il envoyer une copie en ligne en fermant ? Seulement si elle est configurée et que la base a changé. */
+function cloudNeeded() {
+  try {
+    const st = cloud?.status();
+    return Boolean(st?.enabled && st.key_ok && hasData() && changes() !== cloudBaseline);
+  } catch {
+    return false;
+  }
+}
+
+/** Envoi à la fermeture, avec un message dans la fenêtre pendant l'envoi. */
+async function sendOnClose() {
+  try {
+    await win?.webContents.executeJavaScript(`(() => {
+      const d = document.createElement('div');
+      d.className = 'closing-overlay';
+      d.innerHTML = '<div class="card"><div style="font-size:2.5rem">☁️</div><h2>Sauvegarde en ligne…</h2>'
+        + '<p class="muted">Envoi d\\'une copie chiffrée. L\\'application se ferme toute seule ensuite.</p></div>';
+      document.body.append(d);
+    })()`).catch(() => {});
+    await Promise.race([cloud.run(), new Promise((r) => setTimeout(r, 120000))]);
+    cloudBaseline = changes();
+  } catch (e) {
+    console.error('Sauvegarde en ligne à la fermeture :', e);
+  }
 }
 
 function hasData() {
@@ -71,8 +104,10 @@ async function start() {
   setFetch((url, opts) => net.fetch(url, opts));
   // Clés USB : repérées dès qu'elles sont branchées (sauvegarde proposée, ou faite si la clé est mémorisée).
   usb = createUsbWatcher(db, { listDrives, onError: (e) => console.error('Clés USB :', e) }).start();
-  server = http.createServer(createApp(db, {
+  const handler = createApp(db, {
     usb,
+    secrets: createSecretStore(path.join(dataDir, 'coffre.bin')),
+    cloudFetch: (url, opts) => net.fetch(url, opts),
     backupDir,
     autoCovers: true,
     appInfo: updateInfo,
@@ -86,7 +121,9 @@ async function start() {
       });
       return r.canceled ? null : r.filePaths[0];
     },
-  }));
+  });
+  cloud = handler.cloud;
+  server = http.createServer(handler);
   await new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolve); // 127.0.0.1 : inaccessible depuis le réseau
@@ -120,6 +157,13 @@ async function start() {
     }
   });
   win.on('closed', () => { win = null; });
+  // Fermeture : copie en ligne chiffrée s'il y a eu des changements, avant de quitter (2 minutes au plus).
+  win.on('close', (e) => {
+    if (cloudDoneOnClose || SMOKE_TEST || !cloudNeeded()) return;
+    e.preventDefault();
+    cloudDoneOnClose = true;
+    sendOnClose().finally(() => win?.close());
+  });
 
   // Le tout premier chargement peut échouer si l'ordinateur est encore occupé au démarrage : on réessaie.
   for (let attempt = 1; ; attempt++) {
@@ -132,6 +176,10 @@ async function start() {
     }
   }
   if (SMOKE_TEST) return smokeTest(origin);
+
+  // Sauvegarde en ligne : une fois par jour si l'application reste ouverte (et à la fermeture, plus haut).
+  cloudBaseline = changes();
+  cloud.startSchedule({ onError: (e) => console.error('Sauvegarde en ligne :', e) });
 
   // Sauvegarde toutes les 30 minutes pendant l'utilisation (s'il y a eu des changements).
   startPeriodicBackups(db, backupDir, { minutes: Number(process.env.BCD_BACKUP_MINUTES) || 30 });

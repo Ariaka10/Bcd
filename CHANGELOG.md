@@ -47,8 +47,8 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
   un diplôme par élève). Impression au millimètre, une feuille par diplôme.
 
 ### Ajout des livres
-- **Liste intégrée d'auteurs, d'illustrateurs et d'éditeurs jeunesse** (maternelle et élémentaire), tirée des notices
-  de la BnF : proposée pendant la frappe sous les noms déjà saisis dans la BCD (« Dans ta BCD » puis « Liste
+- **Liste intégrée d'auteurs, d'illustrateurs et d'éditeurs jeunesse** (maternelle et élémentaire) : environ 2 500 noms
+  et 70 éditeurs, tirés de 90 000 notices de livres pour la jeunesse de la BnF (68 Ko) : proposée pendant la frappe sous les noms déjà saisis dans la BCD (« Dans ta BCD » puis « Liste
   intégrée »), sans Internet. Orthographe de la BnF (« Ponti, Claude », « Ramos, Mario »).
 - **Éditeur deviné d'après le début de l'ISBN** (978-2-211 → L'École des loisirs ; 978-2-278 → Didier Jeunesse) quand
   la notice n'en donne pas : d'abord d'après les livres déjà dans la BCD, sinon d'après la liste intégrée. Mention

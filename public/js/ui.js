@@ -179,6 +179,30 @@ export async function uploadCover(docId, blob) {
  * portrait / paysage, puis « Imprimer » ouvre la fenêtre d'impression de Windows.
  */
 let printCss = null;
+
+/**
+ * Impression au millimètre (étiquettes, diplômes) : feuilles A4 déjà mises en page, sans marge ajoutée.
+ * La fenêtre d'impression de Windows s'ouvre directement ; choisir « Marges : aucune » et « Échelle : 100 % » si elle le demande.
+ */
+export async function printSheets(html, { orient = 'portrait', title = document.title } = {}) {
+  printCss ??= (await (await fetch('/style.css')).text()).replace(/@media print/g, '@media all');
+  await new Promise((resolve) => {
+    const frame = document.createElement('iframe');
+    frame.title = title;
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    frame.srcdoc = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(title)}</title>
+      <style>${printCss}</style>
+      <style>@page { size: A4 ${orient}; margin: 0; } html, body { margin: 0; padding: 0; background: #fff; }</style></head>
+      <body>${html}</body></html>`;
+    frame.onload = () => setTimeout(() => {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+      setTimeout(() => { frame.remove(); resolve(); }, 500);
+    }, 200);
+    document.body.append(frame);
+  });
+}
+
 export async function printPreview() {
   const view = document.querySelector('#app > div') ?? document.querySelector('#app');
   // Les styles « impression » sont appliqués à l'aperçu (@media print → toujours).

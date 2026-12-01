@@ -73,8 +73,10 @@ Au premier lancement, l'application demande le nom de l'école et crée le compt
 - **Tous les tableaux** se trient d'un clic sur une colonne (▲▼) et ont un champ « Chercher dans ce tableau » (Ctrl+F).
 - **Import d'un catalogue existant** : Hibouthèque (*Administration → Document → Export des documents en CSV*),
   BCDI, PMB, tableur. Colonnes reconnues automatiquement, aperçu avant import, numéros d'origine conservés.
-- **Désherbage** par lots, **listes thématiques** et **étiquettes** à imprimer (avec code-barres du numéro
-  d'exemplaire, en option), export Excel (CSV).
+- **Étiquettes des livres** sur planche A4 : livres ajoutés aujourd'hui, depuis une date, plage de numéros ou sélection ;
+  formats 3 × 8, 3 × 7, 2 × 7, 4 × 10, 5 × 13 ou sur mesure, avec ou sans marge, en commençant sur une planche entamée ;
+  numéro en grand, cote, code-barres (douchette), titre, nom de l'école.
+- **Désherbage** par lots, **listes thématiques** à imprimer, export Excel (CSV).
 - **Auteurs et éditeurs proposés pendant la saisie** : ceux déjà saisis dans la BCD, puis une **liste intégrée**
   d'environ 1 500 auteurs et illustrateurs jeunesse courants en maternelle et élémentaire et des principaux éditeurs
   jeunesse (données de la BnF), sans Internet. L'**éditeur se remplit tout seul d'après le début de l'ISBN**

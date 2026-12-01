@@ -102,7 +102,9 @@ CREATE TABLE IF NOT EXISTS copies (
   notes TEXT,
   -- Périodiques : chaque exemplaire est un numéro du magazine (« n° 412 », parution « 2026-03 »)
   issue_label TEXT,
-  issue_date TEXT
+  issue_date TEXT,
+  -- dernière impression de l'étiquette (page « Étiquettes des livres »)
+  labeled_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_copies_doc ON copies(document_id);
 
@@ -264,6 +266,7 @@ function migrateSchema(db) {
   };
   addColumn('copies', 'issue_label', 'TEXT');
   addColumn('copies', 'issue_date', 'TEXT');
+  addColumn('copies', 'labeled_at', 'TEXT');
   addColumn('documents', 'periodicity', 'TEXT');
   addColumn('documents', 'subscription_end', 'TEXT');
   addColumn('documents', 'cover_tried_at', 'TEXT');

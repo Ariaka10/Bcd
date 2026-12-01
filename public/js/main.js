@@ -28,6 +28,7 @@ import * as rentree from './pages/rentree.js';
 import * as eleve from './pages/eleve.js';
 import * as libreService from './pages/libre-service.js';
 import * as diplome from './pages/diplome.js';
+import * as etiquettes from './pages/etiquettes.js';
 
 
 const NAV = {
@@ -70,7 +71,7 @@ const ROUTES = [
   [/^\/cartes$/, users, ['admin', 'enseignant']],
   [/^\/listes$/, lists, ['admin', 'enseignant']],
   [/^\/liste\/(\d+)$/, lists, ['admin', 'enseignant']],
-  [/^\/etiquettes$/, lists, ['admin', 'enseignant', 'catalogueur']],
+  [/^\/etiquettes$/, etiquettes, ['admin', 'enseignant', 'catalogueur']],
   [/^\/desherbage$/, weeding, ['admin']],
   [/^\/parametres$/, settings, ['admin']],
   [/^\/rentree$/, rentree, ['admin']],

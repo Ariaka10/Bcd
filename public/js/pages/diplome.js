@@ -3,7 +3,7 @@
  * #/diplome?user_id=… (un élève) ou #/diplome?class_id=… (toute la classe).
  */
 import { api, qs } from '../api.js';
-import { esc } from '../ui.js';
+import { esc, printSheets, $ } from '../ui.js';
 
 const FACES = { 3: '😍', 2: '🙂', 1: '😐' };
 const TILE_COLORS = ['#7a5c3e', '#3c5a99', '#4f9a3b', '#c46a2a', '#b04a6a', '#2e7d5b', '#d9a400', '#6a4c93'];
@@ -47,7 +47,9 @@ export async function render(app, { query }) {
       ${missing ? `<p class="badge badge-warn">Indiquez « la maîtresse » ou « le maître » dans Mon compte (ou dans la fiche de l'enseignant·e)
         pour que la signature soit exacte.</p>` : ''}</div>
       <div class="row"><a href="javascript:history.back()" class="btn btn-ghost">← Retour</a>
-        <button class="btn btn-primary" onclick="bcdPrint()">🖨️ Imprimer</button></div></div>
-    <style>@page { size: A4 landscape; margin: 0; }</style>
+        <button class="btn btn-primary" id="print-dip">🖨️ Imprimer</button></div></div>
     <div class="diplomas">${r.diplomas.map((d) => diploma(d, r.school_name, r.school_year)).join('')}</div>`;
+  // Feuilles A4 paysage déjà mises en page : impression sans marge ajoutée.
+  $('#print-dip').onclick = () => printSheets(`<div class="diplomas">${$('.diplomas').innerHTML}</div>`,
+    { orient: 'landscape', title: 'Diplôme du petit lecteur' });
 }

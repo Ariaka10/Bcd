@@ -9,7 +9,6 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
   le livre est prêté (code-barres de l'ISBN au dos du livre, ou étiquette du numéro d'exemplaire). Un livre que
   l'enfant a déjà est **rendu** : un seul geste pour rendre et emprunter. Sans emprunteur choisi, un livre lu est rendu.
 - **Cartes de lecteur** : case « Avec code-barres » sur les cartes de connexion (Usagers → Cartes de connexion).
-- **Étiquettes** : case « Avec code-barres du numéro d'exemplaire ».
 - **Ajout d'un livre** : le code-barres lu n'importe où sur la page lance la recherche de la notice.
 - **Partout ailleurs** : un livre lu à la douchette ouvre sa fiche, ou son ajout s'il n'est pas encore au catalogue ;
   une carte ouvre la fiche de l'élève.
@@ -26,6 +25,17 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
 - **Écran verrouillé** sur ce mode, même après F5 ; il se ferme (🔒 en haut à droite) avec le mot de passe d'un
   adulte. Pas de question de sauvegarde sur clé USB pendant ce temps.
 
+### Étiquettes des livres
+- **Nouvelle page « 🏷️ Étiquettes des livres »** (bouton dans Catalogue et dans Ajouter) : les numéros d'exemplaire
+  à coller sur les livres, sur planche d'étiquettes A4.
+- **Quels livres** : ajoutés aujourd'hui (par défaut), depuis une date, du n° … au n° …, ou sélection du catalogue ;
+  option « seulement ceux dont l'étiquette n'a jamais été imprimée ».
+- **Format de la planche** : 3 × 8 = 24, 3 × 7 = 21, 2 × 7 = 14, 4 × 10 = 40, 5 × 13 = 65, ou **autre format**
+  (colonnes, lignes, taille, marges, espaces en mm) ; option **« Sans marge »** (étiquettes jusqu'au bord de la feuille,
+  70 × 37,1 mm en 3 × 8) ; **commencer à l'étiquette n° …** pour finir une planche entamée. Format retenu sur cet ordinateur.
+- **Sur l'étiquette** (au choix) : numéro en grand, cote, code-barres pour la douchette, titre, nom de l'école.
+- Aperçu de la planche en direct, et **impression au millimètre** (sans marge ajoutée par l'aperçu habituel).
+
 ### Diplôme du petit lecteur
 - Diplôme de fin d'année à imprimer en **A4 paysage**, en couleur : avatar, prénom et nom, classe et enseignant·e,
   couvertures des livres empruntés dans l'année (les préférés d'abord, avec leur frimousse), nombre de livres lus,
@@ -34,7 +44,7 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
   chaque adulte l'indique dans Mon compte (« Les élèves m'appellent : la maîtresse / le maître ») ; l'administrateur
   peut aussi le renseigner dans la fiche (champ « Sexe »). Les messages du libre-service s'adaptent de même.
 - Depuis la fiche de l'élève (« 🏅 Diplôme du petit lecteur ») ou la fiche de la classe (« 🏅 Diplômes de fin d'année »,
-  un diplôme par élève).
+  un diplôme par élève). Impression au millimètre, une feuille par diplôme.
 
 ### Ajout des livres
 - **Liste intégrée d'auteurs, d'illustrateurs et d'éditeurs jeunesse** (maternelle et élémentaire), tirée des notices

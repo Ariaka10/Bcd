@@ -228,3 +228,44 @@ test('éditeur deviné d\'après l\'ISBN, et liste intégrée', async () => {
   r = await adm.get('/api/documents/suggest?field=series&q=ram');
   assert.ok(r.data.items.every((x) => !x.builtin));
 });
+
+test('étiquettes des livres : aujourd\'hui, depuis une date, plage, sélection, jamais imprimées', async () => {
+  const before = (await adm.get('/api/labels?mode=today')).data;
+  assert.ok(before.today.n >= 3);
+  const doc = (await adm.post('/api/documents', { title: 'Plouf !', doc_type: 'album', copies: 3 })).data;
+  const nums = doc.barcodes.map(Number);
+  let r = await adm.get('/api/labels?mode=today');
+  assert.equal(r.data.today.n, before.today.n + 3);
+  assert.equal(r.data.today.last, Math.max(...nums));
+  // Ordre numérique : 2 avant 10
+  const order = r.data.items.map((c) => Number(c.barcode));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+
+  r = await adm.get(`/api/labels?mode=range&from=${nums[0]}&to=${nums[2]}`);
+  assert.deepEqual(r.data.items.map((c) => c.barcode), doc.barcodes);
+  assert.equal(r.data.items[0].title, 'Plouf !');
+  r = await adm.get(`/api/labels?mode=selection&ids=${doc.id}`);
+  assert.equal(r.data.items.length, 3);
+  r = await adm.get(`/api/labels?mode=since&since=${new Date().toLocaleDateString('sv-SE')}`);
+  assert.equal(r.data.items.length, before.today.n + 3);
+  assert.equal((await adm.get('/api/labels?mode=since&since=hier')).status, 400);
+  assert.equal((await adm.get('/api/labels?mode=range&from=9&to=2')).status, 400);
+
+  // Imprimées : écartées avec « jamais imprimées »
+  const first = r.data.items.slice(0, 2).map((c) => c.copy_id);
+  assert.equal((await adm.post('/api/labels/printed', { copy_ids: first })).data.updated, 2);
+  r = await adm.get('/api/labels?mode=today&unprinted=1');
+  assert.equal(r.data.items.length, before.today.n + 1);
+  assert.ok(r.data.items.every((c) => !first.includes(c.copy_id)));
+});
+
+test('étiquettes : géométrie des planches', async () => {
+  const { geometry, overflow, PRESETS } = await import('../public/js/label-sheet.js');
+  const bleed = geometry({ ...PRESETS['3x8'], bleed: true });
+  assert.equal(bleed.w, 70);
+  assert.equal(bleed.h, 297 / 8);
+  assert.equal(bleed.top, 0);
+  for (const [k, p] of Object.entries(PRESETS)) assert.equal(overflow(geometry({ ...p, bleed: false })), null, k);
+  assert.match(overflow(geometry({ ...PRESETS['3x8'], w: 75, bleed: false })), /Trop large/);
+  assert.match(overflow(geometry({ ...PRESETS['3x8'], rows: 9, bleed: false })), /Trop haut/);
+});

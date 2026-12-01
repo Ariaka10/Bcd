@@ -26,7 +26,8 @@ async function call(method, p, body) {
   return { status: res.status, data: await res.json() };
 }
 
-const suggest = async (field, q) => (await call('GET', `/api/documents/suggest?${new URLSearchParams({ field, q })}`)).data.items;
+// Noms déjà saisis dans la BCD (la liste intégrée d'auteurs et d'éditeurs jeunesse vient après, depuis la 1.8).
+const suggest = async (field, q) => (await call('GET', `/api/documents/suggest?${new URLSearchParams({ field, q })}`)).data.items.filter((x) => !x.builtin);
 
 test('suggestions : auteurs, éditeurs et collections déjà saisis', async () => {
   await call('POST', '/api/documents', { title: 'Cocotte tricote', authors: 'Beigel, Christine ; Destours, Christine', publisher: 'Didier jeunesse' });

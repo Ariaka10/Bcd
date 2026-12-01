@@ -669,3 +669,41 @@ body.kiosk .app { max-width: none; padding: 0; }
   cursor: default; padding: .35rem .6rem .15rem; background: none !important; }
 .guess-tag { font-weight: 600; color: var(--primary); }
 input.guessed { background: var(--primary-soft); }
+
+/* Étiquettes des livres (planche A4, au millimètre) */
+.labels-page { display: grid; grid-template-columns: minmax(320px, 430px) 1fr; gap: 1.2rem; align-items: start; }
+.labels-page .card + .card { margin-top: .9rem; }
+.lab-h { font-size: 1.05rem; margin: 0 0 .5rem; color: var(--primary); }
+.labels-page .check { align-items: center; margin: .3rem 0; }
+.labels-page [hidden] { display: none !important; }
+.inline-input { display: inline-block; padding: .25rem .45rem; margin: 0; }
+.formats { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.fmt { display: flex; gap: .6rem; align-items: center; text-align: left; padding: .45rem .6rem; border: 1.5px solid var(--line); border-radius: 10px;
+  background: var(--surface); cursor: pointer; font: inherit; color: inherit; }
+.fmt b { display: block; }
+.fmt .muted { display: block; }
+.fmt.sel { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 2px rgba(47, 111, 94, .2); }
+.fmt .mini { display: grid; gap: 1px; width: 30px; height: 42px; padding: 2px; background: var(--bg); border: 1px solid var(--line); box-sizing: border-box; flex: none; }
+.fmt .mini i { background: var(--primary); opacity: .55; border-radius: 1px; }
+.lab-custom { margin-top: .6rem; }
+.lab-preview { display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+.lab-count { margin: 0; }
+#sheets { display: flex; flex-direction: column; gap: 14px; zoom: .72; }
+#sheets .lab-sheet { box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
+#sheets .lab-cell { outline: 1px dashed #d9d2c3; outline-offset: -1px; }
+.lab-sheet { position: relative; width: 210mm; height: 297mm; background: #fff; color: #000; overflow: hidden; box-sizing: border-box;
+  break-after: page; page-break-after: always; font-family: "Segoe UI", Inter, Arial, sans-serif; }
+.lab-sheet:last-child { break-after: auto; page-break-after: auto; }
+.lab-cell { position: absolute; box-sizing: border-box; overflow: hidden; }
+.lab-used { background: repeating-linear-gradient(45deg, #f4f1ea 0 6px, #fbf9f4 6px 12px); color: #a59c8c; font-size: 3mm;
+  display: flex; align-items: center; justify-content: center; }
+.lab-in { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: .4mm; }
+.lab-school { text-align: center; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; }
+.lab-row { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; }
+.lab-num { font-weight: 800; line-height: 1; }
+.lab-cote { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; white-space: nowrap; }
+.lab-bar { display: flex; justify-content: center; }
+.lab-bar .barcode { height: 100%; width: auto; max-width: 100%; margin: 0; }
+.lab-title { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
+@media print { #sheets { zoom: 1; } .lab-used, .lab-empty { background: none; color: transparent; } }
+@media (max-width: 900px) { .labels-page { grid-template-columns: 1fr; } }

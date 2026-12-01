@@ -346,7 +346,8 @@ function renderForm(app, doc, presetIsbn = null) {
   const field = (name, label, attrs = '', cls = '') => `<label class="${cls}">${label}<input name="${name}" value="${esc(d[name] ?? '')}" ${attrs}></label>`;
   app.innerHTML = `
     <div class="page-head"><h1>${doc ? 'Modifier la notice' : 'Ajouter un document'}</h1>
-      <button type="button" class="btn btn-ghost" id="cancel-form">Annuler</button></div>
+      <div class="row">${doc ? '' : '<a class="btn" href="#/etiquettes" title="Numéros des livres ajoutés aujourd\'hui, sur planche A4">🏷️ Étiquettes</a>'}
+        <button type="button" class="btn btn-ghost" id="cancel-form">Annuler</button></div></div>
     ${doc ? '' : `<form class="isbn-box" id="isbn-form">
       <label>ISBN du livre <span class="muted small">— le numéro écrit sous le code-barres, au dos (978…)</span>
         <input name="isbn" id="isbn-input" inputmode="numeric" data-allow="0-9Xx \\-" placeholder="978…" autofocus></label>

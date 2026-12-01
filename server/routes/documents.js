@@ -1,4 +1,5 @@
 import { HttpError, normalize } from '../util.js';
+import { builtinSuggestions, guessPublisher } from '../authors.js';
 import { tx } from '../db.js';
 import { staff, admin, anyUser, catalog } from '../guards.js';
 import { computeCote, DOC_TYPES } from '../cote.js';
@@ -366,7 +367,16 @@ export default function (r, deps) {
       }
     }
     items.sort((a, b) => a.rank - b.rank || b.n - a.n || a.name.localeCompare(b.name, 'fr'));
-    return { items: items.slice(0, 8).map(({ name, n }) => ({ name, count: n })) };
+    const mine = items.slice(0, 6).map(({ name, n }) => ({ name, count: n }));
+    // Puis la liste intégrée (auteurs et éditeurs jeunesse), sans répéter les noms déjà dans la BCD.
+    const builtin = builtinSuggestions(col, term, new Set(counts.keys()), 8 - mine.length);
+    return { items: [...mine, ...builtin] };
+  });
+
+  // Éditeur probable d'après le début de l'ISBN (livres de la BCD, puis liste intégrée).
+  r.get('/api/documents/publisher-guess', catalog, ({ db, query }) => {
+    const isbn = toIsbn13(query.isbn ?? '');
+    return { guess: isbn ? guessPublisher(db, isbn) : null };
   });
 
   // Coups de cœur : livres les plus « adorés » par les élèves.

@@ -1,6 +1,7 @@
 import { api, qs } from '../api.js';
 import { esc, cover, toast, confirmBox, modal, fmtDate, plural, $, $$, debounce } from '../ui.js';
 import { state, navigate } from '../state.js';
+import { onScan, normalizeScanned, isCardCode, cardUserId } from '../scanner.js';
 
 // Emprunteur en cours au comptoir : { kind: 'user', ...usager } ou { kind: 'class', id, name, loans }
 let borrower = null;
@@ -18,7 +19,8 @@ export async function render(app, { path, query }) {
       <a href="#/prets?vue=reservations" class="${tab === 'reservations' ? 'active' : ''}">🔖 Réservations</a>
       <a href="#/prets?vue=fin" class="${tab === 'fin' ? 'active' : ''}">☀️ Fin d'année</a>
       <a href="#/prets?vue=partis" class="${tab === 'partis' ? 'active' : ''}">🎒 Élèves partis</a>
-      <a href="#/prets?vue=history" class="${tab === 'history' ? 'active' : ''}">🕓 Historique</a></div>
+      <a href="#/prets?vue=history" class="${tab === 'history' ? 'active' : ''}">🕓 Historique</a>
+      <a href="#/libre-service">🙋 Libre-service</a></div>
     <div id="tab"></div>`;
   const el = $('#tab');
   if (tab === 'desk') return desk(el);
@@ -38,13 +40,13 @@ async function desk(el) {
   el.innerHTML = `<div class="desk">
     <section class="card"><h2 style="margin-top:0">📤 Prêter</h2>
       <label>1. Qui emprunte ?
-        <input id="who" placeholder="Nom ou prénom…" autocomplete="off"></label>
+        <input id="who" placeholder="Nom ou prénom… (ou carte à la douchette)" autocomplete="off"></label>
       <div id="who-suggest"></div>
       ${classes.length ? `<div class="row small" style="margin-top:.4rem"><span class="muted">ou par classe :</span>
         ${classes.map((c) => `<button class="btn btn-sm class-pick" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</div>` : ''}
       <div id="borrower"></div>
       <div id="book-step" hidden>
-        <label style="margin-top:.6rem">2. Quel livre ? <span class="muted small">— son numéro, ou quelques lettres du titre</span>
+        <label style="margin-top:.6rem">2. Quel livre ? <span class="muted small">— son numéro, quelques lettres du titre, ou la douchette</span>
           <input id="loan-code" class="scan-input" autocomplete="off" placeholder="Ex. : 12 ou « loup »"></label>
         <div id="book-suggest"></div>
       </div>
@@ -75,7 +77,13 @@ async function desk(el) {
       <span class="muted small">${esc(u.class_name ?? roleLabel(u.role))}</span></button>`).join('')}</div>` : '<p class="muted small">Personne trouvé.</p>';
     for (const b of $$('button', suggest)) b.onclick = () => selectUser(b.dataset.id);
   }, 200);
-  who.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('button', suggest)?.click(); } };
+  who.onkeydown = (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const v = normalizeScanned(who.value);
+    if (isCardCode(v)) selectByCard(v); // carte de lecteur passée à la douchette
+    else $('button', suggest)?.click();
+  };
 
   for (const b of $$('.class-pick')) {
     b.onclick = () => showClassKids(classes.find((c) => c.id === Number(b.dataset.id)));
@@ -126,7 +134,9 @@ async function desk(el) {
     if (e.key !== 'Enter') return;
     e.preventDefault();
     const first = $('button[data-copy]:not([disabled])', bookSuggest);
-    if (/^\d+$/.test(code.value.trim())) lend({ barcode: code.value.trim() });
+    const v = normalizeScanned(code.value);
+    if (isCardCode(v)) { code.value = ''; selectByCard(v); return; } // élève suivant, carte à la main
+    if (/^\d+X?$/i.test(v)) lend({ barcode: v, toggle: true });
     else first?.click();
   };
 
@@ -148,7 +158,8 @@ async function desk(el) {
   ret.onkeydown = (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    if (/^\d+$/.test(ret.value.trim())) giveBack({ barcode: ret.value.trim() });
+    const v = normalizeScanned(ret.value);
+    if (/^\d+X?$/i.test(v)) giveBack({ barcode: v });
     else $('button[data-loan]', retSuggest)?.click();
   };
 
@@ -165,10 +176,27 @@ async function desk(el) {
       : '<p class="muted small">Personne trouvé.</p>';
     for (const b of $$('button[data-id]', retWhoSuggest)) b.onclick = () => selectReturner({ kind: 'user', id: Number(b.dataset.id) });
   }, 200);
-  retWho.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('button[data-id]:not([disabled])', retWhoSuggest)?.click(); } };
+  retWho.onkeydown = (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const v = normalizeScanned(retWho.value);
+    if (isCardCode(v)) { retWho.value = ''; selectReturner({ kind: 'user', id: cardUserId(v) }); }
+    else $('button[data-id]:not([disabled])', retWhoSuggest)?.click();
+  };
   for (const b of $$('.ret-class-pick')) {
     b.onclick = () => showReturnKids(classes.find((c) => c.id === Number(b.dataset.id)));
   }
+
+  /*
+   * Douchette, sans case sélectionnée : la carte d'un élève le choisit comme emprunteur ;
+   * un livre est prêté à l'emprunteur choisi (ou rendu s'il l'avait déjà), sinon simplement rendu.
+   */
+  onScan((raw) => {
+    const v = normalizeScanned(raw);
+    if (isCardCode(v)) return selectByCard(v);
+    if (borrower) return lend({ barcode: v, toggle: true });
+    return giveBack({ barcode: v });
+  });
 
   drawLog();
   if (borrower?.kind === 'user') selectUser(borrower.id);
@@ -370,11 +398,35 @@ function confirmLoan(r) {
   });
 }
 
+/** Carte de lecteur lue : l'élève devient l'emprunteur (s'il existe toujours et n'est pas archivé). */
+async function selectByCard(code) {
+  try {
+    const r = await api.get('/scan' + qs({ code }));
+    if (r.kind !== 'user') return;
+    if (!r.user.active) { toast(`${r.user.first_name} ${r.user.last_name} : compte archivé`, 'error'); return; }
+    await selectUser(r.user.id);
+    addLog('ok', `📇 Carte de ${r.user.first_name} ${r.user.last_name}`);
+  } catch (err) { toast(err.message, 'error'); }
+}
+
 async function lend(target, ignore_reservation = false) {
   if (!borrower) return;
   const who = borrower.kind === 'class' ? { class_id: borrower.id } : { user_id: borrower.id };
   try {
     const r = await api.post('/loans', { ...who, ...target, ignore_reservation });
+    if (r.returned) {
+      // Livre déjà chez cet emprunteur : la douchette l'a rendu.
+      const x = r.returned;
+      addLog(x.days_late ? 'warn' : 'ok', `📥 « ${x.title} » (n° ${x.barcode ?? '?'}) rendu par ${borrowerName()}${x.days_late ? ` — ${plural(x.days_late, 'jour')} de retard` : ''}`);
+      if (x.reserved_for) addLog('warn', `🔖 Mettez « ${x.title} » de côté : il est réservé pour ${x.reserved_for}`);
+      toast(x.reserved_for ? `📥 Rendu. Mettez-le de côté pour ${x.reserved_for}` : `📥 « ${x.title} » rendu`);
+      $('#loan-code').value = '';
+      $('#book-suggest').innerHTML = '';
+      await refreshBorrower();
+      if (returner) await selectReturner(returner);
+      $('#loan-code').focus();
+      return;
+    }
     addLog('ok', `📤 « ${r.title} » (n° ${r.barcode}) prêté à ${borrowerName()} — retour le ${fmtDate(r.due_at)}`);
     confirmLoan(r);
     return;

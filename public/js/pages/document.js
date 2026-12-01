@@ -6,12 +6,13 @@ import { speakButton, authorsSpoken } from '../speech.js';
 import { hyphenateIsbn } from '../isbn-format.js';
 import { navBar } from '../doc-nav.js';
 import { attachSuggest } from '../suggest.js';
+import { onScan, normalizeScanned } from '../scanner.js';
 
 const STATES = { ok: 'Bon état', abime: 'Abîmé', perdu: 'Perdu', reparation: 'En réparation' };
 
-export async function render(app, { path, params }) {
+export async function render(app, { path, params, query = {} }) {
   await loadThemes();
-  if (path === '/document/nouveau') return renderForm(app, null);
+  if (path === '/document/nouveau') return renderForm(app, null, query.isbn);
   const doc = await api.get(`/documents/${params[0]}`);
   if (path.endsWith('/modifier')) return renderForm(app, doc);
   return renderDetail(app, doc);
@@ -339,13 +340,14 @@ function today() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function renderForm(app, doc) {
+function renderForm(app, doc, presetIsbn = null) {
   const d = doc ?? { doc_type: 'album' };
   const types = Object.entries(state.meta.doc_types);
   const field = (name, label, attrs = '', cls = '') => `<label class="${cls}">${label}<input name="${name}" value="${esc(d[name] ?? '')}" ${attrs}></label>`;
   app.innerHTML = `
     <div class="page-head"><h1>${doc ? 'Modifier la notice' : 'Ajouter un document'}</h1>
-      <button type="button" class="btn btn-ghost" id="cancel-form">Annuler</button></div>
+      <div class="row">${doc ? '' : '<a class="btn" href="#/etiquettes" title="Numéros des livres ajoutés aujourd\'hui, sur planche A4">🏷️ Étiquettes</a>'}
+        <button type="button" class="btn btn-ghost" id="cancel-form">Annuler</button></div></div>
     ${doc ? '' : `<form class="isbn-box" id="isbn-form">
       <label>ISBN du livre <span class="muted small">— le numéro écrit sous le code-barres, au dos (978…)</span>
         <input name="isbn" id="isbn-input" inputmode="numeric" data-allow="0-9Xx \\-" placeholder="978…" autofocus></label>
@@ -358,7 +360,7 @@ function renderForm(app, doc) {
         ${field('subtitle', 'Sous-titre', '', 'span-2')}
         <label class="span-2">Auteur(s) <span class="muted small">— « Nom, Prénom » séparés par « ; »</span>
           <input name="authors" value="${esc(d.authors ?? '')}" placeholder="Dahl, Roald ; Blake, Quentin"></label>
-        ${field('publisher', 'Éditeur')}
+        ${field('publisher', '<span>Éditeur<span class="guess-tag small" hidden> — ✨ d\'après l\'ISBN</span></span>')}
         ${field('pub_year', 'Année', 'type="number" min="1500" max="2100"')}
         <label>Type de document<select name="doc_type">${types.map(([k, t]) =>
           `<option value="${k}" ${d.doc_type === k ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></label>
@@ -456,6 +458,23 @@ function renderForm(app, doc) {
     coteTouched = false;
   };
 
+  // Éditeur deviné d'après le début de l'ISBN (978-2-211 → L'École des loisirs), seulement si la case est vide.
+  const guessTag = $('.guess-tag', form);
+  const clearGuess = () => { form.publisher.classList.remove('guessed'); guessTag.hidden = true; };
+  const maybeGuess = async (isbn) => {
+    if (!isbn || form.publisher.value.trim()) return;
+    try {
+      const { guess } = await api.get('/documents/publisher-guess' + qs({ isbn }));
+      if (!guess || form.publisher.value.trim()) return;
+      form.publisher.value = guess.publisher;
+      form.publisher.classList.add('guessed');
+      guessTag.hidden = false;
+    } catch { /* sans importance : on tape l'éditeur */ }
+  };
+  form.publisher.addEventListener('input', clearGuess);
+  form.addEventListener('reset', clearGuess);
+  form.isbn.addEventListener('change', () => maybeGuess(form.isbn.value));
+
   const isbnForm = $('#isbn-form');
   // ISBN tapé ou scanné mais introuvable : c'est celui du livre en main, il est gardé si l'on choisit une notice par titre.
   let scannedIsbn = null;
@@ -498,6 +517,7 @@ function renderForm(app, doc) {
           form.reset();
           fill(n);
           if (scannedIsbn) form.isbn.value = scannedIsbn; // le livre en main, même si la notice vient d'une autre édition
+          maybeGuess(form.isbn.value);
           dlg.close();
           $('#isbn-result').innerHTML = `<p class="notice-source">✅ Notice choisie (${n.source === 'bnf' ? 'BnF' : 'Open Library'}).
             Vérifiez le type de document et la cote, puis enregistrez.</p>`;
@@ -513,7 +533,7 @@ function renderForm(app, doc) {
     isbnForm.onsubmit = async (e) => {
       e.preventDefault();
       scannedIsbn = null;
-      const isbn = isbnForm.isbn.value.trim();
+      const isbn = normalizeScanned(isbnForm.isbn.value);
       if (!isbn) return;
       const box = $('#isbn-result');
       box.innerHTML = '<p class="muted">Recherche de la notice (BnF, Open Library, Google Books)…</p>';
@@ -529,12 +549,14 @@ function renderForm(app, doc) {
         if (r.found) {
           form.reset();
           fill(r.notice);
+          maybeGuess(form.isbn.value || r.isbn);
           html += `<p class="notice-source">✅ Notice trouvée (${esc({ bnf: 'BnF', openlibrary: 'Open Library', google: 'Google Books' }[r.notice.source] ?? r.notice.source)}).
             Vérifiez le type de document et la cote, puis enregistrez.</p>`;
         } else {
           form.reset();
           form.isbn.value = r.isbn;
           scannedIsbn = r.isbn;
+          maybeGuess(r.isbn);
           html += `<p class="notice-source">Aucune notice trouvée pour ${esc(r.isbn)}${r.errors?.length ? ` (${esc(r.errors.join(' ; '))})` : ''}.
             <button type="button" class="btn btn-sm btn-primary" id="title-search-2">📖 Chercher par le titre</button>
             ou saisissez-la à la main.</p>`;
@@ -550,6 +572,18 @@ function renderForm(app, doc) {
         if (r.found && !r.local) form.title.focus();
       } catch (err) { box.innerHTML = `<p class="badge badge-late">${esc(err.message)}</p>`; }
     };
+  }
+
+  if (isbnForm) {
+    // Douchette : le code-barres du livre, lu n'importe où sur la page, lance la recherche de la notice.
+    onScan((code) => {
+      isbnForm.isbn.value = code;
+      isbnForm.requestSubmit();
+    });
+    if (presetIsbn) {
+      isbnForm.isbn.value = presetIsbn;
+      isbnForm.requestSubmit();
+    }
   }
 
   form.onsubmit = async (e) => {

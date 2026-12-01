@@ -51,6 +51,7 @@ async function renderSearch(app, query) {
     <div class="page-head"><div><h1>Catalogue</h1><p class="muted">${plural(res.total, 'document')}</p></div>
       <div class="row no-print">
         ${isCataloguer() ? '' : '<button class="btn" id="list-from-search">📋 Créer une liste avec ces résultats</button>'}
+        <a class="btn" href="#/etiquettes">🏷️ Étiquettes</a>
         <a class="btn btn-primary" href="#/document/nouveau">➕ Ajouter un document</a></div></div>
     ${tabs('search')}
     ${state.themes.length ? `<div class="theme-bar no-print">${state.themes.map((t) => `<a class="chip chip-lg ${String(q.theme_id) === String(t.id) ? 'active' : ''}"

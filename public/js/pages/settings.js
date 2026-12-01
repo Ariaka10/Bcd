@@ -89,7 +89,18 @@ async function renderAccount(app) {
       <label>${u.has_password ? 'Nouveau mot de passe' : 'Mot de passe (6 caractères minimum)'}<input type="password" name="new_password" autocomplete="new-password" minlength="6" required></label>
       <div class="actions">
         ${u.has_password && u.role !== 'admin' ? '<button type="button" class="btn btn-ghost" id="remove-pwd" style="margin-right:auto">Retirer le mot de passe</button>' : ''}
-        <button class="btn btn-primary">${u.has_password ? 'Changer' : '🔒 Définir'}</button></div></form>` : ''}`;
+        <button class="btn btn-primary">${u.has_password ? 'Changer' : '🔒 Définir'}</button></div></form>` : ''}
+    ${['admin', 'enseignant'].includes(u.role) ? `<div class="card" style="max-width:640px" id="prefs">
+      <h2 style="margin-top:0">🧑‍🏫 Pour mes élèves</h2>
+      <p style="margin:.2rem 0">Les élèves m'appellent :
+        <label class="check inline"><input type="radio" name="sex" value="F" ${u.sex === 'F' ? 'checked' : ''}> la maîtresse</label>
+        <label class="check inline"><input type="radio" name="sex" value="M" ${u.sex === 'M' ? 'checked' : ''}> le maître</label></p>
+      <p class="muted small" style="margin:0 0 .8rem">Utilisé sur le diplôme du petit lecteur et dans les messages lus aux enfants.</p>
+      <label class="check"><input type="checkbox" name="self_service" ${u.self_service ? 'checked' : ''}>
+        <span><b>🙋 Libre-service :</b> mes élèves empruntent et rendent seuls, avec leur carte de lecteur et la douchette</span></label>
+      <p class="muted small" style="margin:.3rem 0 0">Pour toutes mes classes. Le poste en libre-service s'ouvre depuis
+        « Prêts » → « 🙋 Libre-service », et se ferme avec un mot de passe d'adulte.</p>
+      ${u.self_service ? '<div class="actions"><a class="btn btn-primary" href="#/libre-service">▶️ Ouvrir le libre-service sur ce poste</a></div>' : ''}</div>` : ''}`;
   for (const b of $$('#avatars button')) {
     b.onclick = async () => {
       await api.put('/me/avatar', { avatar: b.dataset.a });
@@ -97,6 +108,20 @@ async function renderAccount(app) {
       toast(u.role === 'eleve' ? 'Super, ton nouvel avatar est enregistré !' : 'Avatar enregistré');
       navigate(location.hash);
     };
+  }
+  const prefs = $('#prefs');
+  if (prefs) {
+    for (const input of $$('input', prefs)) {
+      input.onchange = async () => {
+        const body = input.name === 'sex' ? { sex: input.value } : { self_service: input.checked };
+        try {
+          await api.put('/me/preferences', body);
+          state.user = (await api.get('/me')).user;
+          toast(input.name === 'sex' ? 'Enregistré' : input.checked ? '🙋 Libre-service activé pour vos classes' : 'Libre-service désactivé');
+          if (input.name === 'self_service') navigate(location.hash);
+        } catch (err) { toast(err.message, 'error'); }
+      };
+    }
   }
   const pwd = $('#pwd');
   if (pwd) pwd.onsubmit = async (e) => {

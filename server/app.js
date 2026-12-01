@@ -11,6 +11,9 @@ import userRoutes from './routes/users.js';
 import listRoutes from './routes/lists.js';
 import adminRoutes from './routes/admin.js';
 import themeRoutes from './routes/themes.js';
+import selfServiceRoutes from './routes/selfservice.js';
+import diplomaRoutes from './routes/diploma.js';
+import labelRoutes from './routes/labels.js';
 
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
@@ -39,6 +42,9 @@ export function createApp(db, { lookupIsbn, searchNotices, backupDir, appInfo, i
   listRoutes(router, deps);
   adminRoutes(router, deps);
   themeRoutes(router, deps);
+  selfServiceRoutes(router, deps);
+  diplomaRoutes(router, deps);
+  labelRoutes(router, deps);
 
   handler.covers = covers; // accès pour les tests
   return handler;

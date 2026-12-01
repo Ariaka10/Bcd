@@ -156,11 +156,47 @@ export function returnLoan(db, { barcode, loan_id, lost }) {
     const info = decorate([db.prepare(`${LOAN_SELECT} WHERE l.id = ?`).get(loan.id)])[0];
     const reserved_for = !lost && loan.document_id ? holdForNext(db, loan.document_id) : null;
     return {
-      id: loan.id, title: info.title, barcode: info.barcode, first_name: info.first_name, last_name: info.last_name,
+      id: loan.id, document_id: loan.document_id, title: info.title, barcode: info.barcode, first_name: info.first_name, last_name: info.last_name,
       cover_url: info.cover_url, avatar: info.avatar, user_id: loan.user_id, class_id: loan.class_id,
       due_at: loan.due_at, days_late: Math.max(0, daysBetween(loan.due_at, localDate())), reserved_for,
     };
   });
+}
+
+/**
+ * Lecture à la douchette (ou numéro tapé) : carte d'élève (E00042), exemplaire (numéro) ou livre (ISBN).
+ */
+export function resolveScan(db, raw) {
+  let code = String(raw ?? '').trim();
+  if (!code) throw new HttpError(400, 'Code vide');
+  if (/^E\d{5}$/i.test(code)) {
+    const u = db.prepare(`SELECT u.id, u.first_name, u.last_name, u.avatar, u.role, u.active, u.class_id, c.name AS class_name
+      FROM users u LEFT JOIN classes c ON c.id = u.class_id WHERE u.id = ?`).get(Number(code.slice(1)));
+    if (!u) throw new HttpError(404, 'Carte inconnue : élève supprimé ?');
+    return { kind: 'user', user: { ...u, active: Boolean(u.active) } };
+  }
+  if (/^0+\d+$/.test(code)) code = String(Number(code));
+  const copy = db.prepare(`SELECT c.id AS copy_id, c.barcode, d.id AS document_id, d.title, d.cover_url FROM copies c
+    JOIN documents d ON d.id = c.document_id WHERE c.barcode = ? COLLATE NOCASE`).get(code);
+  if (copy) return { kind: 'copy', ...copy };
+  const isbn = toIsbn13(code);
+  if (isbn) {
+    const doc = db.prepare('SELECT id AS document_id, title, cover_url FROM documents WHERE isbn = ?').get(isbn);
+    return doc ? { kind: 'document', isbn, ...doc } : { kind: 'isbn', isbn };
+  }
+  throw new HttpError(404, `Code « ${code} » inconnu`);
+}
+
+/** Prêt en cours de cet emprunteur pour ce code (numéro d'exemplaire ou ISBN), ou undefined. */
+export function borrowerLoanFor(db, { user_id, class_id }, raw) {
+  let code = String(raw ?? '').trim();
+  if (!code) return undefined;
+  if (/^0+\d+$/.test(code)) code = String(Number(code));
+  const who = class_id ? 'l.class_id = ?' : 'l.user_id = ?';
+  const isbn = toIsbn13(code);
+  return db.prepare(`SELECT l.id FROM loans l JOIN copies c ON c.id = l.copy_id JOIN documents d ON d.id = l.document_id
+    WHERE ${who} AND l.returned_at IS NULL AND (c.barcode = ? COLLATE NOCASE OR (? IS NOT NULL AND d.isbn = ?))
+    ORDER BY l.loaned_at LIMIT 1`).get(class_id ?? user_id, code, isbn, isbn);
 }
 
 export function listLoans(db, q) {
@@ -277,11 +313,18 @@ export default function (r) {
 
   r.post('/api/loans', staff, ({ db, body, user }) => {
     if (!body.user_id && !body.class_id) throw new HttpError(400, 'Choisissez un emprunteur');
+    // Douchette : un livre que l'emprunteur a déjà est un retour (« bip » sur le livre rapporté).
+    if (body.toggle && body.barcode) {
+      const mine = borrowerLoanFor(db, body, body.barcode);
+      if (mine) return { returned: returnLoan(db, { loan_id: mine.id }) };
+    }
     // Erreur de code « reserved » : l'interface propose alors « Prêter quand même ».
     return createLoan(db, { ...body, loaned_by: user.id, force: body.force && user.role === 'admin' });
   });
 
   r.post('/api/loans/return', staff, ({ db, body }) => returnLoan(db, body));
+
+  r.get('/api/scan', staff, ({ db, query }) => resolveScan(db, query.code));
 
   r.post('/api/loans/:id/renew', staff, ({ db, params }) => {
     const s = getSettings(db);

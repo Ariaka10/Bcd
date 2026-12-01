@@ -98,9 +98,10 @@ export default function (r) {
 
   r.get('/api/me', ({ db, user }) => {
     if (!user || user.role === 'eleve') return { user };
-    const u = db.prepare('SELECT password_hash, password_prompt_done FROM users WHERE id = ?').get(user.id);
+    const u = db.prepare('SELECT password_hash, password_prompt_done, self_service, sex FROM users WHERE id = ?').get(user.id);
     // Enseignant·e sans mot de passe qui n'a pas encore répondu : on lui propose d'en définir un.
-    return { user: { ...user, has_password: Boolean(u.password_hash), ask_password: !u.password_hash && !u.password_prompt_done } };
+    return { user: { ...user, has_password: Boolean(u.password_hash), ask_password: !u.password_hash && !u.password_prompt_done,
+      self_service: Boolean(u.self_service), sex: u.sex ?? null } };
   });
 
   r.post('/api/me/password-prompt', anyUser, ({ db, user }) => {

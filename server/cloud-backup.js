@@ -264,7 +264,11 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
     const webdavUrl = get('cloud_webdav_url');
     const folder = get('cloud_folder');
     const lastOk = [get('cloud_webdav_last_ok'), get('cloud_folder_last_ok')].filter(Boolean).sort().pop() || null;
+    const active = get('cloud_active') === '1';
     return {
+      // Interrupteur : désactivée, rien n'est envoyé ni rappelé, mais les réglages sont gardés
+      active,
+      configured: Boolean(webdavUrl || folder),
       key_set: Boolean(get('cloud_key_check')),
       key_ok: Boolean(k),
       key_set_at: get('cloud_key_set_at') || null,
@@ -282,11 +286,17 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
         last_ok: get('cloud_folder_last_ok') || null,
         last_error: get('cloud_folder_last_error') || null,
       } : null,
-      enabled: Boolean(webdavUrl || folder),
+      enabled: active && Boolean(webdavUrl || folder),
       last_ok: lastOk,
       days_since: daysSince(lastOk),
       running: Boolean(running),
     };
+  }
+
+  /** Interrupteur de la sauvegarde en ligne. */
+  function setActive(on) {
+    set('cloud_active', on ? '1' : '0');
+    return status();
   }
 
   /** Choisit (ou change) la phrase secrète. Les copies déjà envoyées gardent l'ancienne phrase. */
@@ -361,7 +371,7 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
       const k = key();
       const st = status();
       if (!st.enabled) {
-        if (strict) throw new HttpError(400, 'Aucune destination choisie');
+        if (strict) throw new HttpError(400, st.active ? 'Aucune destination choisie' : 'Sauvegarde en ligne désactivée');
         return st;
       }
       if (!k) {
@@ -525,5 +535,5 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
     return () => { clearTimeout(first); clearInterval(timer); };
   }
 
-  return { status, setPassphrase, unlock, configureWebdav, configureFolder, run, list, fetchCopy, openEncrypted, check, adoptAfterRestore, startSchedule };
+  return { status, setActive, setPassphrase, unlock, configureWebdav, configureFolder, run, list, fetchCopy, openEncrypted, check, adoptAfterRestore, startSchedule };
 }

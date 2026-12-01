@@ -5,6 +5,8 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
 ## [1.9.0] — 2026-12-01 · Sauvegarde en ligne chiffrée
 
 ### Sauvegarde en ligne
+- **Option à activer avec un interrupteur** (Paramètres → Sauvegarde en ligne), désactivée par défaut. Désactivée, rien
+  ne quitte l'ordinateur ; les réglages (phrase, Nuage, dossier) sont gardés pour la réactiver plus tard.
 - **Une copie de la BCD part en ligne** chaque jour d'utilisation : à la fermeture de l'application s'il y a eu des
   changements, et une fois par jour si elle reste ouverte. Les 30 dernières copies sont gardées.
 - **Deux destinations, au choix ou ensemble** :

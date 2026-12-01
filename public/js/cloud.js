@@ -78,7 +78,28 @@ export async function renderCloudCard(box) {
   if (!box) return;
   const [st, info] = await Promise.all([api.get('/admin/cloud'), api.get('/app/info').catch(() => ({}))]);
   if (!box.isConnected) return;
-  const intro = `<h2 style="margin-top:0">☁️ Sauvegarde en ligne</h2>
+  // Interrupteur : désactivée, rien ne part (les réglages sont gardés pour la réactiver plus tard)
+  const head = `<div class="cloud-head"><h2>☁️ Sauvegarde en ligne</h2>
+    <label class="switch"><input type="checkbox" id="cloud-on" role="switch" ${st.active ? 'checked' : ''}>
+      <span class="slider" aria-hidden="true"></span><span class="switch-text">${st.active ? 'Activée' : 'Désactivée'}</span></label></div>`;
+  box.onchange = async (e) => {
+    if (e.target.id !== 'cloud-on') return;
+    try {
+      await api.put('/admin/cloud/active', { active: e.target.checked });
+      toast(e.target.checked ? 'Sauvegarde en ligne activée ☁️' : 'Sauvegarde en ligne désactivée : plus rien n\'est envoyé');
+    } catch (err) { toast(err.message, 'error'); }
+    renderCloudCard(box);
+  };
+  if (!st.active) {
+    const kept = [st.webdav && `Nuage (${esc(host(st.webdav.url))})`, st.folder && `dossier <code>${esc(st.folder.dir)}</code>`].filter(Boolean);
+    box.innerHTML = `${head}
+      <p class="muted">Désactivée : la BCD reste uniquement sur cet ordinateur (et sur la clé USB). Activez-la pour envoyer
+        chaque jour une copie <b>chiffrée</b> vers le Nuage d'apps.education.fr ou un dossier OneDrive / Google Drive.</p>
+      ${kept.length ? `<p class="small muted">Réglages gardés : ${kept.join(', ')}${st.last_ok ? ` · dernière copie le ${when(st.last_ok)}` : ''}.
+        Les copies déjà en ligne n'ont pas été supprimées.</p>` : ''}`;
+    return;
+  }
+  const intro = `${head}
     <p class="muted">Pour ne rien perdre si l'ordinateur est volé ou tombe en panne : une copie de la BCD part chaque jour
       d'utilisation (et à la fermeture) vers le <b>Nuage d'apps.education.fr</b> et/ou un <b>dossier synchronisé</b>
       (OneDrive, Google Drive…). Elle est <b>chiffrée avant de quitter l'ordinateur</b> : sans la phrase secrète de l'école,

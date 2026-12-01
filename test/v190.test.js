@@ -117,6 +117,9 @@ test('Adresse du Nuage et réponse WebDAV', () => {
 test('Sauvegarde en ligne : phrase, Nuage, dossier, envoi et rotation', async () => {
   let r = await adm.get('/api/admin/cloud');
   assert.equal(r.data.enabled, false);
+  assert.equal(r.data.active, false, 'désactivée par défaut');
+  r = await adm.put('/api/admin/cloud/active', { active: true });
+  assert.equal(r.data.active, true);
   // Phrase trop courte
   r = await adm.put('/api/admin/cloud/passphrase', { passphrase: 'court' });
   assert.equal(r.status, 400);
@@ -154,6 +157,18 @@ test('Sauvegarde en ligne : phrase, Nuage, dossier, envoi et rotation', async ()
   const left = [...files.keys()].filter((f) => f.endsWith('.bcdx'));
   assert.equal(left.length, KEEP);
   assert.ok(!left.some((f) => f.includes('2020-01-01_')), 'les plus anciennes sont supprimées');
+
+  // Interrupteur : désactivée, plus d'envoi (réglages gardés), puis réactivée
+  r = await adm.put('/api/admin/cloud/active', { active: false });
+  assert.equal(r.data.enabled, false);
+  assert.ok(r.data.webdav.url && r.data.folder.dir, 'réglages gardés');
+  const before = files.size;
+  r = await adm.post('/api/admin/cloud/run');
+  assert.equal(r.status, 400);
+  assert.match(r.data.error, /désactivée/);
+  assert.equal(files.size, before);
+  r = await adm.put('/api/admin/cloud/active', { active: true });
+  assert.equal(r.data.enabled, true);
 
   // Liste, vérification, restauration
   r = await adm.post('/api/admin/cloud/list', { source: 'webdav' });

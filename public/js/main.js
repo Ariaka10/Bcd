@@ -4,6 +4,7 @@ import { initTables } from './tables.js';
 import { runUpdate } from './update.js';
 import { watchUsb } from './usb.js';
 import { setAutoSpeak } from './speech.js';
+import { installScanner, setScanFallback, clearScanHandlers } from './scanner.js';
 
 // Tous les boutons « Imprimer » (et Ctrl+P) ouvrent d'abord l'aperçu avant impression.
 window.bcdPrint = () => printPreview();
@@ -25,6 +26,8 @@ import * as weeding from './pages/weeding.js';
 import * as settings from './pages/settings.js';
 import * as rentree from './pages/rentree.js';
 import * as eleve from './pages/eleve.js';
+import * as libreService from './pages/libre-service.js';
+import * as diplome from './pages/diplome.js';
 
 
 const NAV = {
@@ -54,6 +57,8 @@ const ROUTES = [
   [/^\/themes$/, catalogue, ['admin', 'enseignant']],
   [/^\/import-livres$/, catalogue, ['admin']],
   [/^\/document\/nouveau$/, documentPage, ['admin', 'enseignant', 'catalogueur']],
+  [/^\/libre-service$/, libreService, ['admin', 'enseignant']],
+  [/^\/diplome$/, diplome, ['admin', 'enseignant']],
   [/^\/document\/(\d+)$/, documentPage, ['admin', 'enseignant', 'eleve', 'catalogueur']],
   [/^\/document\/(\d+)\/modifier$/, documentPage, ['admin', 'enseignant', 'catalogueur']],
   [/^\/prets$/, circulation, ['admin', 'enseignant']],
@@ -114,6 +119,9 @@ async function route() {
     renderNav();
     return login.renderSetup(app);
   }
+  // Poste en libre-service : il y reste jusqu'à ce qu'un adulte le ferme avec son mot de passe.
+  if (libreService.kioskActive() && state.user && path !== '/libre-service') { location.hash = '#/libre-service'; return; }
+  document.body.classList.toggle('kiosk', libreService.kioskActive() && path === '/libre-service');
   const found = ROUTES.find(([re]) => re.test(path));
   if (!found) { location.hash = '#/'; return; }
   const [re, mod, roles] = found;
@@ -122,6 +130,7 @@ async function route() {
   if (!roles && state.user && mod === login) { location.hash = '#/'; return; }
 
   renderNav();
+  clearScanHandlers();
   setAutoSpeak(state.user?.role === 'eleve');
   checkUpdate();
   watchUsb();
@@ -185,6 +194,28 @@ async function start() {
 }
 
 start();
+
+/*
+ * Douchette : un code lu hors d'une case de saisie ouvre la fiche correspondante
+ * (livre, élève), ou l'ajout du livre s'il n'est pas encore au catalogue.
+ * Les pages qui ont leur propre usage (comptoir, ajout de livre, libre-service) le remplacent.
+ */
+installScanner();
+setScanFallback(async (code) => {
+  const role = state.user?.role;
+  if (!role || role === 'eleve') return;
+  const isbnLike = /^(97[89]\d{10}|\d{9}[\dX])$/i.test(code);
+  if (role === 'catalogueur') {
+    if (isbnLike) location.hash = '#/document/nouveau?isbn=' + encodeURIComponent(code);
+    return;
+  }
+  try {
+    const r = await api.get('/scan?code=' + encodeURIComponent(code));
+    if (r.kind === 'user') location.hash = `#/usager/${r.user.id}`;
+    else if (r.kind === 'isbn') location.hash = '#/document/nouveau?isbn=' + encodeURIComponent(r.isbn);
+    else location.hash = `#/document/${r.document_id}`;
+  } catch (e) { toast(e.message, 'error'); }
+});
 
 /*
  * Champs numériques : les lettres sont refusées à la frappe comme au collage.

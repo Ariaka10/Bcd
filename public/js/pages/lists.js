@@ -1,6 +1,7 @@
 import { api, qs } from '../api.js';
 import { esc, cover, toast, modal, confirmBox, formData, fmtDate, plural, $, $$ } from '../ui.js';
 import { state, navigate, typeLabel } from '../state.js';
+import { code128Svg } from '../barcode.js';
 
 export async function render(app, { path, params, query }) {
   if (path === '/etiquettes') return renderLabels(app, query);
@@ -99,9 +100,17 @@ async function renderLabels(app) {
   const { items } = await api.get('/documents' + qs({ ids: ids.join(','), limit: 5000, sort: 'cote' }));
   const detail = await Promise.all(items.map((d) => api.get(`/documents/${d.id}`)));
   const labels = detail.flatMap((d) => (d.copies.length ? d.copies : [{ barcode: '' }]).map((c) => ({ ...d, barcode: c.barcode })));
+  let withBarcode = false;
+  try { withBarcode = localStorage.getItem('bcd-etiquettes-codebarre') === '1'; } catch { /* stockage indisponible */ }
   app.innerHTML = `<div class="page-head no-print"><div><h1>Étiquettes</h1>
-      <p class="muted">${plural(labels.length, 'étiquette')} (une par exemplaire). À imprimer sur planche d'étiquettes ou papier, puis découper.</p></div>
+      <p class="muted">${plural(labels.length, 'étiquette')} (une par exemplaire). À imprimer sur planche d'étiquettes ou papier, puis découper.</p>
+      <label class="check"><input type="checkbox" id="with-barcode" ${withBarcode ? 'checked' : ''}>
+        <span>Avec code-barres du numéro d'exemplaire (pour la douchette)</span></label></div>
       <div class="row"><a href="javascript:history.back()" class="btn btn-ghost">← Retour</a><button class="btn btn-primary" onclick="bcdPrint()">🖨️ Imprimer</button></div></div>
     <div class="labels-print">${labels.map((d) => `<div class="label"><b>${esc(d.cote ?? '')}</b>
-      <small>${esc(d.title)}</small><small>${d.barcode ? `n° ${esc(d.barcode)}` : ""}</small></div>`).join('')}</div>`;
+      <small>${esc(d.title)}</small>${withBarcode && d.barcode ? code128Svg(d.barcode, { height: 7 }) : ''}<small>${d.barcode ? `n° ${esc(d.barcode)}` : ''}</small></div>`).join('')}</div>`;
+  $('#with-barcode').onchange = (e) => {
+    try { localStorage.setItem('bcd-etiquettes-codebarre', e.target.checked ? '1' : '0'); } catch { /* stockage indisponible */ }
+    renderLabels(app);
+  };
 }

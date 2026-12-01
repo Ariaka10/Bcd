@@ -1,6 +1,7 @@
 /**
  * Suggestions pendant la saisie (auteurs, éditeurs, collections) : les noms déjà présents dans le catalogue
- * s'affichent sous le champ dès 2 lettres. Clic, ou flèches ↑ ↓ puis Entrée, pour choisir ; Échap pour fermer.
+ * s'affichent sous le champ dès 2 lettres (« Dans ta BCD »), puis ceux de la liste intégrée d'auteurs et
+ * d'éditeurs jeunesse (« Liste intégrée »). Clic, ou flèches ↑ ↓ puis Entrée, pour choisir ; Échap pour fermer.
  * Pour les auteurs (« Nom, Prénom ; Nom, Prénom »), seul l'auteur en cours de saisie est complété.
  */
 import { api, qs } from './api.js';
@@ -32,7 +33,7 @@ export function attachSuggest(input, field, { multi = false } = {}) {
 
   const close = () => { list.hidden = true; active = -1; };
   const highlight = () => {
-    [...list.children].forEach((li, i) => li.setAttribute('aria-selected', i === active ? 'true' : 'false'));
+    list.querySelectorAll('li[data-i]').forEach((li) => li.setAttribute('aria-selected', Number(li.dataset.i) === active ? 'true' : 'false'));
   };
   const choose = (i) => {
     const { before } = current();
@@ -52,8 +53,18 @@ export function attachSuggest(input, field, { multi = false } = {}) {
     // Rien à proposer, ou déjà exactement saisi
     items = r.items.filter((x) => x.name.toLowerCase() !== term.toLowerCase());
     if (!items.length) return close();
-    list.innerHTML = items.map((x, i) => `<li role="option" data-i="${i}">${esc(x.name)}
-      <span class="muted small">${x.count} livre${x.count > 1 ? 's' : ''}</span></li>`).join('');
+    const mark = (name) => {
+      // Début tapé en gras : « Ram » → <b>Ram</b>os, Mario
+      const i = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .indexOf(term.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+      return i < 0 ? esc(name) : `${esc(name.slice(0, i))}<b>${esc(name.slice(i, i + term.length))}</b>${esc(name.slice(i + term.length))}`;
+    };
+    const hasMine = items.some((x) => !x.builtin);
+    const builtin = items.some((x) => x.builtin);
+    list.innerHTML = items.map((x, i) => `${hasMine && i === 0 ? '<li class="ac-group" role="presentation">Dans ta BCD</li>' : ''}
+      ${builtin && x.builtin && (i === 0 || !items[i - 1].builtin) ? '<li class="ac-group" role="presentation">Liste intégrée</li>' : ''}
+      <li role="option" data-i="${i}"><span>${mark(x.name)}</span>
+      <span class="muted small">${x.builtin ? esc(x.label) : `${x.count} livre${x.count > 1 ? 's' : ''}`}</span></li>`).join('');
     active = -1;
     list.hidden = false;
   }
@@ -73,7 +84,9 @@ export function attachSuggest(input, field, { multi = false } = {}) {
   // mousedown (avant la perte du focus) : le choix est pris en compte avant la fermeture.
   list.addEventListener('mousedown', (e) => {
     const li = e.target.closest('li');
-    if (li) { e.preventDefault(); choose(Number(li.dataset.i)); }
+    if (!li) return;
+    e.preventDefault();
+    if (li.dataset.i !== undefined) choose(Number(li.dataset.i));
   });
   input.addEventListener('blur', () => setTimeout(close, 100));
 }

@@ -15,7 +15,7 @@ Gratuite, en français, sans abonnement, et les données restent sur l'ordinateu
 | | |
 |---|---|
 | 📚 **Catalogue** | Ajout d'un livre en tapant son ISBN : la fiche arrive de la **BnF**. Cote calculée automatiquement, numéro d'exemplaire simple (1, 2, 3…), couverture, thèmes, mots-clés. |
-| 🛎️ **Prêts** | Comptoir **sans douchette** : on touche l'avatar de l'enfant, on tape le numéro ou le titre du livre. Retards, réservations, prêt à toute une classe, fin d'année. |
+| 🛎️ **Prêts** | Comptoir **avec ou sans douchette** : on touche l'avatar de l'enfant (ou on passe sa carte), puis le livre. **Libre-service** activé par l'enseignant·e. Retards, réservations, prêt à toute une classe, fin d'année. |
 | 🧒 **Élèves** | Import depuis **ONDE**, connexion par **avatar** (sans mot de passe), thèmes en gros boutons, avis en frimousses 😍🙂😐. |
 | 💾 **Sécurité** | Sauvegarde toutes les 30 minutes et à chaque fermeture, copie sur **clé USB**, assistant de rentrée. **Aucune donnée d'élève ne quitte l'ordinateur.** |
 | 🪟 **Windows** | Un installateur, ou un **zip sans installation** pour les PC qui bloquent les installations. Rien d'autre à installer. |
@@ -73,12 +73,24 @@ Au premier lancement, l'application demande le nom de l'école et crée le compt
 - **Tous les tableaux** se trient d'un clic sur une colonne (▲▼) et ont un champ « Chercher dans ce tableau » (Ctrl+F).
 - **Import d'un catalogue existant** : Hibouthèque (*Administration → Document → Export des documents en CSV*),
   BCDI, PMB, tableur. Colonnes reconnues automatiquement, aperçu avant import, numéros d'origine conservés.
-- **Désherbage** par lots, **listes thématiques** et **étiquettes** à imprimer, export Excel (CSV).
+- **Désherbage** par lots, **listes thématiques** et **étiquettes** à imprimer (avec code-barres du numéro
+  d'exemplaire, en option), export Excel (CSV).
+- **Auteurs et éditeurs proposés pendant la saisie** : ceux déjà saisis dans la BCD, puis une **liste intégrée**
+  d'environ 1 500 auteurs et illustrateurs jeunesse courants en maternelle et élémentaire et des principaux éditeurs
+  jeunesse (données de la BnF), sans Internet. L'**éditeur se remplit tout seul d'après le début de l'ISBN**
+  (978-2-211 → L'École des loisirs).
 
 ### Prêts
 - Comptoir **avec ou sans douchette** : l'enfant (classe puis avatar), puis le livre (numéro, titre ou ISBN) ;
   le **retour fonctionne de la même façon** (l'enfant, puis ses livres en grands boutons). Chaque opération est confirmée
   dans une fenêtre, puis le comptoir est prêt pour l'élève suivant.
+- **Douchette USB** (lecteur de codes-barres) : carte de lecteur de l'élève, puis livre (code-barres de l'ISBN au dos,
+  ou étiquette du numéro d'exemplaire) ; un livre que l'enfant a déjà est rendu. Ailleurs, un livre lu à la douchette
+  ouvre sa fiche (ou son ajout s'il n'est pas au catalogue). Fonctionne aussi avec une douchette réglée en clavier américain.
+- **Libre-service** : chaque enseignant·e l'active pour ses classes (Mon compte). Sur un poste de la BCD, l'élève
+  passe sa carte (ou touche sa classe puis son avatar), montre son livre à la douchette : « C'est noté ! Tu le
+  rapportes mardi 15 décembre », lu à voix haute. Retour : le livre seul suffit, puis « Tu as aimé ? » 😍🙂😐.
+  Règles de prêt respectées, messages simples (« Montre-le à la maîtresse »), écran verrouillé jusqu'au mot de passe d'un adulte.
 - **Prêt à toute une classe** (lot de livres), **réservations** (par un adulte ou « Je le veux ! » de l'élève),
   livre mis de côté au retour.
 - **Retards** par classe et **mots aux familles** imprimables (prénom de l'enfant, signés par l'enseignant·e, à découper) ; **fin d'année** : listes par classe et date de retour commune.
@@ -91,7 +103,10 @@ Au premier lancement, l'application demande le nom de l'école et crée le compt
 - **Fiche classe** et **fiche élève** imprimables, avec le **carnet de lecteur** de l'année.
 - **Aperçu avant impression** (A4, portrait ou paysage) pour toutes les impressions.
 - Connexion des élèves **sans mot de passe** : classe → avatar → code secret en pictogrammes (facultatif) ;
-  **cartes de connexion** imprimables.
+  **cartes de connexion** imprimables, avec code-barres en option (carte de lecteur pour la douchette).
+- **Diplôme du petit lecteur** (fin d'année, A4 paysage en couleur) : les livres empruntés dans l'année, les préférés
+  d'abord, le nombre de livres lus, le livre préféré ; signé « La maîtresse » ou « Le maître ». Par élève ou pour
+  toute la classe.
 - Espace élève pensé pour la maternelle : thèmes en gros boutons, couvertures, **lecture à voix haute** (🔊), « Mes livres »,
   **avis en frimousses** et rayon « Coups de cœur ».
 - **Statistiques détaillées** sur l'accueil : prêts par mois, lecteurs, rotation du fonds, classes, livres et thèmes
@@ -167,3 +182,6 @@ La licence existe en version officielle française, de même valeur juridique :
 
 Les couvertures récupérées sur Internet ne sont pas couvertes par cette licence ; celles de la BnF sont
 réutilisables sous Licence ouverte (source citée sous chaque couverture).
+
+La liste intégrée d'auteurs et d'éditeurs jeunesse (`server/data/jeunesse.json`) est tirée des notices de la
+**Bibliothèque nationale de France**, réutilisées sous [Licence Ouverte / Open Licence](https://www.etalab.gouv.fr/licence-ouverte-open-licence).

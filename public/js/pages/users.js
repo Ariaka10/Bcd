@@ -1,6 +1,7 @@
 import { api, qs } from '../api.js';
 import { esc, toast, modal, confirmBox, formData, fmtDate, plural, readTextFile, $, $$ } from '../ui.js';
 import { state, navigate, isAdmin } from '../state.js';
+import { code128Svg, cardCode } from '../barcode.js';
 
 const ROLES = { eleve: 'Élève', enseignant: 'Enseignant', catalogueur: 'Ajout de livres (bénévole, stagiaire…)', admin: 'Administrateur' };
 let avatarsCache;
@@ -153,6 +154,9 @@ async function editUser(u, classes, defaults = {}) {
         `<option value="${k}" ${u.role === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label>Classe<select name="class_id"><option value="">—</option>${classes.map((c) =>
         `<option value="${c.id}" ${String(u.class_id) === String(c.id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+      <label>Sexe <span class="muted small adult-only">— « la maîtresse » ou « le maître » (diplômes, libre-service)</span>
+        <select name="sex"><option value="">—</option>${[['F', 'Féminin'], ['M', 'Masculin']].map(([k, l]) =>
+          `<option value="${k}" ${u.sex === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="kid-only">Date de naissance<input type="date" name="birth_date" value="${esc(u.birth_date ?? '')}"></label>
       <label class="adult-only">Identifiant <span class="muted small">— facultatif, créé automatiquement</span><input name="username" value="${esc(u.username ?? '')}" autocomplete="off"></label>
       <label class="adult-only">${isNew ? 'Mot de passe' : 'Nouveau mot de passe'} <span class="muted small" id="pwd-hint"></span>
@@ -242,6 +246,7 @@ async function renderUser(app, id) {
   app.innerHTML = `<div class="page-head no-print"><a href="javascript:history.back()" class="btn btn-ghost">← Retour</a>
       <div class="row"><button class="btn" id="edit">✏️ Modifier</button>
       ${u.class_id ? `<a class="btn" href="#/classe/${u.class_id}">🏫 Fiche de la classe</a>` : ''}
+      ${u.role === 'eleve' ? `<a class="btn" href="#/diplome?user_id=${u.id}">🏅 Diplôme du petit lecteur</a>` : ''}
       <button class="btn" onclick="bcdPrint()">🖨️ Imprimer la fiche</button>
       <a class="btn btn-primary" href="#/prets" id="lend">📤 Prêter un livre</a></div></div>
     <p class="print-only small">${esc(state.info.school_name)} — Bibliothèque — fiche du ${new Date().toLocaleDateString('fr-FR')}</p>
@@ -288,6 +293,7 @@ async function renderClassSheet(app, id) {
   app.innerHTML = `<div class="page-head no-print"><a href="javascript:history.back()" class="btn btn-ghost">← Retour</a>
       <div class="row"><select id="cls" style="width:auto">${classes.map((c) => `<option value="${c.id}" ${c.id === cls.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
         <a class="btn" href="#/cartes?class_id=${cls.id}">📇 Cartes de connexion</a>
+        <a class="btn" href="#/diplome?class_id=${cls.id}">🏅 Diplômes de fin d'année</a>
         <button class="btn btn-primary" onclick="bcdPrint()">🖨️ Imprimer</button></div></div>
     <div class="card">
       <h1 style="margin-bottom:.2rem">🏫 ${esc(cls.name)}</h1>
@@ -451,17 +457,26 @@ async function renderCards(app, query) {
   const users = classId ? await api.get('/users' + qs({ class_id: classId, role: 'eleve' })) : [];
   const full = isAdmin() ? await Promise.all(users.map((u) => api.get(`/users/${u.id}`))) : users;
   const cls = classes.find((c) => String(c.id) === String(classId));
+  let withBarcode = false;
+  try { withBarcode = localStorage.getItem('bcd-cartes-codebarre') === '1'; } catch { /* stockage indisponible */ }
   app.innerHTML = `<div class="page-head no-print"><h1>Cartes de connexion</h1>
       <div class="row"><select id="cls" style="width:auto">${classes.map((c) => `<option value="${c.id}" ${String(c.id) === String(classId) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
       <button class="btn btn-primary" onclick="bcdPrint()">🖨️ Imprimer</button></div></div>
     ${tabs('cards')}
     <p class="muted no-print">Chaque élève choisit sa classe, touche son avatar puis, s'il en a un, tape son code secret. Découpez et distribuez les cartes.</p>
+    <label class="check no-print"><input type="checkbox" id="with-barcode" ${withBarcode ? 'checked' : ''}>
+      <span>Avec code-barres : la carte sert aussi de <b>carte de lecteur</b> à passer à la douchette (comptoir, libre-service)</span></label>
     ${full.length ? `<div class="cards-print">${full.map((u) => `<div class="login-card">
       <div class="small">${esc(state.info.school_name)} · ${esc(cls?.name ?? '')}</div>
       <div class="avatar">${esc(u.avatar)}</div><div class="name">${esc(u.first_name)} ${esc(u.last_name[0] ?? '')}.</div>
       ${u.secret_code ? `<div class="small">Mon code secret :</div><div class="code">${esc(u.secret_code)}</div>`
         : u.has_code ? '<div class="small muted">Code secret : voir l\'administrateur</div>' : '<div class="small muted">Pas de code secret</div>'}
+      ${withBarcode ? `<div class="card-barcode">${code128Svg(cardCode(u.id), { height: 9 })}<div class="small muted">${cardCode(u.id)}</div></div>` : ''}
     </div>`).join('')}</div>` : '<div class="empty">Aucun élève dans cette classe.</div>'}`;
   const sel = $('#cls');
   if (sel) sel.onchange = () => navigate('#/cartes?class_id=' + sel.value);
+  $('#with-barcode').onchange = (e) => {
+    try { localStorage.setItem('bcd-cartes-codebarre', e.target.checked ? '1' : '0'); } catch { /* stockage indisponible */ }
+    navigate(location.hash);
+  };
 }

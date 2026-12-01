@@ -30,7 +30,8 @@ async function tick() {
     else toast(`Copie sur la clé ${ev.label ? `« ${ev.label} »` : ''} impossible : ${ev.error}`, 'error');
   }
   lastEvent = Math.max(lastEvent ?? 0, ...s.events.map((e) => e.id));
-  if (s.pending && askedFor !== s.pending.serial && !document.querySelector('dialog[open]')) ask(s.pending);
+  // Pas de question pendant le libre-service : l'écran est aux enfants.
+  if (s.pending && askedFor !== s.pending.serial && !document.querySelector('dialog[open]') && !document.body.classList.contains('kiosk')) ask(s.pending);
   if (!s.pending) askedFor = null;
 }
 

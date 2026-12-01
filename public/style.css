@@ -586,3 +586,86 @@ html.high-contrast .badge { outline: 1px solid rgba(0, 0, 0, .35); }
 
 /* Liste déroulante dans la barre de sélection (fond sombre) : texte lisible */
 .selection-bar select { background: #fff; color: var(--text); border-color: #fff; }
+
+/* Codes-barres (douchette) : cartes de lecteur et étiquettes */
+.barcode { display: block; margin: 4px auto 0; max-width: 100%; height: auto; }
+.card-barcode { margin-top: 6px; }
+.card-barcode .small { font-family: ui-monospace, Menlo, monospace; letter-spacing: 1px; font-size: 10px; }
+.label .barcode { margin: 3px auto 1px; }
+
+/* Libre-service : plein écran, gros caractères, pour les enfants */
+body.kiosk .topbar, body.kiosk #update-banner, body.kiosk #contrast-toggle { display: none !important; }
+.kiosk-loan .cover { width: 80px; }
+.kiosk-ok .cover { width: 170px; }
+body.kiosk .app { max-width: none; padding: 0; }
+.kiosk-screen { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); font-family: var(--kid-font); }
+.kiosk-bar { display: flex; justify-content: space-between; align-items: center; padding: .6rem 1.2rem; background: var(--primary); color: #fff; font-weight: 700; font-size: 1.1rem; }
+.kiosk-lock { background: none; border: 0; font-size: 1.3rem; cursor: pointer; opacity: .75; }
+.kiosk-lock:hover { opacity: 1; }
+.kiosk-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; padding: 1.5rem; text-align: center; }
+.kiosk-body.ok { background: #e3f3ea; }
+.kiosk-body.warn { background: #fdf0d6; }
+.kiosk-big { font-size: 6rem; line-height: 1; }
+.kiosk-title { font-size: 2.6rem; margin: .2rem 0; }
+.kiosk-text { font-size: 1.6rem; margin: .2rem 0; }
+.kiosk-text.small { font-size: 1.2rem; color: var(--muted); }
+.kiosk-classes { margin-top: 2rem; display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; align-items: center; font-size: 1.1rem; }
+.kiosk-class { font-size: 1.2rem; padding: .6rem 1.2rem; }
+.kiosk-kids { width: min(1100px, 100%); }
+.kiosk-kid { display: flex; align-items: center; gap: 1rem; }
+.kiosk-avatar { font-size: 4.5rem; }
+.kiosk-loans { display: flex; flex-wrap: wrap; gap: .8rem; justify-content: center; }
+.kiosk-loan { display: flex; flex-direction: column; align-items: center; gap: .3rem; max-width: 120px; font-size: .95rem; }
+.kiosk-done { font-size: 1.3rem; padding: .7rem 1.6rem; margin-top: 1rem; }
+.kiosk-ok { display: flex; flex-direction: column; align-items: center; gap: .4rem; }
+.kiosk-faces { display: flex; gap: 1rem; margin-top: .6rem; }
+.kiosk-faces button { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .8rem 1.2rem; border-radius: 18px;
+  border: 2px solid var(--line); background: var(--surface); cursor: pointer; font: inherit; font-size: 1.1rem; }
+.kiosk-faces button span { font-size: 3.4rem; line-height: 1; }
+.kiosk-faces button:hover { border-color: var(--primary); }
+
+.check.inline { display: inline-flex; margin: 0 .8rem 0 .4rem; }
+
+/* Diplôme du petit lecteur (A4 paysage) */
+.diplomas { display: flex; flex-direction: column; align-items: center; gap: 1.2rem; overflow-x: auto; }
+.dip-page { width: 297mm; height: 210mm; box-sizing: border-box; padding: 7mm; background: #fffdf7; color: #2b2622;
+  box-shadow: var(--shadow); flex: none; font-family: "Segoe UI", Inter, Arial, sans-serif;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.dip-frame { height: 100%; box-sizing: border-box; border: 10px solid transparent; border-radius: 28px; padding: 7mm 12mm;
+  background: linear-gradient(#fffdf7, #fffdf7) padding-box,
+    repeating-linear-gradient(45deg, #f6a5a5 0 18px, #ffd27a 18px 36px, #9fd8b5 36px 54px, #8ec5f0 54px 72px, #c9a7e8 72px 90px) border-box;
+  display: flex; flex-direction: column; }
+.dip-top { display: flex; justify-content: space-between; align-items: center; font-size: 17px; color: #6b6259; }
+.dip-stars { font-size: 26px; letter-spacing: 6px; }
+.dip-title { font-family: "Comic Sans MS", "Chalkboard SE", "Segoe Print", cursive; font-size: 50px; margin: 2px 0 0; text-align: center;
+  color: #e0607e; text-shadow: 3px 3px 0 #ffe2a8; }
+.dip-sub { text-align: center; font-size: 21px; margin: 2px 0 10px; }
+.dip-kid { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 10px; }
+.dip-avatar { font-size: 68px; background: #fff3d6; border: 4px solid #ffd27a; border-radius: 50%; width: 100px; height: 100px;
+  display: flex; align-items: center; justify-content: center; }
+.dip-name { font-family: "Comic Sans MS", "Chalkboard SE", "Segoe Print", cursive; font-size: 42px; color: #2f6f5e; line-height: 1; }
+.dip-class { font-size: 19px; color: #6b6259; margin-top: 6px; }
+.dip-books { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px; margin: 4px auto 0; width: 100%; max-width: calc(var(--n) * 120px); }
+.dip-book { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.dip-cover { position: relative; width: 100%; aspect-ratio: 3 / 4; border-radius: 6px; overflow: hidden; box-shadow: 0 3px 6px rgba(0,0,0,.18);
+  display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 12px; text-align: center; padding: 6px; box-sizing: border-box; line-height: 1.15; }
+.dip-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dip-face { font-size: 22px; line-height: 1; min-height: 22px; }
+.dip-empty { font-size: 80px; text-align: center; }
+.dip-count { text-align: center; font-size: 22px; margin: 10px 0 0; }
+.dip-count b { font-size: 30px; color: #e0607e; }
+.dip-count .dip-fav { font-size: inherit; color: #2f6f5e; }
+.dip-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; font-size: 17px; color: #6b6259; }
+.dip-sign { border-top: 2px dashed #b9ad9c; padding-top: 6px; width: 240px; text-align: center; }
+.dip-seal { font-size: 58px; line-height: 1; }
+@media print {
+  .diplomas { display: block; gap: 0; }
+  .dip-page { box-shadow: none; break-after: page; page-break-after: always; margin: 0; }
+  .dip-page:last-child { break-after: auto; page-break-after: auto; }
+}
+
+/* Propositions : en-têtes « Dans ta BCD » / « Liste intégrée » */
+.ac-list li.ac-group { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted);
+  cursor: default; padding: .35rem .6rem .15rem; background: none !important; }
+.guess-tag { font-weight: 600; color: var(--primary); }
+input.guessed { background: var(--primary-soft); }

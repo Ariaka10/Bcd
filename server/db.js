@@ -50,6 +50,8 @@ CREATE TABLE IF NOT EXISTS users (
   archived_at TEXT,
   -- 1 : l'adulte a répondu « non merci » à la proposition de mot de passe
   password_prompt_done INTEGER NOT NULL DEFAULT 0,
+  -- 1 : l'enseignant·e autorise l'emprunt en libre-service pour ses classes
+  self_service INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_users_class ON users(class_id);
@@ -273,6 +275,7 @@ function migrateSchema(db) {
     if (columns(db, 'documents').includes('cover_tried_at')) db.exec('UPDATE documents SET cover_tried_at = NULL');
   }
   addColumn('users', 'password_prompt_done', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('users', 'self_service', 'INTEGER NOT NULL DEFAULT 0');
   if (tables.has('users') && !columns(db, 'users').includes('archived_at')) {
     db.exec('ALTER TABLE users ADD COLUMN archived_at TEXT');
     db.exec(`UPDATE users SET archived_at = datetime('now') WHERE active = 0`);

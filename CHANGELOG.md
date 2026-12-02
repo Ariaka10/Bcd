@@ -2,6 +2,15 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.9.1] — 2026-12-02 · Moins de copies gardées en ligne
+
+### Sauvegarde en ligne (expérimental)
+- **Les plus anciennes copies sont supprimées plus tôt** : BCD garde maintenant **une copie par jour** (la dernière de la
+  journée) pour les **10 derniers jours d'utilisation**, au lieu des 30 dernières copies. Fermer BCD plusieurs fois dans
+  la même journée ne fait plus disparaître les jours précédents.
+- **Réglable** dans Paramètres → Sauvegarde en ligne : 5, 10, 20 ou 30 jours. Le ménage se fait au prochain envoi,
+  dans le Nuage comme dans le dossier synchronisé.
+
 ## [1.9.0] — 2026-12-01 · Sauvegarde en ligne chiffrée
 
 ### Sauvegarde en ligne
@@ -9,9 +18,7 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
 - **Option à activer avec un interrupteur** (Paramètres → Sauvegarde en ligne), désactivée par défaut. Désactivée, rien
   ne quitte l'ordinateur ; les réglages (phrase, Nuage, dossier) sont gardés pour la réactiver plus tard.
 - **Une copie de la BCD part en ligne** chaque jour d'utilisation : à la fermeture de l'application s'il y a eu des
-  changements, et une fois par jour si elle reste ouverte.
-- **Les plus anciennes copies sont supprimées** : BCD garde une copie par jour (la dernière de la journée) pour les
-  **10 derniers jours d'utilisation**, réglable (5, 10, 20 ou 30 jours).
+  changements, et une fois par jour si elle reste ouverte. Les 30 dernières copies sont gardées.
 - **Deux destinations, au choix ou ensemble** :
   - le **Nuage d'apps.education.fr** (ou tout autre Nextcloud) : BCD envoie la copie lui-même, rien à installer.
     Il suffit de l'adresse WebDAV, de l'identifiant et d'un **mot de passe d'application** (aide pas à pas dans BCD) ;

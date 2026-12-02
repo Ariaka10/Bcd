@@ -20,6 +20,15 @@ Gratuite, en français, sans abonnement, et les données restent sur l'ordinateu
 | 💾 **Sécurité** | Sauvegarde toutes les 30 minutes et à chaque fermeture, copie sur **clé USB**, **sauvegarde en ligne chiffrée** (Nuage d'apps.education.fr, OneDrive…), assistant de rentrée. **Aucune donnée d'élève ne quitte l'ordinateur en clair.** |
 | 🪟 **Windows** | Un installateur, ou un **zip sans installation** pour les PC qui bloquent les installations. Rien d'autre à installer. |
 
+## 📖 Documentation
+
+- **[Guide d'utilisation (PDF)](docs/Guide-BCD.pdf)** : présentation, installation, chaque fonction et chaque profil, avec captures d'écran.
+- **[Protection des données (PDF)](docs/BCD-RGPD.pdf)** : fiche de registre des activités de traitement, inventaire des données,
+  durées de conservation, flux réseau, sécurité et modèle d'information des familles, à compléter par l'école.
+
+Pour les refaire après une évolution : `node --disable-warning=ExperimentalWarning docs/guide/build.mjs` et `node docs/rgpd/build.mjs`
+(Playwright et Chromium nécessaires).
+
 ## 📥 Télécharger et installer
 
 Les fichiers sont fabriqués **et testés sur Windows** automatiquement à chaque nouvelle version :

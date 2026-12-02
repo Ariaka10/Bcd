@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>BCD — documents RGPD</title>
+<style>
+  /* Dossier RGPD imprimé en A4 : fiche de registre, inventaire, conservation, flux, sécurité, information des familles */
+  :root { --vert: #2f6f5e; --vert-clair: #e3efe9; --sable: #f6f2ea; --encre: #1f2420; --gris: #5d665f; --ligne: #d6d0c2; --jaune: #fff3b0; --ambre: #f6ead2; }
+  * { box-sizing: border-box; }
+  html { font-family: Inter, "Segoe UI", Arial, sans-serif; color: var(--encre); font-size: 10pt; line-height: 1.45; }
+  body { margin: 0; }
+  .page { padding: 0 16mm; }
+  h1 { font-size: 18pt; color: var(--vert); margin: 0 0 3mm; break-before: page; padding-top: 1mm; text-wrap: balance; }
+  h1.first { break-before: auto; }
+  h2 { font-size: 12.5pt; margin: 5mm 0 2mm; break-after: avoid; }
+  p { margin: 0 0 2.2mm; }
+  ul { margin: 0 0 3mm; padding-left: 5.5mm; }
+  li { margin-bottom: .8mm; }
+  .lead { color: var(--gris); font-size: 10.5pt; }
+  .fill { background: var(--jaune); padding: 0 1.2mm; border-radius: 1mm; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9pt; }
+  th, td { border: .3mm solid var(--ligne); padding: 1.2mm 1.8mm; text-align: left; vertical-align: top; }
+  thead th { background: var(--sable); font-size: 8pt; text-transform: uppercase; letter-spacing: .04em; color: var(--gris); }
+  tr { break-inside: avoid; }
+  .reg th[scope=row] { width: 31%; background: var(--sable); font-weight: 650; }
+  .box { border-radius: 2.5mm; padding: 3mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; }
+  .box > :last-child { margin-bottom: 0; }
+  .note { background: var(--vert-clair); }
+  .warn { background: var(--ambre); }
+  .check li { list-style: none; margin-left: -5.5mm; }
+  .check li::before { content: "☐ "; font-size: 11pt; }
+  .cover { padding: 12mm 16mm 0; }
+  .cover h1 { font-size: 26pt; break-before: auto; }
+  .docs { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin: 4mm 0; }
+  .docs div { border: .3mm solid var(--ligne); border-radius: 2.5mm; padding: 3mm; break-inside: avoid; }
+  .docs b { display: block; color: var(--vert); }
+  .letter { border: .4mm solid var(--encre); border-radius: 2mm; padding: 6mm 7mm; margin-top: 4mm; font-size: 10.5pt; }
+  .letter h2 { margin-top: 0; }
+  .small { font-size: 8.5pt; color: var(--gris); }
+  .sign { display: flex; justify-content: space-between; margin-top: 6mm; }
+</style>
+</head>
+<body>
+
+<!-- ================= PRÉSENTATION ================= -->
+<section class="cover">
+  <p class="small">Logiciel BCD (gestion de la bibliothèque de l'école) · version 1.9 · décembre 2026</p>
+  <h1>Protection des données personnelles</h1>
+  <p class="lead">Documents prêts à l'emploi pour la direction de l'école et le délégué à la protection des données (DPD) académique.</p>
+  <div class="docs">
+    <div><b>1. Fiche de registre</b>La fiche du traitement « Bibliothèque de l'école », à joindre au registre des activités de traitement.</div>
+    <div><b>2. Inventaire des données</b>Chaque donnée enregistrée : qui elle concerne, à quoi elle sert, si elle est obligatoire.</div>
+    <div><b>3. Durées de conservation</b>Combien de temps chaque donnée est gardée, sauvegardes comprises.</div>
+    <div><b>4. Ce qui sort de l'ordinateur</b>Les seules connexions Internet du logiciel, et ce qu'elles transmettent.</div>
+    <div><b>5. Sécurité</b>Les protections du logiciel, et ce que l'école doit faire de son côté.</div>
+    <div><b>6. Information des familles</b>Un modèle de mention à diffuser (cahier de liaison, site de l'école).</div>
+  </div>
+  <div class="box note">
+    <p><b>Comment s'en servir.</b> Les passages <span class="fill">surlignés en jaune</span> sont à compléter par l'école.
+      Faites valider la fiche de registre par le DPD de l'académie, qui peut demander à l'adapter à son propre modèle.</p>
+  </div>
+  <h2>BCD en quelques mots</h2>
+  <ul>
+    <li><b>Logiciel installé sur un ordinateur de l'école</b> (Windows). Il ne s'agit pas d'un service en ligne : il n'y a ni compte
+      chez un éditeur, ni hébergement, ni sous-traitant.</li>
+    <li><b>Les données sont enregistrées sur cet ordinateur</b>, dans le dossier <i>Documents\BCD</i>. Le logiciel n'est pas
+      accessible depuis le réseau : seul l'ordinateur lui-même peut l'ouvrir.</li>
+    <li><b>Logiciel libre</b> (licence EUPL 1.2) : son code est public et peut être vérifié (github.com/Ariaka10/Bcd).</li>
+    <li><b>Aucune donnée d'élève n'est envoyée sur Internet</b>, sauf si l'école active la sauvegarde en ligne : la copie est alors
+      chiffrée sur l'ordinateur avant l'envoi et illisible pour l'hébergeur (partie 4).</li>
+  </ul>
+</section>
+
+<div class="page">
+
+<!-- ================= 1. REGISTRE ================= -->
+<h1>1. Fiche de registre des activités de traitement</h1>
+<table class="reg">
+  <tbody>
+    <tr><th scope="row">Nom du traitement</th><td>Gestion de la bibliothèque centre documentaire (BCD) de l'école, avec le logiciel BCD</td></tr>
+    <tr><th scope="row">Établissement</th><td><span class="fill">Nom et adresse de l'école, numéro UAI</span></td></tr>
+    <tr><th scope="row">Responsable de traitement</th><td><span class="fill">Dans une école publique, en général l'IA-DASEN du département ;
+      dans une école privée, le chef d'établissement ou l'organisme de gestion</span> — à confirmer avec le DPD.</td></tr>
+    <tr><th scope="row">Mise en œuvre à l'école</th><td><span class="fill">Nom et fonction (directeur·rice d'école, référent·e BCD)</span></td></tr>
+    <tr><th scope="row">Délégué à la protection des données</th><td><span class="fill">DPD de l'académie de … — adresse de contact</span></td></tr>
+    <tr><th scope="row">Date de création de la fiche / mise à jour</th><td><span class="fill">…/…/…</span></td></tr>
+    <tr><th scope="row">Finalités</th><td>
+      <ul>
+        <li>Gérer le fonds documentaire de l'école (inventaire, rangement, étiquettes).</li>
+        <li>Gérer les prêts, retours, réservations et retards de livres aux élèves, aux classes et aux adultes de l'école.</li>
+        <li>Permettre aux élèves de consulter le catalogue et de retrouver leurs livres.</li>
+        <li>Activités pédagogiques autour de la lecture : avis des élèves sur les livres (frimousses), carnet de lecteur,
+          diplôme du petit lecteur de fin d'année.</li>
+        <li>Statistiques d'usage de la bibliothèque, sans nom d'élève.</li>
+      </ul></td></tr>
+    <tr><th scope="row">Base légale</th><td>Mission d'intérêt public (article 6.1.e du RGPD) : missions éducatives de l'école,
+      dont l'accès au livre et à la lecture.</td></tr>
+    <tr><th scope="row">Personnes concernées</th><td>Élèves de l'école ; enseignant·es ; autres adultes ayant un compte
+      (direction, personnes aidant à cataloguer : bénévoles, services civiques, stagiaires).</td></tr>
+    <tr><th scope="row">Catégories de données</th><td>
+      <ul>
+        <li><b>Identification</b> : nom, prénom, classe, niveau, avatar (pictogramme animal choisi dans une liste).</li>
+        <li><b>Facultatives, si présentes dans le fichier ONDE importé</b> : date de naissance, sexe, INE
+          (servent uniquement à reconnaître un élève d'un import à l'autre).</li>
+        <li><b>Connexion</b> : identifiant et mot de passe des adultes (enregistré sous forme chiffrée irréversible) ;
+          code secret en pictogrammes de l'élève (facultatif).</li>
+        <li><b>Vie de la bibliothèque</b> : prêts (livre, dates), réservations, avis des élèves sur les livres.</li>
+      </ul>
+      Aucune donnée sensible (santé, religion, etc.), aucune photo d'élève, aucune coordonnée des familles.</td></tr>
+    <tr><th scope="row">Source des données</th><td>Saisie par l'école, ou import du fichier d'extraction ONDE de l'école.</td></tr>
+    <tr><th scope="row">Destinataires</th><td>
+      <ul>
+        <li>Personnels de l'école habilités : administrateur·rice(s) de la BCD, enseignant·es.</li>
+        <li>Les comptes « Ajout de livres » (bénévoles…) n'ont <b>aucun accès</b> aux élèves ni aux prêts.</li>
+        <li>Chaque élève ne voit que ses propres livres.</li>
+        <li>Aucune transmission à un tiers. Aucun sous-traitant.</li>
+      </ul></td></tr>
+    <tr><th scope="row">Transferts hors de l'Union européenne</th><td>Aucun. Si l'école active la sauvegarde en ligne vers un service
+      autre que le Nuage d'apps.education.fr (OneDrive, Google Drive…), l'hébergement peut être hors UE : la copie y est chiffrée
+      et illisible sans la phrase secrète de l'école (voir partie 4). Le Nuage d'apps.education.fr est recommandé.</td></tr>
+    <tr><th scope="row">Durées de conservation</th><td>Pendant la scolarité de l'élève à l'école. Au départ, le compte est archivé,
+      puis supprimé avec son historique et ses avis par l'assistant de rentrée (au plus tard à la rentrée suivante).
+      Détail, sauvegardes comprises, en partie 3.</td></tr>
+    <tr><th scope="row">Mesures de sécurité</th><td>Données sur l'ordinateur de l'école, logiciel inaccessible depuis le réseau,
+      profils d'accès, mots de passe chiffrés, déconnexion à la fermeture, sauvegardes en ligne chiffrées (AES-256).
+      Détail en partie 5.</td></tr>
+    <tr><th scope="row">Droits des personnes</th><td>Accès, rectification, effacement et limitation auprès de
+      <span class="fill">la direction de l'école</span>. Le droit d'opposition ne s'applique pas à une mission d'intérêt public,
+      sauf motif particulier. Réclamation possible auprès de la CNIL (cnil.fr).</td></tr>
+    <tr><th scope="row">Information des personnes</th><td>Mention diffusée aux familles et aux personnels (modèle en partie 6).</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 2. INVENTAIRE ================= -->
+<h1>2. Inventaire des données</h1>
+<p class="lead">Toutes les données personnelles que le logiciel peut enregistrer. Rien d'autre n'est collecté : pas de journal
+  de navigation, pas de mesure d'audience, pas de publicité.</p>
+<div class="box note">
+  <p><b>Minimisation conseillée.</b> Lors de l'extraction ONDE, il suffit de cocher <b>Nom, Prénom, Niveau et Classe</b>.
+    La date de naissance est utile seulement pour départager des homonymes ; l'INE et le sexe ne sont pas nécessaires.</p>
+</div>
+<table>
+  <thead><tr><th>Donnée</th><th>Qui</th><th>À quoi elle sert</th><th>Obligatoire ?</th></tr></thead>
+  <tbody>
+    <tr><td>Nom, prénom</td><td>Tous</td><td>Savoir qui emprunte ; cartes de connexion ; listes par classe</td><td>Oui</td></tr>
+    <tr><td>Classe, niveau</td><td>Élèves</td><td>Connexion (classe puis avatar), listes et statistiques par classe</td><td>Oui</td></tr>
+    <tr><td>Avatar (pictogramme animal)</td><td>Tous</td><td>Connexion sans lire ni écrire</td><td>Attribué au hasard, modifiable</td></tr>
+    <tr><td>Date de naissance</td><td>Élèves</td><td>Distinguer deux homonymes lors d'un nouvel import ONDE</td><td>Non : seulement si la colonne est dans le fichier importé</td></tr>
+    <tr><td>INE</td><td>Élèves</td><td>Reconnaître un élève d'un import ONDE à l'autre</td><td>Non : seulement si la colonne est dans le fichier importé</td></tr>
+    <tr><td>Sexe</td><td>Élèves</td><td>Aucun usage pour les élèves</td><td>Non : seulement si la colonne est dans le fichier importé</td></tr>
+    <tr><td>Sexe</td><td>Enseignant·es</td><td>Écrire « la maîtresse » ou « le maître » (diplôme, messages aux élèves)</td><td>Non</td></tr>
+    <tr><td>Code secret en pictogrammes</td><td>Élèves</td><td>Éviter qu'un camarade utilise le compte</td><td>Non</td></tr>
+    <tr><td>Identifiant, mot de passe</td><td>Adultes</td><td>Connexion ; le mot de passe est enregistré chiffré (scrypt), jamais en clair</td><td>Mot de passe obligatoire pour l'administrateur</td></tr>
+    <tr><td>Prêts : livre, date de prêt, de retour prévue et réelle, prolongations, perte</td><td>Élèves, adultes, classes</td><td>Prêts, retours, retards, mots aux familles, carnet de lecteur, diplôme</td><td>Oui, pour chaque prêt</td></tr>
+    <tr><td>Réservations</td><td>Élèves, adultes</td><td>Mettre de côté un livre attendu</td><td>Non</td></tr>
+    <tr><td>Avis sur un livre (😍 🙂 😐)</td><td>Élèves</td><td>Rayon « coups de cœur », diplôme du petit lecteur</td><td>Non</td></tr>
+    <tr><td>Préférences : libre-service, « la maîtresse / le maître »</td><td>Enseignant·es</td><td>Réglages de la classe</td><td>Non</td></tr>
+    <tr><td>Session de connexion (jeton technique)</td><td>Tous</td><td>Rester connecté pendant l'utilisation</td><td>Technique</td></tr>
+  </tbody>
+</table>
+
+
+<!-- ================= 3. CONSERVATION ================= -->
+<h1>3. Durées de conservation</h1>
+<table>
+  <thead><tr><th>Données</th><th>Durée</th><th>Comment elles sont effacées</th></tr></thead>
+  <tbody>
+    <tr><td>Compte d'un élève, son historique de prêts, ses réservations et ses avis</td><td>Pendant sa scolarité à l'école ;
+      archivé à son départ, puis supprimé au plus tard à la rentrée suivante</td><td>L'import ONDE de la rentrée archive les
+      élèves partis ; l'<b>assistant de rentrée</b> les supprime définitivement, avec tout leur historique. Un élève qui a encore un
+      livre n'est supprimé qu'une fois le livre rendu ou déclaré perdu.</td></tr>
+    <tr><td>Compte d'un adulte et ses prêts</td><td>Tant qu'il exerce à l'école</td><td>Suppression par l'administrateur (Usagers).</td></tr>
+    <tr><td>Session de connexion</td><td>10 heures au plus</td><td>Effacée à chaque fermeture du logiciel.</td></tr>
+    <tr><td>Statistiques</td><td>—</td><td>Calculées à la demande à partir des prêts, sans nom d'élève ; rien n'est stocké à part.</td></tr>
+  </tbody>
+</table>
+
+<h2>Sauvegardes</h2>
+<p>Les sauvegardes sont des copies complètes de la base. Les données d'un élève supprimé y restent jusqu'à ce que ces copies
+  soient remplacées. Elles le sont automatiquement :</p>
+<table>
+  <thead><tr><th>Copies</th><th>Où</th><th>Combien sont gardées</th><th>Délai de disparition (ordre de grandeur)</th></tr></thead>
+  <tbody>
+    <tr><td>Pendant l'utilisation (toutes les 30 min, s'il y a des changements)</td><td>Ordinateur de l'école</td><td>12 dernières</td><td>Une journée d'utilisation</td></tr>
+    <tr><td>À chaque fermeture</td><td>Ordinateur de l'école</td><td>15 dernières</td><td>Environ 3 semaines d'utilisation</td></tr>
+    <tr><td>Manuelles (« Sauvegarder maintenant »)</td><td>Ordinateur de l'école</td><td>30 dernières</td><td>Selon l'usage</td></tr>
+    <tr><td>Avant une mise à jour du logiciel</td><td>Ordinateur de l'école</td><td>3 dernières</td><td>3 mises à jour</td></tr>
+    <tr><td>Avant une restauration</td><td>Ordinateur de l'école</td><td>5 dernières</td><td>Selon l'usage</td></tr>
+    <tr><td>Clé USB</td><td>Clé(s) de l'école</td><td>10 dernières par clé</td><td>10 fermetures avec la clé branchée</td></tr>
+    <tr><td>En ligne (si activée), chiffrées</td><td>Nuage apps.education.fr ou dossier synchronisé</td><td>Une par jour sur les 10 derniers jours
+      d'utilisation (réglable : 5 à 30), plus une toutes les deux semaines sur 6 mois</td><td>6 mois au plus</td></tr>
+    <tr><td>Fichiers enregistrés à la main (« Enregistrer une sauvegarde… »)</td><td>Là où l'utilisateur les a mis</td><td>—</td><td>À supprimer par l'école</td></tr>
+  </tbody>
+</table>
+<div class="box warn">
+  <p><b>À prévoir par l'école :</b> ranger les clés USB de sauvegarde en lieu sûr, ne pas garder de copies manuelles anciennes,
+    et supprimer les sauvegardes d'un ordinateur qui quitte l'école (dossier <i>Documents\BCD</i>).</p>
+</div>
+
+<!-- ================= 4. FLUX ================= -->
+<h1>4. Ce qui sort de l'ordinateur</h1>
+<p class="lead">Le logiciel fonctionne sans Internet. Quand une connexion est disponible, il ne contacte que les services
+  ci-dessous, et <b>aucun ne reçoit de donnée personnelle</b>, sauf la sauvegarde en ligne, chiffrée.</p>
+<table>
+  <thead><tr><th>Service</th><th>Quand</th><th>Ce qui est transmis</th></tr></thead>
+  <tbody>
+    <tr><td>Bibliothèque nationale de France (catalogue.bnf.fr)</td><td>Ajout d'un livre, recherche d'une couverture</td><td>ISBN, ou titre et auteur du livre</td></tr>
+    <tr><td>Open Library (openlibrary.org)</td><td>Ajout d'un livre, couverture</td><td>ISBN, ou titre et auteur du livre</td></tr>
+    <tr><td>Google Books (googleapis.com)</td><td>Ajout d'un livre, couverture</td><td>ISBN, ou titre et auteur du livre</td></tr>
+    <tr><td>Amazon (images)</td><td>Seulement si l'option est cochée (Paramètres → Catalogue)</td><td>ISBN du livre</td></tr>
+    <tr><td>GitHub (github.com)</td><td>Au démarrage, puis une fois par jour</td><td>Demande « y a-t-il une nouvelle version ? » ; téléchargement de la mise à jour</td></tr>
+    <tr><td>Nuage d'apps.education.fr (ou autre Nextcloud)</td><td>Seulement si la sauvegarde en ligne est activée</td><td>Copie complète de la base, <b>chiffrée sur l'ordinateur</b> (AES-256-GCM) avec la phrase secrète de l'école</td></tr>
+    <tr><td>Dossier synchronisé (OneDrive, Google Drive…)</td><td>Seulement si l'école le choisit</td><td>Même copie chiffrée ; c'est le logiciel de synchronisation de l'école qui l'envoie</td></tr>
+  </tbody>
+</table>
+<p>Comme pour tout site consulté, ces services voient l'adresse IP de connexion de l'école.</p>
+<div class="box note">
+  <p><b>Sauvegarde en ligne.</b> La clé de chiffrement est tirée de la phrase secrète choisie par l'école ; ni l'hébergeur ni
+    l'auteur du logiciel ne la connaissent. La phrase et le mot de passe du Nuage sont gardés sur l'ordinateur dans un coffre
+    protégé par Windows, jamais dans la base ni dans les sauvegardes. La fonction est signalée « expérimentale » et désactivée
+    par défaut.</p>
+</div>
+
+<!-- ================= 5. SÉCURITÉ ================= -->
+<h1>5. Sécurité</h1>
+<h2>Ce que fait le logiciel</h2>
+<ul>
+  <li><b>Pas d'accès réseau</b> : le logiciel n'écoute que sur l'ordinateur lui-même (adresse 127.0.0.1) ; un autre poste ne
+    peut pas s'y connecter.</li>
+  <li><b>Profils d'accès</b> : administrateur, enseignant·e, élève, « Ajout de livres » (sans accès aux élèves). Un élève ne voit
+    que ses propres livres.</li>
+  <li><b>Mots de passe chiffrés</b> (scrypt) ; mot de passe toujours demandé pour l'administrateur.</li>
+  <li><b>Déconnexion de tout le monde</b> à chaque fermeture ; sessions limitées à 10 heures.</li>
+  <li><b>Mode libre-service verrouillé</b> : le poste ne permet que d'emprunter et de rendre, jusqu'au mot de passe d'un adulte.</li>
+  <li><b>Sauvegardes automatiques</b> et vérification de leur intégrité avant restauration.</li>
+  <li><b>Sauvegarde en ligne chiffrée</b> (AES-256-GCM, clé tirée par scrypt de la phrase secrète).</li>
+  <li><b>Suppression des données des élèves partis</b> proposée chaque année par l'assistant de rentrée.</li>
+  <li><b>Code source public</b>, vérifiable par tous.</li>
+</ul>
+<h2>Ce que doit faire l'école</h2>
+<ul class="check">
+  <li>Ouvrir la session Windows de l'ordinateur de la BCD avec un mot de passe, et la verrouiller quand on s'absente.</li>
+  <li>Choisir un mot de passe solide pour le compte administrateur de BCD, et ne pas le partager.</li>
+  <li>Fermer BCD (ou cliquer sur « Quitter ») avant de laisser le poste aux élèves hors libre-service.</li>
+  <li>Garder les clés USB de sauvegarde dans un endroit fermé.</li>
+  <li>Si la sauvegarde en ligne est activée : préférer le Nuage d'apps.education.fr, ranger la fiche de secours avec les
+    papiers importants de l'école.</li>
+  <li>Lancer l'assistant de rentrée chaque année et supprimer les élèves partis.</li>
+  <li>Avant de donner ou jeter l'ordinateur : supprimer le dossier <i>Documents\BCD</i>.</li>
+  <li>Installer les mises à jour proposées par le logiciel.</li>
+  <li>Si possible, activer le chiffrement du disque de l'ordinateur (BitLocker), en lien avec la collectivité.</li>
+</ul>
+
+<!-- ================= 6. FAMILLES ================= -->
+<h1>6. Information des familles</h1>
+<p class="lead">Modèle de mention à diffuser aux familles (cahier de liaison, site ou ENT de l'école). À adapter.</p>
+<div class="letter">
+  <h2>La bibliothèque de l'école et les données de votre enfant</h2>
+  <p>Pour gérer la bibliothèque (BCD), l'école <span class="fill">nom de l'école</span> utilise le logiciel BCD, installé sur un
+    ordinateur de l'école.</p>
+  <p><b>Ce qui est enregistré :</b> le nom, le prénom et la classe de votre enfant, les livres qu'il emprunte et rend, ses
+    réservations et, s'il le souhaite, son avis sur les livres lus (😍 🙂 😐).</p>
+  <p><b>Pourquoi :</b> gérer les prêts de livres, permettre à votre enfant de retrouver ses lectures, et préparer en fin d'année
+    son « diplôme du petit lecteur ».</p>
+  <p><b>Qui y a accès :</b> uniquement l'équipe enseignante de l'école. Votre enfant ne voit que ses propres livres.
+    Aucune donnée n'est transmise à une entreprise ni publiée.</p>
+  <p><b>Combien de temps :</b> pendant sa scolarité à l'école. Après son départ, ses données sont supprimées au plus tard à la rentrée suivante.</p>
+  <p><b>Vos droits :</b> vous pouvez demander à consulter, corriger ou effacer ces informations auprès de la direction de l'école
+    (<span class="fill">contact</span>). Le délégué à la protection des données de l'académie est joignable à
+    <span class="fill">adresse du DPD</span>. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).</p>
+  <p class="small">Base légale : mission d'intérêt public de l'école (article 6.1.e du RGPD). Responsable de traitement :
+    <span class="fill">IA-DASEN de … / organisme de gestion</span>.</p>
+  <div class="sign"><span><span class="fill">Lieu, date</span></span><span>La directrice / le directeur de l'école</span></div>
+</div>
+
+<p class="small" style="margin-top:8mm">Document établi d'après le fonctionnement du logiciel BCD 1.9 (décembre 2026). Il décrit le logiciel ; il ne remplace
+  pas l'avis du DPD de l'académie.</p>
+</div>
+</body>
+</html>

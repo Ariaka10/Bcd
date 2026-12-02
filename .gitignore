@@ -5,3 +5,4 @@ node_modules/
 .DS_Store
 dist/
 release-notes.md
+docs/guide/img/

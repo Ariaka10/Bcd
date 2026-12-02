@@ -2,7 +2,7 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
-## [1.9.1] — 2026-12-02 · Anciennes copies en ligne, Paramètres en onglets
+## [1.9.1] — 2026-12-02 · Guide d'utilisation, dossier RGPD, Paramètres en onglets
 
 ### Sauvegarde en ligne (expérimental)
 - **Anciennes copies : BCD demande avant de supprimer.** Une fenêtre sur l'accueil propose de supprimer les anciennes
@@ -13,6 +13,16 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
     fermer BCD plusieurs fois dans la même journée ne fait plus disparaître les jours précédents ;
   - **une copie toutes les deux semaines sur les 6 derniers mois**, au cas où une erreur serait remarquée tard.
 - Avant, BCD gardait les 30 dernières copies et supprimait les autres sans demander.
+
+### Documentation
+- **Guide d'utilisation** illustré (PDF, 28 pages) : présentation, installation, connexion, catalogue, prêts, libre-service,
+  élèves et classes, espace élève, chaque profil, paramètres, sauvegardes, rentrée, questions fréquentes.
+- **Dossier RGPD** (PDF) pour la direction et le DPD académique : fiche de registre, inventaire des données, durées de
+  conservation (sauvegardes comprises), ce qui sort de l'ordinateur, sécurité, modèle d'information des familles.
+
+### Données personnelles
+- Les copies faites **avant une mise à jour** ne sont plus gardées indéfiniment : seules les 3 dernières restent
+  (elles conservaient sinon les données des élèves partis).
 
 ### Interface
 - **Paramètres en onglets** : 🏫 École et prêts, 📚 Catalogue (couvertures, entretien), 💾 Sauvegardes (sur l'ordinateur,

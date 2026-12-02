@@ -5,7 +5,7 @@ Il permet de vérifier comment les données sont protégées et de relire une co
 avec n'importe quel langage disposant de scrypt, d'AES-GCM et de gzip.
 
 Implémentation de référence : [`server/cloud-backup.js`](../server/cloud-backup.js) (fonctions `encryptFile`, `decryptFile`,
-`deriveKey`, `normalizePassphrase`). Déchiffrement indépendant en Python : [`dechiffrer-bcdx.py`](dechiffrer-bcdx.py).
+`deriveKey`, `normalizePassphrase`). Des exemples de déchiffrement indépendants (Python, Node.js) sont en fin de document.
 
 ## En bref
 
@@ -127,12 +127,6 @@ def dechiffrer(donnees: bytes, phrase: str) -> bytes:
     p = re.sub(r'[\s\-‐-―]+', '', unicodedata.normalize('NFC', phrase).lower()).encode('utf-8')
     cle = hashlib.scrypt(p, salt=sel, n=2**15, r=8, p=1, maxmem=64 * 1024 * 1024, dklen=32)
     return gzip.decompress(AESGCM(cle).decrypt(nonce, corps, entete))  # corps = chiffré + étiquette
-```
-
-Le script complet, avec saisie masquée de la phrase, est dans [`dechiffrer-bcdx.py`](dechiffrer-bcdx.py) :
-
-```
-python3 docs/dechiffrer-bcdx.py bcd-enligne_2026-12-02_11h4045.bcdx bcd.sqlite
 ```
 
 ### Node.js

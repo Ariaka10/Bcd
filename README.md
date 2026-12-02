@@ -26,7 +26,7 @@ Gratuite, en français, sans abonnement, et les données restent sur l'ordinateu
 - **Protection des données : [PDF](docs/BCD-RGPD.pdf) ou [Word à compléter](docs/BCD-RGPD.docx)** : fiche de registre des activités de traitement, inventaire des données,
   durées de conservation, flux réseau, sécurité et modèle d'information des familles, à compléter par l'école.
 - **[Format des copies chiffrées (`.bcdx`)](docs/format.md)** : structure du fichier, dérivation de la clé, et comment le
-  déchiffrer sans BCD ([script Python](docs/dechiffrer-bcdx.py)).
+  déchiffrer sans BCD.
 
 Pour les refaire après une évolution : `node --disable-warning=ExperimentalWarning docs/guide/build.mjs`, `node docs/rgpd/build.mjs`
 et `NODE_PATH=$(npm root -g) node docs/rgpd/build-docx.cjs` (paquet npm `docx`)

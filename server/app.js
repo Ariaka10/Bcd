@@ -34,11 +34,11 @@ function loadUser(db, token) {
  * `autoCovers` (cherche la couverture de chaque livre enregistré), `coverPauseMs` (pause entre deux livres),
  * `secrets` (coffre de la clé de sauvegarde et du mot de passe du Nuage), `cloudFetch` (fetch pour le Nuage).
  */
-export function createApp(db, { lookupIsbn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, autoCovers = false, coverPauseMs, secrets, cloudFetch } = {}) {
+export function createApp(db, { lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, autoCovers = false, coverPauseMs, secrets, cloudFetch } = {}) {
   const router = new Router();
   const covers = createCoverService(db, { pauseMs: coverPauseMs ?? 1000 });
   const cloud = createCloudBackup(db, { secrets, fetchImpl: cloudFetch });
-  const deps = { lookupIsbn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, covers, autoCovers, cloud };
+  const deps = { lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, covers, autoCovers, cloud };
   authRoutes(router, deps);
   documentRoutes(router, deps);
   loanRoutes(router, deps);

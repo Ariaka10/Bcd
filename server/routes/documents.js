@@ -3,8 +3,9 @@ import { builtinSuggestions, guessPublisher } from '../authors.js';
 import { tx } from '../db.js';
 import { staff, admin, anyUser, catalog } from '../guards.js';
 import { computeCote, DOC_TYPES } from '../cote.js';
-import { toIsbn13, cleanIsbn } from '../isbn.js';
-import { lookupIsbn as defaultLookup, searchNotices as defaultSearch } from '../notice.js';
+import { toIsbn13, cleanIsbn, parseIssn } from '../isbn.js';
+import { findPeriodicals } from '../periodicals.js';
+import { lookupIsbn as defaultLookup, searchNotices as defaultSearch, lookupIssn } from '../notice.js';
 import { toCsv } from '../csv.js';
 import { fixFields } from '../text.js';
 import { getSettings } from '../db.js';
@@ -479,6 +480,24 @@ export default function (r, deps) {
   r.post('/api/cote', catalog, ({ body }) => ({ cote: computeCote(body) }));
 
   r.get('/api/isbn/:isbn', catalog, async ({ db, params }) => {
+    // Magazine : code-barres de presse (977…) ou ISSN. On cherche d'abord le titre dans le catalogue, sinon sa notice à la BnF.
+    const mag = parseIssn(params.isbn);
+    if (mag) {
+      const local = findPeriodicals(db, mag)[0] ?? null;
+      const out = { periodical: true, issn: mag.issn, addon: mag.addon, isbn: mag.ean ?? mag.issn, local, found: false, errors: [] };
+      if (local) return out;
+      try {
+        const n = await (deps.lookupIssn ?? lookupIssn)(mag.issn);
+        if (n) {
+          out.found = true;
+          out.notice = { ...n, doc_type: 'periodique', isbn: mag.ean ?? mag.issn };
+          out.notice.cote = computeCote(out.notice);
+        }
+      } catch (e) {
+        out.errors.push(e.message);
+      }
+      return out;
+    }
     const isbn = toIsbn13(params.isbn);
     const local = isbn ? db.prepare('SELECT id, title, cote FROM documents WHERE isbn = ?').get(isbn) : null;
     const result = await lookup(params.isbn);

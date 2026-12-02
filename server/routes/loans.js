@@ -1,7 +1,8 @@
 import { HttpError, localDate, addDays, daysBetween, nowIso, normalize } from '../util.js';
 import { getSettings, tx } from '../db.js';
 import { staff, anyUser } from '../guards.js';
-import { toIsbn13 } from '../isbn.js';
+import { toIsbn13, parseIssn } from '../isbn.js';
+import { findPeriodicals } from '../periodicals.js';
 import { toCsv } from '../csv.js';
 
 // Un prêt « classe » (l.class_id) est présenté comme un emprunteur « 📦 Classe X ».
@@ -41,6 +42,17 @@ function findCopy(db, code, { forLoan }) {
   if (/^0+\d+$/.test(code)) code = String(Number(code)); // « 012 » = « 12 »
   const copy = db.prepare('SELECT * FROM copies WHERE barcode = ? COLLATE NOCASE').get(code);
   if (copy) return copy;
+  // Code-barres d'un magazine : il désigne le titre. On prête le numéro s'il n'y en a qu'un de disponible.
+  const mags = findPeriodicals(db, code);
+  if (mags.length) {
+    const ids = mags.map((m) => m.id);
+    const rows = db.prepare(`SELECT c.* FROM copies c WHERE c.document_id IN (${ids.map(() => '?').join(',')})
+      AND ${forLoan ? `NOT ${ON_LOAN} AND c.state IN ('ok', 'abime')` : ON_LOAN} ORDER BY c.issue_date DESC, c.id DESC`).all(...ids);
+    if (rows.length === 1) return rows[0];
+    if (!rows.length) throw new HttpError(409, forLoan ? 'Aucun numéro de ce magazine n\'est disponible' : 'Aucun numéro de ce magazine n\'est en prêt');
+    const list = rows.slice(0, 6).map((c) => `${c.issue_label ?? 'sans numéro'} → n° ${c.barcode}`).join(', ');
+    throw new HttpError(409, `« ${mags[0].title} » : plusieurs numéros possibles. Tapez ou scannez le numéro BCD du magazine (étiquette) : ${list}`, 'pick_issue');
+  }
   const isbn = toIsbn13(code);
   if (isbn) {
     const found = db.prepare(`SELECT c.* FROM copies c JOIN documents d ON d.id = c.document_id
@@ -179,6 +191,10 @@ export function resolveScan(db, raw) {
   const copy = db.prepare(`SELECT c.id AS copy_id, c.barcode, d.id AS document_id, d.title, d.cover_url FROM copies c
     JOIN documents d ON d.id = c.document_id WHERE c.barcode = ? COLLATE NOCASE`).get(code);
   if (copy) return { kind: 'copy', ...copy };
+  // Magazine : retrouvé par son ISSN, même si sa fiche porte l'ISSN et non le code-barres
+  const mag = findPeriodicals(db, code)[0];
+  if (mag) return { kind: 'document', isbn: code, document_id: mag.id, title: mag.title, cover_url: mag.cover_url, periodical: true };
+  if (parseIssn(code)) return { kind: 'isbn', isbn: code, periodical: true };
   const isbn = toIsbn13(code);
   if (isbn) {
     const doc = db.prepare('SELECT id AS document_id, title, cover_url FROM documents WHERE isbn = ?').get(isbn);
@@ -194,9 +210,15 @@ export function borrowerLoanFor(db, { user_id, class_id }, raw) {
   if (/^0+\d+$/.test(code)) code = String(Number(code));
   const who = class_id ? 'l.class_id = ?' : 'l.user_id = ?';
   const isbn = toIsbn13(code);
-  return db.prepare(`SELECT l.id FROM loans l JOIN copies c ON c.id = l.copy_id JOIN documents d ON d.id = l.document_id
+  const mine = db.prepare(`SELECT l.id FROM loans l JOIN copies c ON c.id = l.copy_id JOIN documents d ON d.id = l.document_id
     WHERE ${who} AND l.returned_at IS NULL AND (c.barcode = ? COLLATE NOCASE OR (? IS NOT NULL AND d.isbn = ?))
     ORDER BY l.loaned_at LIMIT 1`).get(class_id ?? user_id, code, isbn, isbn);
+  if (mine) return mine;
+  // Magazine rapporté : son code-barres retrouve le numéro emprunté par cet enfant
+  const mags = findPeriodicals(db, code).map((m) => m.id);
+  if (!mags.length) return undefined;
+  return db.prepare(`SELECT l.id FROM loans l WHERE ${who} AND l.returned_at IS NULL
+    AND l.document_id IN (${mags.map(() => '?').join(',')}) ORDER BY l.loaned_at LIMIT 1`).get(class_id ?? user_id, ...mags);
 }
 
 export function listLoans(db, q) {

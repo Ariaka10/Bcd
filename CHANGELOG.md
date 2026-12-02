@@ -2,7 +2,7 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
-## [1.9.1] — 2026-12-02 · Anciennes copies en ligne
+## [1.9.1] — 2026-12-02 · Anciennes copies en ligne, Paramètres en onglets
 
 ### Sauvegarde en ligne (expérimental)
 - **Anciennes copies : BCD demande avant de supprimer.** Une fenêtre sur l'accueil propose de supprimer les anciennes
@@ -13,6 +13,12 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
     fermer BCD plusieurs fois dans la même journée ne fait plus disparaître les jours précédents ;
   - **une copie toutes les deux semaines sur les 6 derniers mois**, au cas où une erreur serait remarquée tard.
 - Avant, BCD gardait les 30 dernières copies et supprimait les autres sans demander.
+
+### Interface
+- **Paramètres en onglets** : 🏫 École et prêts, 📚 Catalogue (couvertures, entretien), 💾 Sauvegardes (sur l'ordinateur,
+  clé USB, en ligne) et 🔄 Version. BCD rouvre le dernier onglet utilisé ; les rappels de l'accueil mènent directement
+  au bon onglet.
+- **Usagers en grille** : « 2 livres à récupérer » passe à la ligne au lieu de dépasser de la carte de l'élève.
 
 ## [1.9.0] — 2026-12-01 · Sauvegarde en ligne chiffrée
 

@@ -4,12 +4,27 @@ import { state, navigate } from '../state.js';
 import { runUpdate } from '../update.js';
 import { renderCloudCard } from '../cloud.js';
 
-export async function render(app, { path }) {
+// Onglets de la page Paramètres (l'onglet choisi est dans l'adresse : #/parametres?t=sauvegardes)
+const TABS = [
+  ['ecole', '🏫', 'École et prêts'],
+  ['catalogue', '📚', 'Catalogue'],
+  ['sauvegardes', '💾', 'Sauvegardes'],
+  ['version', '🔄', 'Version'],
+];
+const TAB_KEY = 'bcd-parametres-onglet';
+
+export async function render(app, { path, query = {} }) {
   if (path === '/mon-compte') return renderAccount(app);
-  const s = await api.get('/settings');
+  const [s, info] = await Promise.all([api.get('/settings'), api.get('/app/info').catch(() => ({ desktop: false }))]);
+  // « Version » n'existe que dans l'application Windows
+  const tabs = TABS.filter(([k]) => k !== 'version' || info.desktop);
+  let remembered = null;
+  try { remembered = localStorage.getItem(TAB_KEY); } catch { /* sans stockage */ }
+  const tab = [query.t, remembered, 'ecole'].find((t) => tabs.some(([k]) => k === t));
+  try { localStorage.setItem(TAB_KEY, tab); } catch { /* sans stockage */ }
   const num = (k, label) => `<label>${label}<input type="number" min="0" name="${k}" value="${esc(s[k])}"></label>`;
-  app.innerHTML = `<div class="page-head"><h1>Paramètres</h1></div>
-    <form class="card" id="f">
+  const sections = {
+    ecole: `<form class="card" id="f">
       <h2 style="margin-top:0">École</h2>
       <div class="grid grid-2">
         <label>Nom de l'école<input name="school_name" value="${esc(s.school_name)}"></label></div>
@@ -26,7 +41,8 @@ export async function render(app, { path }) {
         ${num('max_renewals', 'Prolongations autorisées')}
         <label class="check span-2" style="align-self:end"><input type="checkbox" name="block_if_overdue" ${s.block_if_overdue === '1' ? 'checked' : ''}>
           Bloquer les nouveaux prêts tant qu'un livre est en retard</label></div>
-      <div class="actions"><button class="btn btn-primary">💾 Enregistrer</button></div></form>
+      <div class="actions"><button class="btn btn-primary">💾 Enregistrer</button></div></form>`,
+    catalogue: `<div class="card" id="covers"></div>
     <div class="card"><h2 style="margin-top:0">Entretien du catalogue</h2>
       <p class="muted">Recalcule la cote de tous les documents selon les règles automatiques (préfixe du genre ou indice Dewey + 3 lettres de l'auteur).
         Attention : les cotes saisies à la main seront remplacées.</p>
@@ -35,17 +51,28 @@ export async function render(app, { path }) {
       <p class="muted">Certaines notices arrivent avec des accents illisibles (« kilomÃ¨tre » au lieu de « kilomètre »).
         Elles sont maintenant corrigées automatiquement ; ce bouton répare celles déjà enregistrées.</p>
       <button class="btn" id="repair">🩹 Chercher les textes à réparer</button>
-      <div id="repair-result"></div></div>
-    <div class="card" id="covers"></div>
-    <div class="card" id="backups"></div>
-    <div class="card" id="cloud"></div>
+      <div id="repair-result"></div></div>`,
+    sauvegardes: `<div class="card" id="backups"></div>
     <div class="card" id="extra"></div>
-    <div class="card" id="version"></div>`;
-  renderCovers();
-  renderBackups();
-  renderCloudCard($('#cloud'));
-  renderExtra();
-  renderVersion();
+    <div class="card" id="cloud"></div>`,
+    version: '<div class="card" id="version"></div>',
+  };
+  app.innerHTML = `<div class="page-head"><h1>Paramètres</h1></div>
+    <nav class="tabs settings-tabs">${tabs.map(([k, icon, label]) => `<a href="#/parametres?t=${k}" class="${k === tab ? 'active' : ''}"
+      ${k === tab ? 'aria-current="page"' : ''}>${icon} ${label}</a>`).join('')}</nav>
+    ${sections[tab]}`;
+  if (tab === 'catalogue') renderCovers();
+  if (tab === 'sauvegardes') {
+    renderBackups();
+    renderExtra();
+    renderCloudCard($('#cloud'));
+  }
+  if (tab === 'version') renderVersion();
+  if (tab === 'ecole') bindSchool();
+  if (tab === 'catalogue') bindCatalogue();
+}
+
+function bindSchool() {
   $('#f').onsubmit = async (e) => {
     e.preventDefault();
     const data = formData(e.target);
@@ -59,6 +86,9 @@ export async function render(app, { path }) {
       navigate(location.hash);
     } catch (err) { toast(err.message, 'error'); }
   };
+}
+
+function bindCatalogue() {
   $('#repair').onclick = async () => {
     const { items } = await api.get('/admin/text-repair');
     const box = $('#repair-result');

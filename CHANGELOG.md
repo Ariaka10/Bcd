@@ -2,6 +2,35 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.9.1] — 2026-12-02 · Guide d'utilisation, dossier RGPD, Paramètres en onglets
+
+### Sauvegarde en ligne (expérimental)
+- **Anciennes copies : BCD demande avant de supprimer.** Une fenêtre sur l'accueil propose de supprimer les anciennes
+  copies (« Plus tard » : BCD redemande une semaine après). Case « Ne plus me demander » pour que le ménage se fasse
+  tout seul à chaque envoi ; le choix se change dans Paramètres → Sauvegarde en ligne.
+- **Ce qui est toujours gardé** :
+  - une copie par jour (la dernière de la journée) pour les **10 derniers jours d'utilisation**, réglable (5, 10, 20 ou 30) :
+    fermer BCD plusieurs fois dans la même journée ne fait plus disparaître les jours précédents ;
+  - **une copie toutes les deux semaines sur les 6 derniers mois**, au cas où une erreur serait remarquée tard.
+- Avant, BCD gardait les 30 dernières copies et supprimait les autres sans demander.
+
+### Documentation
+- **Guide d'utilisation** illustré (PDF, 28 pages) : présentation, installation, connexion, catalogue, prêts, libre-service,
+  élèves et classes, espace élève, chaque profil, paramètres, sauvegardes, rentrée, questions fréquentes.
+- **Dossier RGPD** (PDF) pour la direction et le DPD académique : fiche de registre, inventaire des données, durées de
+  conservation (sauvegardes comprises), ce qui sort de l'ordinateur, sécurité, modèle d'information des familles.
+  Aussi en **version Word** (champs à compléter surlignés en jaune).
+
+### Données personnelles
+- Les copies faites **avant une mise à jour** ne sont plus gardées indéfiniment : seules les 3 dernières restent
+  (elles conservaient sinon les données des élèves partis).
+
+### Interface
+- **Paramètres en onglets** : 🏫 École et prêts, 📚 Catalogue (couvertures, entretien), 💾 Sauvegardes (sur l'ordinateur,
+  clé USB, en ligne) et 🔄 Version. BCD rouvre le dernier onglet utilisé ; les rappels de l'accueil mènent directement
+  au bon onglet.
+- **Usagers en grille** : « 2 livres à récupérer » passe à la ligne au lieu de dépasser de la carte de l'élève.
+
 ## [1.9.0] — 2026-12-01 · Sauvegarde en ligne chiffrée
 
 ### Sauvegarde en ligne

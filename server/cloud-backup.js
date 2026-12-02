@@ -24,7 +24,39 @@ const HEADER = MAGIC.length + 1 + 16 + 12; // 33 octets
 const TAG = 16;
 const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 export const PREFIX = 'bcd-enligne';
-export const KEEP = 30;
+export const KEEP_CHOICES = [5, 10, 20, 30];
+export const KEEP_DEFAULT = 10;
+
+export const SAFETY_DAYS = 14; // filet de sécurité : une copie ancienne toutes les deux semaines…
+export const SAFETY_MONTHS = 6; // … sur les 6 derniers mois
+
+const dayOf = (name) => name.match(/_(\d{4}-\d{2}-\d{2})_/)?.[1] ?? null;
+
+/**
+ * Copies qu'on peut supprimer. On garde :
+ *  - une copie par jour (la dernière de la journée) pour les `days` derniers jours d'utilisation :
+ *    fermer BCD trois fois dans la journée ne fait pas disparaître plus vite les jours précédents ;
+ *  - plus ancien : une copie toutes les deux semaines sur 6 mois, au cas où une erreur serait remarquée tard.
+ */
+export function toPrune(items, days, now = new Date()) {
+  const sorted = [...items].sort((a, b) => b.name.localeCompare(a.name)); // le nom contient la date et l'heure
+  const kept = new Set();
+  const periods = new Set();
+  const limit = new Date(now);
+  limit.setMonth(limit.getMonth() - SAFETY_MONTHS);
+  const out = [];
+  for (const f of sorted) {
+    const day = dayOf(f.name) ?? f.name;
+    if (kept.has(day)) { out.push(f); continue; }
+    if (kept.size < days) { kept.add(day); continue; }
+    // Au-delà : la plus récente de chaque période de deux semaines, si elle a moins de 6 mois
+    const t = Date.parse(day + 'T12:00:00');
+    const period = Number.isNaN(t) ? null : Math.floor(t / (SAFETY_DAYS * 86400000));
+    if (period != null && t >= limit && !periods.has(period)) { periods.add(period); kept.add(day); continue; }
+    out.push(f);
+  }
+  return out;
+}
 export const FOLDER = 'BCD-sauvegardes';
 export const MIN_PASSPHRASE = 12;
 
@@ -257,6 +289,9 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
     const password = secrets.get('cloud_webdav_password');
     return url && password ? createDavClient({ url, user: get('cloud_webdav_user'), password, fetchImpl }) : null;
   };
+  // Par défaut, BCD demande avant de supprimer les anciennes copies
+  const autoPrune = () => get('cloud_prune_mode') === 'auto';
+  const keepDays = () => (KEEP_CHOICES.includes(Number(get('cloud_keep_days'))) ? Number(get('cloud_keep_days')) : KEEP_DEFAULT);
   const daysSince = (iso) => (iso ? Math.floor((now() - Date.parse(iso)) / 86400000) : null);
 
   function status() {
@@ -289,8 +324,60 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
       enabled: active && Boolean(webdavUrl || folder),
       last_ok: lastOk,
       days_since: daysSince(lastOk),
+      keep_days: keepDays(),
+      auto_prune: autoPrune(),
+      // Anciennes copies en attente de l'accord de l'administrateur (mode « me demander »)
+      prune_pending: autoPrune() ? 0 : Number(get('cloud_prune_webdav') || 0) * Boolean(webdavUrl) + Number(get('cloud_prune_folder') || 0) * Boolean(folder),
+      prune_snoozed_until: get('cloud_prune_snooze') || null,
       running: Boolean(running),
     };
+  }
+
+  /** Nombre de jours d'utilisation gardés en ligne (une copie par jour). */
+  function setKeep(n) {
+    n = Number(n);
+    if (!KEEP_CHOICES.includes(n)) throw new HttpError(400, 'Nombre de copies à garder invalide');
+    set('cloud_keep_days', String(n));
+    return status();
+  }
+
+  /** Anciennes copies supprimables, destination par destination (listées à l'instant). */
+  async function pruneCandidates() {
+    const st = status();
+    const out = [];
+    if (st.webdav) {
+      const c = dav();
+      if (c) for (const f of toPrune(await c.list(), keepDays(), now())) out.push({ source: 'webdav', ...f });
+    }
+    if (st.folder) for (const f of toPrune(folderList(st.folder.dir), keepDays(), now())) out.push({ source: 'folder', ...f });
+    return out;
+  }
+
+  /** Suppression demandée par l'administrateur (et, s'il le souhaite, automatique ensuite). */
+  async function prune({ auto = false } = {}) {
+    const items = await pruneCandidates();
+    const c = dav();
+    for (const f of items) {
+      if (f.source === 'webdav') await c.remove(f.name);
+      else fs.rmSync(path.join(get('cloud_folder'), f.name), { force: true });
+    }
+    set('cloud_prune_webdav', 0);
+    set('cloud_prune_folder', 0);
+    set('cloud_prune_snooze', '');
+    if (auto) set('cloud_prune_mode', 'auto');
+    return { deleted: items.length, ...status() };
+  }
+
+  /** « Plus tard » : on ne redemande pas avant 7 jours. */
+  function snoozePrune(days = 7) {
+    set('cloud_prune_snooze', new Date(now().getTime() + days * 86400000).toISOString());
+    return status();
+  }
+
+  function setPruneMode(mode) {
+    if (!['ask', 'auto'].includes(mode)) throw new HttpError(400, 'Choix inconnu');
+    set('cloud_prune_mode', mode);
+    return status();
   }
 
   /** Interrupteur de la sauvegarde en ligne. */
@@ -394,7 +481,9 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
             await c.put(name, fs.readFileSync(enc));
             const all = await c.list();
             if (!all.some((f) => f.name === name)) throw new HttpError(400, 'Le fichier envoyé n\'apparaît pas dans le Nuage');
-            for (const f of all.slice(KEEP)) await c.remove(f.name);
+            const old = toPrune(all, keepDays(), now());
+            if (autoPrune()) for (const f of old) await c.remove(f.name);
+            set('cloud_prune_webdav', autoPrune() ? 0 : old.length);
             set('cloud_webdav_last_ok', now().toISOString());
             set('cloud_webdav_last_error', '');
           } catch (e) {
@@ -408,7 +497,9 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
             const dest = path.join(st.folder.dir, name);
             fs.copyFileSync(enc, dest + '.part');
             fs.renameSync(dest + '.part', dest);
-            for (const f of folderList(st.folder.dir).slice(KEEP)) fs.rmSync(path.join(st.folder.dir, f.name), { force: true });
+            const old = toPrune(folderList(st.folder.dir), keepDays(), now());
+            if (autoPrune()) for (const f of old) fs.rmSync(path.join(st.folder.dir, f.name), { force: true });
+            set('cloud_prune_folder', autoPrune() ? 0 : old.length);
             set('cloud_folder_last_ok', now().toISOString());
             set('cloud_folder_last_error', '');
           } catch (e) {
@@ -535,5 +626,5 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
     return () => { clearTimeout(first); clearInterval(timer); };
   }
 
-  return { status, setActive, setPassphrase, unlock, configureWebdav, configureFolder, run, list, fetchCopy, openEncrypted, check, adoptAfterRestore, startSchedule };
+  return { status, setKeep, pruneCandidates, prune, snoozePrune, setPruneMode, setActive, setPassphrase, unlock, configureWebdav, configureFolder, run, list, fetchCopy, openEncrypted, check, adoptAfterRestore, startSchedule };
 }

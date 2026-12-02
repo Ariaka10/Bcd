@@ -20,6 +20,15 @@ Gratuite, en français, sans abonnement, et les données restent sur l'ordinateu
 | 💾 **Sécurité** | Sauvegarde toutes les 30 minutes et à chaque fermeture, copie sur **clé USB**, **sauvegarde en ligne chiffrée** (Nuage d'apps.education.fr, OneDrive…), assistant de rentrée. **Aucune donnée d'élève ne quitte l'ordinateur en clair.** |
 | 🪟 **Windows** | Un installateur, ou un **zip sans installation** pour les PC qui bloquent les installations. Rien d'autre à installer. |
 
+## 📖 Documentation
+
+- **[Guide d'utilisation (PDF)](docs/Guide-BCD.pdf)** : présentation, installation, chaque fonction et chaque profil, avec captures d'écran.
+- **Protection des données : [PDF](docs/BCD-RGPD.pdf) ou [Word à compléter](docs/BCD-RGPD.docx)** : fiche de registre des activités de traitement, inventaire des données,
+  durées de conservation, flux réseau, sécurité et modèle d'information des familles, à compléter par l'école.
+
+Pour les refaire après une évolution : `node --disable-warning=ExperimentalWarning docs/guide/build.mjs` `node docs/rgpd/build.mjs` et `NODE_PATH=$(npm root -g) node docs/rgpd/build-docx.cjs` (paquet npm `docx`)
+(Playwright et Chromium nécessaires).
+
 ## 📥 Télécharger et installer
 
 Les fichiers sont fabriqués **et testés sur Windows** automatiquement à chaque nouvelle version :
@@ -126,7 +135,9 @@ Au premier lancement, l'application demande le nom de l'école et crée le compt
 - **Clé USB repérée dès qu'elle est branchée** : BCD propose d'y faire une sauvegarde ; une clé mémorisée la reçoit
   automatiquement (au branchement et à chaque fermeture), même si Windows lui donne une autre lettre.
 - **Sauvegarde en ligne chiffrée** (facultative) : une copie par jour d'utilisation vers le **Nuage d'apps.education.fr**
-  (ou un autre Nextcloud, en WebDAV) et/ou un **dossier synchronisé** (OneDrive, Google Drive…), les 30 dernières gardées.
+  (ou un autre Nextcloud, en WebDAV) et/ou un **dossier synchronisé** (OneDrive, Google Drive…) ; une copie par jour gardée
+  pour les 10 derniers jours d'utilisation (réglable) et une toutes les deux semaines sur 6 mois ; BCD demande avant
+  de supprimer les plus anciennes (ou le fait seul, au choix).
   Chiffrée en AES-256 sur l'ordinateur avec la **phrase secrète de l'école** (fiche de secours imprimée) : l'hébergeur ne
   peut pas la lire. La phrase et le mot de passe du Nuage restent dans un coffre protégé par Windows, hors de la base.
   Sur un **ordinateur neuf**, « Récupérer une BCD sauvegardée » dès l'écran de bienvenue.

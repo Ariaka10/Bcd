@@ -1,6 +1,7 @@
 import { api } from '../api.js';
 import { esc, cover, fmtDate, plural, $ } from '../ui.js';
 import { state, navigate, typeLabel } from '../state.js';
+import { askPrune } from '../cloud.js';
 
 export async function render(app) {
   if (state.user.role === 'catalogueur') return renderCataloguer(app);
@@ -8,6 +9,15 @@ export async function render(app) {
     api.get('/stats'),
     state.user.role === 'admin' ? api.get('/admin/reminders').catch(() => ({})) : {},
   ]);
+  // Anciennes copies en ligne : on demande une fois par ouverture de BCD (« Plus tard » : dans une semaine)
+  if (rem.cloud_prune) {
+    let asked = false;
+    try {
+      asked = sessionStorage.getItem('bcd-prune-asked') === '1';
+      sessionStorage.setItem('bcd-prune-asked', '1');
+    } catch { /* sans stockage : on demande */ }
+    if (!asked) setTimeout(() => askPrune(rem.cloud_prune), 700);
+  }
   const max = Math.max(1, ...s.by_class.map((c) => c.n));
   const maxType = Math.max(1, ...s.by_type.map((t) => t.n));
   app.innerHTML = `
@@ -17,10 +27,10 @@ export async function render(app) {
 
     ${rem.rentree ? `<a class="card reminder" href="#/rentree">🎒 <b>Nouvelle année scolaire ${esc(rem.rentree.replace('-', ' – '))}</b> :
       lancez l'assistant de rentrée (import ONDE, élèves partis, classes)…</a>` : ''}
-    ${rem.extra_backup_days != null ? `<a class="card reminder" href="#/parametres">🔑 <b>Branchez la clé USB de sauvegarde</b> :
+    ${rem.extra_backup_days != null ? `<a class="card reminder" href="#/parametres?t=sauvegardes">🔑 <b>Branchez la clé USB de sauvegarde</b> :
       ${rem.extra_backup_days < 0 ? 'aucune copie faite pour le moment' : `pas de copie depuis ${rem.extra_backup_days} jours`}.
       La copie se fait toute seule à la fermeture de l'application.</a>` : ''}
-    ${rem.cloud ? `<a class="card reminder" href="#/parametres">☁️ <b>Sauvegarde en ligne</b> :
+    ${rem.cloud ? `<a class="card reminder" href="#/parametres?t=sauvegardes">☁️ <b>Sauvegarde en ligne</b> :
       ${!rem.cloud.key_ok ? 'tapez la phrase secrète sur cet ordinateur pour que les envois reprennent'
         : rem.cloud.days == null ? 'aucune copie envoyée pour le moment' : `pas de copie réussie depuis ${rem.cloud.days} jours`}${rem.cloud.error && rem.cloud.key_ok ? ` (${esc(rem.cloud.error)})` : ''}.</a>` : ''}
     ${s.subscriptions?.length ? `<div class="card reminder">📰 <b>Abonnement${s.subscriptions.length > 1 ? 's' : ''} à renouveler :</b>

@@ -23,6 +23,11 @@ const accessOf = (b) => (b?.access && (b.access.url || b.access.dir) ? {
 
 export default function (r, { cloud, backupDir }) {
   r.get('/api/admin/cloud', admin, () => cloud.status());
+  r.get('/api/admin/cloud/prune', admin, async () => ({ items: await cloud.pruneCandidates() }));
+  r.post('/api/admin/cloud/prune', admin, ({ body }) => cloud.prune({ auto: Boolean(body?.auto) }));
+  r.post('/api/admin/cloud/prune/later', admin, () => cloud.snoozePrune());
+  r.put('/api/admin/cloud/prune-mode', admin, ({ body }) => cloud.setPruneMode(body?.mode));
+  r.put('/api/admin/cloud/keep', admin, ({ body }) => cloud.setKeep(body?.days));
   r.put('/api/admin/cloud/active', admin, ({ body }) => cloud.setActive(Boolean(body?.active)));
   r.get('/api/admin/cloud/suggest', admin, () => ({ passphrase: suggestPassphrase() }));
   r.put('/api/admin/cloud/passphrase', admin, ({ body }) => cloud.setPassphrase(body?.passphrase));

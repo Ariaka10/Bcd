@@ -25,7 +25,7 @@ const HELP = `<details class="cloud-help"><summary>Où trouver ces informations 
 
 /* ---------- Fiche de secours ---------- */
 
-export function printRescueSheet({ passphrase, webdav, folder }) {
+export function printRescueSheet({ passphrase, webdav, folder, keep = 10 }) {
   const school = state.info?.school_name ?? state.settings?.school_name ?? '';
   const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ');
   const html = `<section class="rescue">
@@ -40,7 +40,7 @@ export function printRescueSheet({ passphrase, webdav, folder }) {
         dossier <b>BCD-sauvegardes</b> (le mot de passe d'application n'est pas noté ici : on peut en créer un nouveau).</li>` : ''}
       ${folder ? `<li>Dossier : <b>${esc(folder)}</b></li>` : ''}
       ${!webdav && !folder ? '<li>(destination à choisir dans Paramètres → Sauvegarde en ligne)</li>' : ''}
-      <li>Une copie par jour d'utilisation, les 30 dernières sont gardées.</li>
+      <li>Une copie par jour d'utilisation, celles des ${keep} derniers jours d'utilisation sont gardées.</li>
     </ul>
     <h2>Récupérer la BCD sur un nouvel ordinateur</h2>
     <ol>
@@ -67,7 +67,7 @@ function reprintDialog(st) {
     try {
       await api.post('/admin/cloud/unlock', { passphrase: p });
       dlg.close();
-      printRescueSheet({ passphrase: p.trim(), webdav: st.webdav, folder: st.folder?.dir });
+      printRescueSheet({ passphrase: p.trim(), webdav: st.webdav, folder: st.folder?.dir, keep: st.keep_days });
     } catch (err) { toast(err.message, 'error'); }
   };
 }
@@ -155,6 +155,15 @@ export async function renderCloudCard(box) {
   box.innerHTML = `${intro}
     ${st.enabled ? `<p>Dernière copie en ligne : <b>${when(st.last_ok)}</b>
       ${st.days_since >= 7 ? '<span class="badge badge-late">⚠️ plus de 7 jours</span>' : ''}</p>` : ''}
+    <p class="cloud-keep"><label for="cloud-keep">Garder en ligne les copies des</label>
+      <select id="cloud-keep">${[5, 10, 20, 30].map((n) => `<option value="${n}" ${n === st.keep_days ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <span>derniers jours d'utilisation</span>
+      <span class="small muted">(une copie par jour, la dernière de la journée), et en plus une copie toutes les deux semaines
+        sur 6 mois, au cas où.</span></p>
+    <div class="cloud-keep"><span>Copies plus anciennes :</span>
+      <label class="check inline"><input type="radio" name="prune-mode" value="ask" ${st.auto_prune ? '' : 'checked'}><span>me demander avant de les supprimer</span></label>
+      <label class="check inline"><input type="radio" name="prune-mode" value="auto" ${st.auto_prune ? 'checked' : ''}><span>les supprimer automatiquement</span></label>
+      ${st.prune_pending ? `<button class="btn btn-sm" id="prune-now">🧹 ${st.prune_pending} ancienne${st.prune_pending > 1 ? 's' : ''} copie${st.prune_pending > 1 ? 's' : ''} à supprimer…</button>` : ''}</div>
     <div class="cloud-dest">
       <h3>☁️ Nuage d'apps.education.fr ${d ? badge(d) : ''}</h3>
       ${d ? `<p>${esc(host(d.url))} · identifiant <b>${esc(d.user)}</b> · dossier <b>BCD-sauvegardes</b><br>
@@ -232,6 +241,23 @@ export async function renderCloudCard(box) {
   if (dirSave) dirSave.onclick = () => saveDir($('#dir-input', box).value.trim());
   const dirOff = $('#dir-off', box);
   if (dirOff) dirOff.onclick = () => saveDir('');
+  for (const r of $$('input[name=prune-mode]', box)) {
+    r.onchange = async (e) => {
+      e.stopPropagation();
+      try {
+        await api.put('/admin/cloud/prune-mode', { mode: r.value });
+        toast(r.value === 'auto' ? 'Les anciennes copies seront supprimées à chaque envoi' : 'BCD vous demandera avant de supprimer');
+        renderCloudCard(box);
+      } catch (err) { toast(err.message, 'error'); }
+    };
+  }
+  const pruneNow = $('#prune-now', box);
+  if (pruneNow) pruneNow.onclick = () => askPrune({ count: st.prune_pending, keep_days: st.keep_days }, () => renderCloudCard(box));
+  $('#cloud-keep', box).onchange = async (e) => {
+    e.stopPropagation();
+    try { await api.put('/admin/cloud/keep', { days: Number(e.target.value) }); toast(`Les copies des ${e.target.value} derniers jours seront gardées`); }
+    catch (err) { toast(err.message, 'error'); }
+  };
   const send = $('#send', box);
   if (send) send.onclick = async () => {
     send.disabled = true;
@@ -259,11 +285,50 @@ function newPassphrase(box, st) {
     try {
       await api.put('/admin/cloud/passphrase', { passphrase: p });
       dlg.close();
-      await printRescueSheet({ passphrase: p, webdav: st?.webdav, folder: st?.folder?.dir });
+      await printRescueSheet({ passphrase: p, webdav: st?.webdav, folder: st?.folder?.dir, keep: st?.keep_days });
       toast('Nouvelle phrase enregistrée 🔐');
       renderCloudCard(box);
     } catch (err) { toast(err.message, 'error'); }
   };
+}
+
+/* ---------- Anciennes copies en ligne ---------- */
+
+/** Fenêtre : supprimer les anciennes copies en ligne ? (les jours récents et une copie toutes les deux semaines restent) */
+export function askPrune({ count, keep_days: keep }, onDone = () => {}) {
+  const many = count > 1;
+  const dlg = modal('🧹 Anciennes copies en ligne', `<div class="grid">
+      <p style="margin:0"><b>${count} ancienne${many ? 's' : ''} copie${many ? 's' : ''}</b> de la BCD
+        ${many ? 'peuvent' : 'peut'} être supprimée${many ? 's' : ''} pour libérer de la place.</p>
+      <p style="margin:0">BCD garde quoi qu'il arrive :</p>
+      <ul style="margin:0">
+        <li>une copie par jour pour les <b>${keep} derniers jours d'utilisation</b> ;</li>
+        <li>une copie <b>toutes les deux semaines sur les 6 derniers mois</b>, au cas où une erreur serait remarquée tard.</li>
+      </ul>
+      <label class="check"><input type="checkbox" id="prune-auto"><span>Ne plus me demander : supprimer automatiquement à chaque envoi</span></label>
+      <div class="actions"><button class="btn" id="prune-later">Plus tard</button>
+        <button class="btn btn-danger" id="prune-go">🗑️ Supprimer ${many ? `les ${count} anciennes copies` : 'l’ancienne copie'}</button></div></div>`);
+  $('#prune-later', dlg).onclick = async () => {
+    await api.post('/admin/cloud/prune/later').catch(() => {});
+    dlg.close();
+    toast('D’accord, BCD redemandera dans une semaine');
+    onDone();
+  };
+  $('#prune-go', dlg).onclick = async (e) => {
+    e.target.disabled = true;
+    e.target.textContent = '⏳ Suppression…';
+    try {
+      const r = await api.post('/admin/cloud/prune', { auto: $('#prune-auto', dlg).checked });
+      dlg.close();
+      const m = r.deleted > 1;
+      toast(`${r.deleted} ancienne${m ? 's' : ''} copie${m ? 's' : ''} supprimée${m ? 's' : ''} 🧹`);
+      onDone();
+    } catch (err) {
+      toast(err.message, 'error');
+      e.target.disabled = false;
+    }
+  };
+  return dlg;
 }
 
 /* ---------- Assistant de restauration ---------- */

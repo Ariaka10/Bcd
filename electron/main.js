@@ -203,6 +203,10 @@ function backupBeforeUpgrade(dbFile) {
     } finally {
       raw.close();
     }
+    // Seules les 3 dernières sont gardées : de vieilles copies garderaient sinon pour toujours les élèves partis (RGPD).
+    const old = fs.readdirSync(backupDir).filter((f) => f.startsWith('bcd-avant-version-') && f.endsWith('.sqlite'))
+      .map((f) => ({ f, t: fs.statSync(path.join(backupDir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
+    for (const { f } of old.slice(3)) fs.rmSync(path.join(backupDir, f), { force: true });
   }
   fs.writeFileSync(versionFile, app.getVersion());
 }

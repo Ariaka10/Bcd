@@ -582,6 +582,9 @@ html.high-contrast .badge { outline: 1px solid rgba(0, 0, 0, .35); }
 .user-card .user-avatar { font-size: 2.6rem; line-height: 1.1; }
 .user-card.inactive { opacity: .55; }
 .user-card.departed { border: 2px solid var(--danger, #b3261e); }
+/* Badge long (« 2 livres à récupérer ») : passe à la ligne au lieu de dépasser de la carte */
+.user-card { min-width: 0; }
+.user-card .badge { white-space: normal; max-width: 100%; text-align: center; line-height: 1.25; }
 .user-card .user-badges { display: flex; gap: .3rem; flex-wrap: wrap; justify-content: center; min-height: 1.4rem; }
 
 /* Liste déroulante dans la barre de sélection (fond sombre) : texte lisible */
@@ -742,3 +745,7 @@ input.guessed { background: var(--primary-soft); }
 @media (prefers-reduced-motion: reduce) { .switch .slider, .switch .slider::after { transition: none; } }
 .exp-tag { color: #c0262d; font-weight: 800; font-size: .8em; text-transform: uppercase; letter-spacing: .04em; margin-left: .35rem; vertical-align: middle; }
 #backups-more { margin-top: .4rem; }
+.cloud-keep { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.cloud-keep select { width: auto; margin: 0; padding: .2rem .5rem; }
+.settings-tabs { position: sticky; top: var(--topbar-h, 0); z-index: 5; background: var(--bg); padding-top: .2rem; }
+.settings-tabs a { text-decoration: none; }

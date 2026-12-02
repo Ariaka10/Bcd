@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Guide d'utilisation de BCD</title>
+<style>
+  /* Guide imprimé en A4 : marges haute et basse données par le générateur de PDF, marges latérales ici */
+  :root {
+    --vert: #2f6f5e; --vert-clair: #e3efe9; --sable: #f6f2ea; --encre: #1f2420; --gris: #5d665f; --ligne: #dcd6c8;
+    --ambre: #f6ead2; --ambre-fort: #8a5a00; --rouge: #a8322d; --rose: #fbe9e8;
+  }
+  * { box-sizing: border-box; }
+  html { font-family: Inter, "Segoe UI", Arial, sans-serif; color: var(--encre); font-size: 10.5pt; line-height: 1.5; }
+  body { margin: 0; }
+  .page { padding: 0 17mm; }
+  h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
+  h1 { font-size: 21pt; margin: 0 0 4mm; color: var(--vert); break-before: page; padding-top: 2mm; }
+  h1 .num { display: inline-block; min-width: 11mm; color: #fff; background: var(--vert); border-radius: 3mm; text-align: center; margin-right: 3mm; font-size: 16pt; padding: 1mm 0; vertical-align: 2pt; }
+  h2 { font-size: 14pt; margin: 5mm 0 2mm; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 5mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: .7mm; }
+  b, strong { font-weight: 650; }
+  .lead { font-size: 11.5pt; color: var(--gris); margin-bottom: 4mm; }
+  figure { margin: 3mm 0 5mm; break-inside: avoid; }
+  figure img { display: block; width: 100%; border: 0.3mm solid var(--ligne); border-radius: 2mm; box-shadow: 0 1mm 3mm rgba(0, 0, 0, .08); }
+  figure.mid img { width: 78%; margin: 0 auto; }
+  figure.small img { width: 58%; margin: 0 auto; }
+  figcaption { font-size: 8.5pt; color: var(--gris); margin-top: 1.5mm; text-align: center; }
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; break-inside: avoid; }
+  .duo figure { margin: 2mm 0 4mm; }
+  .box { border-radius: 3mm; padding: 3mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; }
+  .box > :last-child { margin-bottom: 0; }
+  .astuce { background: var(--vert-clair); }
+  .astuce::before { content: "💡 Astuce"; display: block; font-weight: 700; color: var(--vert); margin-bottom: 1mm; }
+  .attention { background: var(--ambre); }
+  .attention::before { content: "⚠️ Attention"; display: block; font-weight: 700; color: var(--ambre-fort); margin-bottom: 1mm; }
+  .etapes { counter-reset: e; list-style: none; padding-left: 0; }
+  .etapes > li { counter-increment: e; position: relative; padding-left: 9mm; margin-bottom: 2mm; }
+  .etapes > li::before { content: counter(e); position: absolute; left: 0; top: .2mm; width: 6mm; height: 6mm; border-radius: 50%; background: var(--vert); color: #fff;
+    font-weight: 700; font-size: 8.5pt; display: flex; align-items: center; justify-content: center; }
+  kbd, .btn { display: inline-block; border: 0.3mm solid var(--ligne); background: #fff; border-radius: 1.5mm; padding: 0 1.5mm; font-size: 9pt; white-space: nowrap; }
+  .btn { background: var(--sable); }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border-bottom: 0.3mm solid var(--ligne); padding: 1.6mm 2mm; text-align: left; vertical-align: top; }
+  thead th { background: var(--sable); font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em; color: var(--gris); }
+  td.c, th.c { text-align: center; }
+  .oui { color: var(--vert); font-weight: 700; }
+  .non { color: #b9b2a5; }
+  /* Couverture */
+  .cover { height: 262mm; display: flex; flex-direction: column; justify-content: space-between; padding: 14mm 17mm 4mm; background: linear-gradient(160deg, #e3efe9 0%, #f6f2ea 70%); }
+  .cover .logo { font-size: 44pt; }
+  .cover h1 { break-before: auto; font-size: 38pt; color: var(--vert); margin: 0; padding: 0; }
+  .cover .sub { font-size: 15pt; color: var(--encre); margin: 3mm 0 0; }
+  .cover .who { font-size: 11pt; color: var(--gris); }
+  .cover figure { margin: 0; }
+  .cover figure img { border-radius: 3mm; height: 118mm; object-fit: cover; object-position: top; }
+  .cover { overflow: hidden; break-after: page; }
+  .cover .meta { display: flex; justify-content: space-between; font-size: 9pt; color: var(--gris); }
+  /* Sommaire */
+  .toc { columns: 2; column-gap: 10mm; font-size: 10pt; }
+  .toc a { color: inherit; text-decoration: none; }
+  .toc ol { padding-left: 5mm; margin: 0; }
+  .toc > ol > li { break-inside: avoid; margin-bottom: 2.5mm; font-weight: 650; }
+  .toc ol ol { font-weight: 400; padding-left: 4mm; color: var(--gris); }
+  .toc ol ol li { margin: 0; }
+  .profils { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 3mm 0 5mm; }
+  .profil { border: 0.3mm solid var(--ligne); border-radius: 3mm; padding: 3mm; background: #fff; break-inside: avoid; }
+  .profil .ico { font-size: 18pt; }
+  .profil b { display: block; margin: 1mm 0; }
+  .profil p { font-size: 8.8pt; color: var(--gris); margin: 0; }
+  .gloss { columns: 2; column-gap: 8mm; }
+  .gloss dt { font-weight: 700; margin-top: 1.2mm; break-after: avoid; }
+  .gloss dd { break-inside: avoid; }
+  .gloss dd { margin: 0 0 1mm 0; }
+  .fin { text-align: center; color: var(--gris); margin-top: 10mm; }
+</style>
+</head>
+<body>
+
+<!-- ================= COUVERTURE ================= -->
+<section class="cover">
+  <div>
+    <div class="logo">📚</div>
+    <h1>BCD</h1>
+    <p class="sub">La bibliothèque de l'école, simplement.<br><b>Guide d'utilisation</b></p>
+    <p class="who">Pour toute l'équipe : direction, enseignant·es, bénévoles… et pour comprendre ce que voient les élèves.</p>
+  </div>
+  <figure class="cover-img"><img src="img/eleve-accueil.jpg" alt="L'espace élève de BCD"></figure>
+  <div class="meta"><span>Version 1.9 · décembre 2026</span><span>Logiciel libre et gratuit · licence EUPL 1.2</span></div>
+</section>
+
+<div class="page">
+
+<!-- ================= SOMMAIRE ================= -->
+<h1 style="break-before: page">Sommaire</h1>
+<div class="toc">
+<ol>
+  <li><a href="#presentation">Présentation</a>
+    <ol><li>BCD en bref</li><li>Les quatre profils</li><li>Le vocabulaire</li></ol></li>
+  <li><a href="#installation">Installer et démarrer</a>
+    <ol><li>Installation</li><li>Premier démarrage</li><li>Nouvel ordinateur : récupérer la BCD</li></ol></li>
+  <li><a href="#connexion">Se connecter</a>
+    <ol><li>Les adultes</li><li>Les élèves</li><li>Les cartes de connexion</li></ol></li>
+  <li><a href="#accueil">L'accueil</a></li>
+  <li><a href="#catalogue">Le catalogue</a>
+    <ol><li>Ajouter un livre</li><li>La fiche d'un livre</li><li>Chercher, tout voir</li><li>Les thèmes</li><li>Les étiquettes</li><li>Importer un catalogue</li><li>Le désherbage</li><li>Les listes thématiques</li></ol></li>
+  <li><a href="#prets">Les prêts</a>
+    <ol><li>Le comptoir</li><li>La douchette</li><li>Prêt à toute une classe</li><li>Prêts en cours, retards</li><li>Réservations</li><li>Fin d'année, élèves partis</li><li>Historique</li></ol></li>
+  <li><a href="#libre-service">Le libre-service</a></li>
+  <li><a href="#eleves">Élèves et classes</a>
+    <ol><li>Importer depuis ONDE</li><li>Fiche élève, fiche classe</li><li>Le diplôme du petit lecteur</li></ol></li>
+  <li><a href="#espace-eleve">Ce que voit l'élève</a></li>
+  <li><a href="#profils">Chaque profil en détail</a></li>
+  <li><a href="#parametres">Les paramètres</a></li>
+  <li><a href="#sauvegardes">Les sauvegardes</a></li>
+  <li><a href="#rentree">La rentrée</a></li>
+  <li><a href="#faq">Questions fréquentes</a></li>
+</ol>
+</div>
+
+<!-- ================= 1. PRÉSENTATION ================= -->
+<h1 id="presentation"><span class="num">1</span>Présentation</h1>
+<p class="lead">BCD gère la bibliothèque de l'école : les livres, les prêts et les élèves. Il est pensé d'abord pour la maternelle
+  et l'élémentaire : les enfants n'ont besoin ni de lire ni d'écrire pour s'en servir.</p>
+
+<h2>BCD en bref</h2>
+<ul>
+  <li><b>Gratuit et sans abonnement.</b> C'est un logiciel libre : il n'y a rien à payer, ni maintenant ni plus tard.</li>
+  <li><b>Sur l'ordinateur de l'école.</b> Il s'installe sur un PC Windows et fonctionne <b>sans Internet</b>.
+    Internet sert seulement à trouver les fiches des livres et leurs couvertures, et à proposer les mises à jour.</li>
+  <li><b>Les données restent à l'école.</b> Les noms des élèves et leurs prêts ne quittent pas l'ordinateur
+    (sauf si l'école active la sauvegarde en ligne, qui est chiffrée : voir le chapitre 12).</li>
+  <li><b>Un livre s'ajoute en tapant son ISBN</b> (le numéro sous le code-barres) : la fiche arrive toute seule depuis la
+    Bibliothèque nationale de France, avec sa couverture.</li>
+  <li><b>Les prêts se font en deux gestes</b> : l'enfant (son avatar ou sa carte), puis le livre.</li>
+  <li><b>Sauvegardes automatiques</b>, sur l'ordinateur et sur clé USB.</li>
+</ul>
+
+<h2>Les quatre profils</h2>
+<p>Chaque personne a un profil qui décide de ce qu'elle peut voir et faire. Le détail est au chapitre 10.</p>
+<div class="profils">
+  <div class="profil"><div class="ico">🦉</div><b>Administrateur</b><p>En général la direction ou la personne responsable de la BCD. Peut tout faire : paramètres, sauvegardes, rentrée.</p></div>
+  <div class="profil"><div class="ico">🧑‍🏫</div><b>Enseignant·e</b><p>Prête et rend les livres, suit sa classe, ajoute des livres, ouvre le libre-service.</p></div>
+  <div class="profil"><div class="ico">🧒</div><b>Élève</b><p>Cherche un livre en gros boutons, voit ses livres, donne son avis avec des frimousses.</p></div>
+  <div class="profil"><div class="ico">🐧</div><b>Ajout de livres</b><p>Pour un bénévole, un service civique ou un stagiaire : catalogue seulement, aucun accès aux élèves.</p></div>
+</div>
+
+<h2>Le vocabulaire</h2>
+<dl class="gloss">
+  <dt>Document</dt><dd>Un titre du catalogue : un album, un conte, un documentaire, un magazine, un CD…</dd>
+  <dt>Exemplaire</dt><dd>Un livre physique. Un même titre peut avoir plusieurs exemplaires. Chaque exemplaire a un <b>numéro</b>
+    (1, 2, 3…) qu'on écrit ou colle sur le livre.</dd>
+  <dt>ISBN</dt><dd>Le numéro du livre, imprimé sous le code-barres au dos (il commence par 978 ou 979).</dd>
+  <dt>Cote</dt><dd>Le code de rangement, par exemple <b>A DON</b> (album, 3 premières lettres de l'auteur) ou <b>590 LEV</b>
+    (documentaire sur les animaux). BCD la calcule tout seul.</dd>
+  <dt>Douchette</dt><dd>Un lecteur de codes-barres USB. Facultatif : tout se fait aussi à la souris et au clavier.</dd>
+  <dt>Avatar</dt><dd>Le petit animal qui représente chaque personne. Les élèves le reconnaissent pour se connecter.</dd>
+</dl>
+
+<!-- ================= 2. INSTALLATION ================= -->
+<h1 id="installation"><span class="num">2</span>Installer et démarrer</h1>
+
+<h2>Installation</h2>
+<p>Les fichiers d'installation se trouvent sur la page <b>github.com/Ariaka10/Bcd</b>, rubrique <b>Releases</b>.
+  Deux possibilités :</p>
+<table>
+  <thead><tr><th>Fichier</th><th>Pour qui ?</th></tr></thead>
+  <tbody>
+    <tr><td><b>Installer-BCD-x.y.z.exe</b></td><td>Le cas général. Double-clic, sans droits d'administrateur : une icône BCD apparaît sur le bureau.</td></tr>
+    <tr><td><b>BCD-x.y.z-sans-installation.zip</b></td><td>Pour un ordinateur qui refuse les installations (PC de mairie…) : dézipper le dossier où l'on veut, puis lancer <b>BCD.exe</b>.</td></tr>
+  </tbody>
+</table>
+<div class="box attention">
+  <p>Windows peut afficher « Windows a protégé votre ordinateur ». C'est normal pour un petit logiciel qui n'a pas acheté de
+    certificat. Cliquez sur <b>Informations complémentaires</b>, puis <b>Exécuter quand même</b>.</p>
+</div>
+
+<h2>Premier démarrage</h2>
+<div class="duo">
+  <div>
+    <p>Au tout premier lancement, BCD demande :</p>
+    <ul>
+      <li>le <b>nom de l'école</b> ;</li>
+      <li>le prénom et le nom de l'administrateur ;</li>
+      <li>un <b>identifiant</b> et un <b>mot de passe</b> (6 caractères au moins).</li>
+    </ul>
+    <p>Cliquez sur <span class="btn">Créer la BCD</span> : c'est prêt. Ensuite, ajoutez les classes et les élèves
+      (chapitre 8), puis les livres (chapitre 5).</p>
+    <div class="box astuce"><p>Notez l'identifiant et le mot de passe de l'administrateur dans un endroit sûr :
+      c'est le seul compte qui peut tout régler.</p></div>
+  </div>
+  <figure><img src="img/bienvenue.jpg" alt="Écran de bienvenue"><figcaption>L'écran de bienvenue d'une BCD neuve</figcaption></figure>
+</div>
+
+<h2>Nouvel ordinateur : récupérer la BCD</h2>
+<p>Si la BCD existe déjà (sur l'ancien ordinateur, une clé USB ou en ligne), ne recréez rien : sur l'écran de bienvenue,
+  cliquez sur <span class="btn">♻️ Récupérer une BCD sauvegardée</span>. Choisissez ensuite :</p>
+<ul>
+  <li><b>Fichier</b> : une sauvegarde copiée sur une clé USB (fichier <i>.sqlite</i>) ;</li>
+  <li><b>Nuage</b> ou <b>Dossier</b> : une copie en ligne (fichier <i>.bcdx</i>), avec la phrase secrète de la fiche de secours.</li>
+</ul>
+<p>Tous les comptes, les livres et les prêts reviennent tels qu'ils étaient : on se connecte ensuite avec les comptes habituels.</p>
+
+<!-- ================= 3. CONNEXION ================= -->
+<h1 id="connexion"><span class="num">3</span>Se connecter</h1>
+<div class="duo">
+  <div>
+    <p>L'écran d'accueil propose deux grands boutons : <b>Je suis un élève</b> et <b>Je suis un adulte</b>.</p>
+    <p>Personne ne reste connecté quand on ferme BCD : à chaque ouverture, chacun choisit sa carte.</p>
+    <p>En haut à droite, le bouton <b>Quitter</b> déconnecte la personne (pensez-y avant de laisser le poste à un élève).</p>
+  </div>
+  <figure><img src="img/connexion.jpg" alt="Écran de connexion"><figcaption>Le choix élève / adulte</figcaption></figure>
+</div>
+
+<h2>Les adultes</h2>
+<div class="duo">
+  <figure><img src="img/connexion-adulte.jpg" alt="Cartes des adultes"><figcaption>Chaque adulte touche sa carte</figcaption></figure>
+  <div>
+    <p>Chaque adulte a une carte avec son avatar. Un clic suffit pour les enseignant·es ; un mot de passe peut être ajouté
+      (BCD le propose à la première connexion, c'est facultatif).</p>
+    <p>L'<b>administrateur</b> doit toujours taper son mot de passe.</p>
+    <p>Le lien <b>Se connecter avec un identifiant</b> permet aussi de taper identifiant et mot de passe.</p>
+  </div>
+</div>
+
+<h2>Les élèves</h2>
+<p>L'enfant touche sa <b>classe</b>, puis son <b>avatar</b>. Si l'enseignant·e lui a donné un <b>code secret</b> (une suite de
+  2 à 4 pictogrammes), il le tape ensuite. Aucun mot à lire ni à écrire.</p>
+<div class="duo">
+  <figure><img src="img/connexion-eleve-classe.jpg" alt="Choix de la classe"><figcaption>1. La classe</figcaption></figure>
+  <figure><img src="img/connexion-eleve-avatar.jpg" alt="Choix de l'avatar"><figcaption>2. L'avatar</figcaption></figure>
+</div>
+
+<h2>Les cartes de connexion</h2>
+<div class="duo">
+  <div>
+    <p><b>Usagers → Cartes de connexion</b> imprime une carte par élève : son avatar, son prénom et, s'il en a un, son code secret.
+      Découpez-les et distribuez-les.</p>
+    <p>Cochez <b>Avec code-barres</b> pour que la carte serve aussi de <b>carte de lecteur</b> à passer devant la douchette
+      (comptoir et libre-service).</p>
+  </div>
+  <figure><img src="img/cartes.jpg" alt="Cartes de connexion"><figcaption>Cartes de connexion d'une classe, prêtes à imprimer</figcaption></figure>
+</div>
+
+<!-- ================= 4. ACCUEIL ================= -->
+<h1 id="accueil"><span class="num">4</span>L'accueil</h1>
+<p class="lead">Le tableau de bord donne l'état de la BCD d'un coup d'œil.</p>
+<figure class="mid"><img src="img/accueil.jpg" alt="Tableau de bord"><figcaption>L'accueil de l'administratrice</figcaption></figure>
+<ul>
+  <li><b>En haut</b> : une recherche rapide dans le catalogue, et le bouton <span class="btn">📚 Prêts et retours</span>.</li>
+  <li><b>Les chiffres clés</b> : nombre de documents, prêts en cours, retards, livres chez des élèves partis, élèves, prêts depuis la rentrée.</li>
+  <li><b>Les statistiques</b> : prêts par classe et par mois, livres les plus empruntés, prêts par type, dernières acquisitions.
+    Un bilan annuel imprimable, sans nom d'élève, est disponible.</li>
+  <li><b>Les rappels</b> s'affichent en haut quand il le faut : brancher la clé USB de sauvegarde, lancer l'assistant de rentrée,
+    renouveler un abonnement à un magazine, sauvegarde en ligne en panne…</li>
+</ul>
+
+<!-- ================= 5. CATALOGUE ================= -->
+<h1 id="catalogue"><span class="num">5</span>Le catalogue</h1>
+
+<h2>Ajouter un livre</h2>
+<ol class="etapes">
+  <li>Cliquez sur <span class="btn">➕ Ajouter</span> dans la barre du haut.</li>
+  <li>Tapez l'<b>ISBN</b> (le numéro sous le code-barres, au dos du livre) puis <span class="btn">🔎 Chercher la notice</span>.
+    Avec une douchette, il suffit de lire le code-barres : la recherche part toute seule.</li>
+  <li>La fiche se remplit : titre, auteurs, éditeur, année, résumé, couverture. La <b>cote</b> est calculée.</li>
+  <li>Vérifiez, ajoutez des <b>thèmes</b> si vous le souhaitez, indiquez le nombre d'exemplaires, puis <span class="btn">Enregistrer</span>.</li>
+  <li>BCD affiche en grand le <b>numéro de l'exemplaire</b> à écrire (ou coller) sur le livre.</li>
+</ol>
+<figure class="mid"><img src="img/ajout-isbn.jpg" alt="Formulaire d'ajout"><figcaption>Le formulaire d'ajout : l'ISBN en haut, la fiche en dessous</figcaption></figure>
+
+<h3>Sans ISBN, ou livre introuvable</h3>
+<p>Cliquez sur <b>Pas d'ISBN, ou livre introuvable ? Chercher par le titre</b> : BCD propose les éditions trouvées.
+  Sinon, remplissez la fiche à la main.</p>
+<div class="duo">
+  <div>
+    <h3>Auteurs et éditeurs proposés</h3>
+    <p>En tapant quelques lettres d'un auteur ou d'un éditeur, BCD propose d'abord <b>les noms déjà présents dans votre BCD</b>,
+      puis une <b>liste intégrée</b> d'environ 2 500 auteurs et illustrateurs jeunesse et 70 éditeurs (sans Internet).</p>
+    <p>L'<b>éditeur se devine aussi d'après le début de l'ISBN</b> (978-2-211 → L'École des loisirs) : il est alors marqué
+      « ✨ d'après l'ISBN », à vérifier.</p>
+  </div>
+  <figure><img src="img/ajout-auteurs.jpg" alt="Suggestions d'auteurs"><figcaption>Suggestions pendant la saisie</figcaption></figure>
+</div>
+
+<h2>La fiche d'un livre</h2>
+<figure class="mid"><img src="img/fiche-livre.jpg" alt="Fiche d'un livre"><figcaption>La fiche d'un livre et ses exemplaires</figcaption></figure>
+<ul>
+  <li><b>En haut</b> : <span class="btn">Réserver pour…</span>, <span class="btn">Ajouter à une liste</span>,
+    <span class="btn">Modifier</span>, <span class="btn">Supprimer</span> (administrateur), et les flèches pour passer au livre suivant.</li>
+  <li><b>La couverture</b> : le bouton <span class="btn">Couverture ▾</span> permet de chercher d'autres couvertures
+    par titre et auteur, de prendre une photo ou de coller une image.</li>
+  <li><b>Les avis des élèves</b> (😍 🙂 😐) et le nombre de prêts.</li>
+  <li><b>Les exemplaires</b> : leur état (bon état, abîmé, en réparation, perdu), la date d'achat, où ils sont.
+    <span class="btn">Ajouter un exemplaire</span> en ajoute un avec le numéro suivant.</li>
+</ul>
+
+<h2>Chercher, tout voir</h2>
+<div class="duo">
+  <figure><img src="img/catalogue.jpg" alt="Recherche"><figcaption>Catalogue → Recherche</figcaption></figure>
+  <figure><img src="img/inventaire.jpg" alt="Tous les livres"><figcaption>Catalogue → Tous les livres</figcaption></figure>
+</div>
+<ul>
+  <li><b>Recherche</b> : titre, auteur, mot-clé, sujet, collection, ISBN ou cote, sans se soucier des accents.
+    <b>Recherche avancée</b> pour combiner les critères. Les pastilles de thèmes filtrent d'un clic.</li>
+  <li><b>Tous les livres</b> : l'inventaire complet, avec les filtres par thème, type et état. À imprimer, ou à
+    <b>exporter vers Excel</b> (CSV).</li>
+  <li><b>Tous les tableaux</b> de BCD se trient en cliquant sur le titre d'une colonne (▲▼) et ont un champ
+    « Chercher dans ce tableau ».</li>
+</ul>
+
+<h2>Les thèmes</h2>
+<div class="duo">
+  <div>
+    <p>Les thèmes regroupent les livres : « Les animaux », « Noël », « Les émotions »… Chacun a un pictogramme et une couleur.
+      Les élèves les retrouvent en <b>gros boutons</b>.</p>
+    <p><b>Catalogue → Thèmes</b> : créer, renommer, ranger, cacher aux élèves.</p>
+    <p>Pour ranger des livres dans un thème : cochez-les dans la recherche ou dans « Tous les livres », puis <b>Ranger dans un thème</b>.
+      On peut aussi choisir les thèmes dans la fiche du livre.</p>
+    <div class="box astuce"><p>La case « Les élèves ne voient que les livres rangés dans un thème visible » permet de ne
+      proposer aux élèves qu'une sélection (le thème du mois, par exemple).</p></div>
+  </div>
+  <figure><img src="img/themes.jpg" alt="Thèmes"><figcaption>Catalogue → Thèmes</figcaption></figure>
+</div>
+
+<h2>Les étiquettes</h2>
+<figure class="mid"><img src="img/etiquettes.jpg" alt="Étiquettes"><figcaption>Étiquettes des livres sur planche A4</figcaption></figure>
+<ol class="etapes">
+  <li><b>Quels livres ?</b> Ceux ajoutés aujourd'hui, depuis une date, une plage de numéros, ou une sélection du catalogue.
+    La case « seulement ceux jamais imprimés » évite les doublons.</li>
+  <li><b>Le format de la planche</b> : 3 × 8, 3 × 7, 2 × 7, 4 × 10, 5 × 13, ou « Autre format » (colonnes, lignes, marges).
+    Option <b>Sans marge</b> pour les planches sans bord.</li>
+  <li><b>Commencer à l'étiquette n°</b> : pour finir une planche déjà entamée.</li>
+  <li><b>Ce qu'on imprime</b> : numéro en grand, cote, code-barres (pour la douchette), titre, nom de l'école.</li>
+  <li><span class="btn">🖨️ Imprimer</span>. Dans la fenêtre d'impression de Windows, choisissez <b>Marges : aucune</b> et
+    <b>Échelle : 100 %</b>.</li>
+</ol>
+
+<h2>Importer un catalogue</h2>
+<div class="duo">
+  <figure><img src="img/import-livres.jpg" alt="Importer des livres"><figcaption>Catalogue → Importer</figcaption></figure>
+  <div>
+    <p>Pour reprendre les livres d'un autre logiciel : <b>Hibouthèque</b>, <b>BCDI</b>, <b>PMB</b>, ou un tableau Excel.</p>
+    <p>BCD reconnaît les colonnes, montre un <b>aperçu avant l'import</b>, regroupe les exemplaires d'un même livre et
+      garde les numéros d'origine. Les livres déjà présents sont ignorés.</p>
+    <p>Réservé à l'administrateur.</p>
+  </div>
+</div>
+
+<h2>Le désherbage</h2>
+<figure class="mid"><img src="img/desherbage.jpg" alt="Désherbage"><figcaption>Catalogue → Désherbage</figcaption></figure>
+<p>Pour repérer les livres anciens, abîmés ou qui ne sortent plus : choisissez les critères (parus avant…, non empruntés
+  depuis…, état, type), puis <span class="btn">Chercher les candidats</span>. Imprimez la liste pour vérifier en rayon,
+  puis retirez du catalogue ceux qu'on enlève vraiment. Un livre en prêt n'est jamais supprimé.</p>
+
+<h2>Les listes thématiques</h2>
+<div class="duo">
+  <div>
+    <p><b>Listes</b> (barre du haut) : des sélections à imprimer ou à partager : rallye lecture, projet de classe, thème du mois…</p>
+    <p>Pour en créer une : depuis le catalogue, faites une recherche puis <b>Créer une liste avec ces résultats</b>, ou
+      cochez des livres et <b>Ajouter à une liste</b>.</p>
+  </div>
+  <figure><img src="img/listes.jpg" alt="Listes"><figcaption>Les listes thématiques</figcaption></figure>
+</div>
+
+<!-- ================= 6. PRÊTS ================= -->
+<h1 id="prets"><span class="num">6</span>Les prêts</h1>
+<p class="lead">Tout se passe dans <b>Prêts</b> (barre du haut). Les onglets : Comptoir, Prêts en cours, Retards,
+  Réservations, Fin d'année, Élèves partis, Historique, Libre-service.</p>
+
+<h2>Le comptoir</h2>
+<div class="duo">
+  <figure><img src="img/comptoir.jpg" alt="Comptoir"><figcaption>Le comptoir : Prêter à gauche, Rendre à droite</figcaption></figure>
+  <div>
+    <h3>Prêter</h3>
+    <ol class="etapes">
+      <li><b>Qui emprunte ?</b> Tapez quelques lettres du nom, ou touchez la classe puis l'avatar de l'enfant
+        (ou passez sa carte à la douchette).</li>
+      <li><b>Quel livre ?</b> Son numéro, quelques lettres du titre, ou la douchette.</li>
+      <li>Une fenêtre confirme le prêt et la date de retour. <span class="btn">Élève suivant</span>, ou
+        <span class="btn">Un autre livre pour…</span></li>
+    </ol>
+  </div>
+</div>
+<div class="duo">
+  <figure><img src="img/comptoir-eleve.jpg" alt="Emprunteur choisi"><figcaption>L'élève est choisi : on indique le livre</figcaption></figure>
+  <figure><img src="img/comptoir-prete.jpg" alt="Livre prêté"><figcaption>Le prêt est confirmé</figcaption></figure>
+</div>
+<h3>Rendre</h3>
+<p>À droite : l'enfant, puis ses livres en grands boutons. Ou directement le <b>numéro ou le titre du livre</b> rapporté
+  (ou la douchette). En bas, <b>Opérations de la séance</b> rappelle tout ce qui vient d'être fait.</p>
+<div class="box astuce"><p>Les règles de prêt (durée, nombre de livres, blocage en cas de retard) se règlent dans
+  <b>Paramètres → École et prêts</b>. L'administrateur peut prêter malgré une réservation.</p></div>
+
+<h2>La douchette</h2>
+<p>Une douchette USB se branche simplement : rien à installer, rien à régler. Ce qu'elle lit :</p>
+<ul>
+  <li><b>la carte de lecteur de l'élève</b> (cartes de connexion avec code-barres) : l'élève est choisi ;</li>
+  <li><b>le code-barres de l'ISBN</b> au dos du livre, ou <b>l'étiquette du numéro</b> d'exemplaire : le livre est prêté.
+    Si l'enfant l'a déjà, il est <b>rendu</b> : un seul geste pour rendre et emprunter.</li>
+  <li>Ailleurs dans BCD, un livre lu à la douchette ouvre sa fiche (ou son ajout s'il n'est pas encore au catalogue).</li>
+</ul>
+<p>Elle fonctionne aussi si elle est réglée en clavier américain.</p>
+
+<h2>Prêt à toute une classe</h2>
+<p>Au comptoir, touchez la classe puis la tuile <b>📦 Toute la classe</b> : les livres prêtés le sont à la classe (un lot pour
+  une période, par exemple), avec une durée et un nombre de livres propres (Paramètres).</p>
+
+<h2>Prêts en cours, retards</h2>
+<div class="duo">
+  <figure><img src="img/prets-en-cours.jpg" alt="Prêts en cours"><figcaption>Prêts en cours</figcaption></figure>
+  <figure><img src="img/retards.jpg" alt="Retards"><figcaption>Retards, classés par classe</figcaption></figure>
+</div>
+<ul>
+  <li><b>Prêts en cours</b> : tous les livres sortis, par classe. Sur chaque ligne : <span class="btn">Retour</span>,
+    <span class="btn">⏩</span> pour prolonger, <span class="btn">?</span> pour déclarer le livre perdu.</li>
+  <li><b>Retards</b> : les livres en retard, classe par classe, à imprimer. <span class="btn">✉️ Mots pour les familles</span>
+    prépare un petit mot par enfant (prénom, titre du livre, signé par l'enseignant·e), à découper.</li>
+</ul>
+
+<h2>Réservations</h2>
+<figure class="mid"><img src="img/reservations.jpg" alt="Réservations"><figcaption>Prêts → Réservations</figcaption></figure>
+<p>Pour réserver un livre déjà emprunté : ouvrez sa fiche, puis <span class="btn">Réserver pour…</span>. Les élèves peuvent aussi
+  appuyer sur <b>Je le veux !</b> dans leur espace. Quand le livre est rendu, BCD prévient qu'il faut le mettre de côté
+  pour l'enfant qui l'attend.</p>
+
+<h2>Fin d'année, élèves partis</h2>
+<div class="duo">
+  <figure><img src="img/fin-annee.jpg" alt="Fin d'année"><figcaption>Fin d'année : une date de retour commune</figcaption></figure>
+  <figure><img src="img/eleves-partis.jpg" alt="Élèves partis"><figcaption>Élèves partis avec un livre</figcaption></figure>
+</div>
+<ul>
+  <li><b>Fin d'année</b> : fixez une date de retour commune pour tous les prêts avant les vacances, et imprimez les listes par classe.</li>
+  <li><b>Élèves partis</b> : les élèves qui ont quitté l'école (repérés à l'import ONDE) en ayant encore un livre. Pour chacun :
+    <span class="btn">✅ Rendu</span> ou <span class="btn">❓ Perdu</span>, et des mots pour les familles.</li>
+</ul>
+
+<h2>Historique</h2>
+<figure class="mid"><img src="img/historique.jpg" alt="Historique"><figcaption>Tous les prêts, rendus ou non</figcaption></figure>
+
+<!-- ================= 7. LIBRE-SERVICE ================= -->
+<h1 id="libre-service"><span class="num">7</span>Le libre-service</h1>
+<p class="lead">Les élèves empruntent et rendent seuls, avec leur carte de lecteur et la douchette. C'est
+  <b>chaque enseignant·e qui l'active</b> pour ses classes.</p>
+<h2>Mettre en route</h2>
+<ol class="etapes">
+  <li>Dans <b>Mon compte</b> (clic sur son prénom en haut à droite), rubrique <b>Pour mes élèves</b> : cochez
+    <b>Libre-service</b>.</li>
+  <li>Imprimez les cartes avec code-barres (Usagers → Cartes de connexion).</li>
+  <li>Sur le poste de la BCD : <b>Prêts → Libre-service</b>, puis <span class="btn">▶️ Ouvrir le libre-service</span>.</li>
+</ol>
+<div class="duo">
+  <figure><img src="img/libre-service-intro.jpg" alt="Ouvrir le libre-service"><figcaption>Avant d'ouvrir le libre-service</figcaption></figure>
+  <figure><img src="img/libre-service-accueil.jpg" alt="Écran du libre-service"><figcaption>L'écran que voient les élèves</figcaption></figure>
+</div>
+<h2>Ce que fait l'enfant</h2>
+<div class="duo">
+  <figure><img src="img/libre-service-eleve.jpg" alt="Bonjour"><figcaption>1. Il passe sa carte (ou touche sa classe puis son avatar)</figcaption></figure>
+  <figure><img src="img/libre-service-pret.jpg" alt="C'est noté"><figcaption>2. Il montre son livre : « C'est noté ! Tu le rapportes… »</figcaption></figure>
+</div>
+<div class="duo">
+  <figure><img src="img/libre-service-retour.jpg" alt="Retour"><figcaption>Pour rendre : le livre seul suffit, puis « Tu as aimé ? »</figcaption></figure>
+  <div>
+    <ul>
+      <li>Les messages sont aussi <b>lus à voix haute</b>.</li>
+      <li>Les <b>règles de prêt</b> s'appliquent (nombre de livres, retards, réservations). En cas de souci, l'enfant est invité
+        à venir voir la maîtresse ou le maître.</li>
+      <li>L'écran reste <b>verrouillé</b> : impossible d'aller ailleurs dans BCD, même en appuyant sur F5.</li>
+      <li>Pour fermer : le cadenas 🔒 en haut à droite, puis le mot de passe d'un adulte.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ================= 8. ÉLÈVES ET CLASSES ================= -->
+<h1 id="eleves"><span class="num">8</span>Élèves et classes</h1>
+<figure class="mid"><img src="img/usagers.jpg" alt="Usagers"><figcaption>Usagers : élèves, enseignant·es et autres adultes</figcaption></figure>
+<p><b>Usagers</b> réunit tout le monde. Filtres par classe, profil, actifs ou archivés ; affichage en <b>liste</b> ou en
+  <b>grille</b> d'avatars. <span class="btn">➕ Nouvel usager</span> pour ajouter une personne à la main. Les onglets
+  <b>Classes</b>, <b>Importer</b> et <b>Cartes de connexion</b> sont juste en dessous.</p>
+
+<h2>Importer depuis ONDE</h2>
+<div class="duo">
+  <div>
+    <ol class="etapes">
+      <li>Dans ONDE : <b>Élèves → Listes et extractions</b>, choisissez une extraction (ou « Exports CSV »).</li>
+      <li>Choisissez l'année scolaire, toutes les classes, cochez au minimum <i>Nom, Prénom, Date de naissance, Niveau, Classe</i>.</li>
+      <li>Enregistrez le fichier <i>.csv</i>, puis dans BCD : <b>Usagers → Importer</b>, choisissez le fichier,
+        <span class="btn">Prévisualiser</span>.</li>
+      <li>Vérifiez l'aperçu (nouveaux élèves, changements de classe, élèves partis), puis validez.</li>
+    </ol>
+    <p>Les classes manquantes sont créées. Un élève déjà connu n'est pas dupliqué.</p>
+  </div>
+  <figure><img src="img/import-eleves.jpg" alt="Import ONDE"><figcaption>Usagers → Importer</figcaption></figure>
+</div>
+
+<h2>Fiche élève, fiche classe</h2>
+<div class="duo">
+  <figure><img src="img/fiche-eleve.jpg" alt="Fiche élève"><figcaption>Fiche élève : ses prêts et son carnet de lecteur</figcaption></figure>
+  <figure><img src="img/fiche-classe.jpg" alt="Fiche classe"><figcaption>Fiche classe : qui a quel livre</figcaption></figure>
+</div>
+<ul>
+  <li><b>Fiche élève</b> : les livres en cours (avec les retards en rouge), le <b>carnet de lecteur</b> de l'année, et les
+    boutons <span class="btn">Prêter un livre</span>, <span class="btn">Diplôme du petit lecteur</span>,
+    <span class="btn">Imprimer la fiche</span>.</li>
+  <li><b>Fiche classe</b> : chaque élève et son livre, à imprimer pour la classe. Le bouton
+    <span class="btn">Diplômes de fin d'année</span> prépare ceux de toute la classe.</li>
+</ul>
+
+<h2>Le diplôme du petit lecteur</h2>
+<figure class="mid"><img src="img/diplome.jpg" alt="Diplôme"><figcaption>Un diplôme, à imprimer en A4 paysage en couleur</figcaption></figure>
+<p>En fin d'année, un diplôme par élève : les livres empruntés dans l'année (les préférés d'abord, avec ses frimousses),
+  le nombre de livres lus et son livre préféré. Il est signé « La maîtresse » ou « Le maître » : chaque enseignant·e
+  l'indique dans <b>Mon compte → Pour mes élèves</b>.</p>
+
+<!-- ================= 9. ESPACE ÉLÈVE ================= -->
+<h1 id="espace-eleve"><span class="num">9</span>Ce que voit l'élève</h1>
+<p class="lead">L'espace élève est fait pour des enfants qui ne lisent pas encore : de grandes images, des pictogrammes,
+  et un bouton 🔊 qui lit à voix haute.</p>
+<figure class="mid"><img src="img/eleve-accueil.jpg" alt="Accueil élève"><figcaption>« Chercher un livre » : les thèmes en gros boutons et les coups de cœur de l'école</figcaption></figure>
+<div class="duo">
+  <figure><img src="img/eleve-livre.jpg" alt="Fiche élève d'un livre"><figcaption>Un livre : disponible ou non, « Je le veux ! », et son avis</figcaption></figure>
+  <figure><img src="img/eleve-mes-livres.jpg" alt="Mes livres"><figcaption>« Mes livres » : le livre à rapporter et ceux déjà lus</figcaption></figure>
+</div>
+<ul>
+  <li><b>Chercher un livre</b> : par thème, ou en tapant un mot. Le rayon <b>Coups de cœur</b> montre les livres les plus aimés.</li>
+  <li><b>Un livre</b> : s'il est disponible, et le bouton <b>Je le veux !</b> pour le réserver.</li>
+  <li><b>Mes livres</b> : le livre emprunté (et s'il faut le rapporter vite), puis les livres déjà lus.</li>
+  <li><b>Les frimousses</b> 😍 🙂 😐 : l'enfant dit s'il a aimé. Ces avis alimentent les coups de cœur et le diplôme.</li>
+</ul>
+<p>L'élève ne voit jamais les autres enfants ni leurs prêts.</p>
+
+<!-- ================= 10. PROFILS ================= -->
+<h1 id="profils"><span class="num">10</span>Chaque profil en détail</h1>
+<table>
+  <thead><tr><th>Ce qu'on peut faire</th><th class="c">🦉 Admin.</th><th class="c">🧑‍🏫 Enseignant·e</th><th class="c">🐧 Ajout de livres</th><th class="c">🧒 Élève</th></tr></thead>
+  <tbody>
+    <tr><td>Chercher dans le catalogue, voir une fiche</td><td class="c oui">✔</td><td class="c oui">✔</td><td class="c oui">✔</td><td class="c oui">✔ simplifiée</td></tr>
+    <tr><td>Ajouter et modifier des livres, étiquettes</td><td class="c oui">✔</td><td class="c oui">✔</td><td class="c oui">✔</td><td class="c non">—</td></tr>
+    <tr><td>Supprimer des livres, désherbage, importer un catalogue</td><td class="c oui">✔</td><td class="c non">—</td><td class="c non">—</td><td class="c non">—</td></tr>
+    <tr><td>Thèmes (créer, ranger)</td><td class="c oui">✔</td><td class="c oui">ranger</td><td class="c oui">ranger</td><td class="c non">—</td></tr>
+    <tr><td>Prêter, rendre, réserver, retards, mots aux familles</td><td class="c oui">✔</td><td class="c oui">✔</td><td class="c non">—</td><td class="c oui">« Je le veux ! »</td></tr>
+    <tr><td>Voir les élèves et leurs prêts</td><td class="c oui">✔ tous</td><td class="c oui">✔</td><td class="c non">—</td><td class="c oui">les siens</td></tr>
+    <tr><td>Ajouter un usager, imprimer les cartes</td><td class="c oui">✔</td><td class="c oui">✔</td><td class="c non">—</td><td class="c non">—</td></tr>
+    <tr><td>Import ONDE, classes, supprimer un usager</td><td class="c oui">✔</td><td class="c non">—</td><td class="c non">—</td><td class="c non">—</td></tr>
+    <tr><td>Listes thématiques</td><td class="c oui">✔</td><td class="c oui">✔</td><td class="c non">—</td><td class="c non">—</td></tr>
+    <tr><td>Libre-service (activer pour ses classes, ouvrir)</td><td class="c oui">✔</td><td class="c oui">✔</td><td class="c non">—</td><td class="c oui">l'utiliser</td></tr>
+    <tr><td>Diplômes</td><td class="c oui">✔</td><td class="c oui">✔</td><td class="c non">—</td><td class="c non">—</td></tr>
+    <tr><td>Paramètres, sauvegardes, mises à jour, rentrée</td><td class="c oui">✔</td><td class="c non">—</td><td class="c non">—</td><td class="c non">—</td></tr>
+  </tbody>
+</table>
+
+<h2>🦉 Administrateur</h2>
+<p>Le compte créé au premier démarrage. Il peut y en avoir plusieurs (la direction et la personne responsable de la BCD, par exemple).
+  Son mot de passe est toujours demandé. Lui seul voit <b>Paramètres</b> et lance l'assistant de rentrée.</p>
+
+<h2>🧑‍🏫 Enseignant·e</h2>
+<div class="duo">
+  <figure><img src="img/accueil-enseignante.jpg" alt="Accueil enseignante"><figcaption>L'accueil d'une enseignante : « Ma classe » dans la barre</figcaption></figure>
+  <figure><img src="img/mon-compte.jpg" alt="Mon compte"><figcaption>Mon compte : avatar, mot de passe, « Pour mes élèves »</figcaption></figure>
+</div>
+<p>Le menu <b>Ma classe</b> remplace « Usagers ». Dans <b>Mon compte</b> : choisir son avatar, ajouter un mot de passe
+  (facultatif), indiquer « la maîtresse » ou « le maître » (pour le diplôme et les messages), activer le libre-service.</p>
+
+<h2>🐧 Ajout de livres</h2>
+<div class="duo">
+  <div>
+    <p>Pour une personne qui aide à cataloguer : bénévole, parent, service civique, stagiaire. Elle ajoute et met à jour
+      les livres et imprime les étiquettes, <b>sans aucun accès aux élèves ni aux prêts</b>.</p>
+    <p>Pour créer ce compte : Usagers → <span class="btn">Nouvel usager</span>, profil <b>Ajout de livres</b>.</p>
+  </div>
+  <figure><img src="img/catalogueur-accueil.jpg" alt="Accueil ajout de livres"><figcaption>Son accueil : ajouter un livre, tous les livres</figcaption></figure>
+</div>
+
+<h2>🧒 Élève</h2>
+<p>Voir le chapitre 9. Un élève peut avoir un <b>code secret</b> en pictogrammes (fiche de l'élève → Modifier), utile
+  à partir de la grande section pour éviter qu'un camarade n'utilise sa carte.</p>
+
+<!-- ================= 11. PARAMÈTRES ================= -->
+<h1 id="parametres"><span class="num">11</span>Les paramètres</h1>
+<p class="lead">Réservés à l'administrateur, en quatre onglets.</p>
+<h2>🏫 École et prêts</h2>
+<figure class="mid"><img src="img/parametres-ecole.jpg" alt="Paramètres école"><figcaption>Nom de l'école et règles de prêt</figcaption></figure>
+<p>Le nom de l'école (sur les cartes, étiquettes, diplômes…), puis les règles de prêt par profil : durée en jours,
+  nombre de livres en même temps, prolongations, et la case « Bloquer les nouveaux prêts tant qu'un livre est en retard ».</p>
+<h2>📚 Catalogue</h2>
+<div class="duo">
+  <figure><img src="img/parametres-catalogue.jpg" alt="Paramètres catalogue"><figcaption>Couvertures et entretien du catalogue</figcaption></figure>
+  <div>
+    <ul>
+      <li><b>Couvertures des livres</b> : <span class="btn">Chercher les couvertures manquantes</span> (un livre à la fois,
+        on peut arrêter et reprendre), option Amazon en dernier recours.</li>
+      <li><b>Recalculer toutes les cotes</b> selon les règles automatiques (les cotes tapées à la main sont remplacées).</li>
+      <li><b>Accents abîmés</b> : répare les notices où « kilomètre » apparaît mal écrit.</li>
+    </ul>
+  </div>
+</div>
+<h2>💾 Sauvegardes</h2>
+<p>Voir le chapitre suivant.</p>
+<h2>🔄 Version</h2>
+<p>La version installée, et la mise à jour quand une nouvelle version est publiée : un clic sur
+  <span class="btn">Installer la mise à jour</span>, BCD se ferme et se rouvre tout seul. Les données sont toujours conservées
+  (une copie de sécurité est faite avant).</p>
+
+<!-- ================= 12. SAUVEGARDES ================= -->
+<h1 id="sauvegardes"><span class="num">12</span>Les sauvegardes</h1>
+<p class="lead">Toute la BCD tient dans un seul fichier. BCD le sauvegarde tout seul, mais une copie <b>hors de l'ordinateur</b>
+  reste indispensable : un PC peut tomber en panne ou être volé.</p>
+
+<h2>Sur l'ordinateur (automatique)</h2>
+<figure class="mid"><img src="img/parametres-sauvegardes.jpg" alt="Sauvegardes"><figcaption>Paramètres → Sauvegardes</figcaption></figure>
+<ul>
+  <li>Chaque modification est enregistrée immédiatement : une coupure de courant ne fait pas perdre la journée.</li>
+  <li>Une sauvegarde <b>toutes les 30 minutes</b> pendant l'utilisation (s'il y a eu des changements) et <b>à chaque fermeture</b>.</li>
+  <li>Une copie de sécurité avant chaque mise à jour et avant chaque restauration.</li>
+  <li>Le tableau montre la plus récente ; <b>Voir plus</b> montre les autres. <span class="btn">🔍 Vérifier</span> relit une
+    sauvegarde sans rien changer et montre ce qu'elle contient ; <span class="btn">↩️ Restaurer</span> revient à cet état.</li>
+</ul>
+
+<h2>Sur une clé USB (fortement conseillé)</h2>
+<p>Branchez une clé USB : BCD propose d'y faire une sauvegarde. Choisissez <b>Toujours sur cette clé</b> : elle recevra une
+  sauvegarde dès qu'elle est branchée et à chaque fermeture de BCD, même si Windows lui donne une autre lettre (E:, F:…).
+  Les 10 dernières sont gardées. Un rappel s'affiche sur l'accueil si la clé n'a pas été branchée depuis 7 jours.</p>
+<div class="box astuce"><p>Le plus simple : laisser la clé branchée sur le PC de la BCD, et en emporter une seconde de temps en temps.</p></div>
+
+<h2>En ligne (expérimental, facultatif)</h2>
+<figure class="mid"><img src="img/parametres-sauvegardes-bas.jpg" alt="Sauvegarde en ligne"><figcaption>La sauvegarde en ligne, désactivée par défaut</figcaption></figure>
+<p>Avec l'interrupteur, une copie part chaque jour d'utilisation vers le <b>Nuage d'apps.education.fr</b> (ou un dossier
+  OneDrive / Google Drive synchronisé). Elle est <b>chiffrée avant de quitter l'ordinateur</b> avec la phrase secrète de l'école :
+  sans elle, personne ne peut la lire.</p>
+<ol class="etapes">
+  <li>Activez l'interrupteur, gardez la phrase proposée et imprimez la <b>fiche de secours</b>. Rangez-la avec les papiers importants de l'école.</li>
+  <li>Connectez le Nuage : l'adresse WebDAV, l'identifiant et un <b>mot de passe d'application</b> (l'aide pas à pas est dans BCD).</li>
+  <li>C'est tout : les copies partent seules. BCD garde celles des 10 derniers jours d'utilisation et une toutes les deux
+    semaines sur 6 mois ; il demande avant de supprimer les plus anciennes.</li>
+</ol>
+<div class="box attention"><p>Si la phrase secrète est perdue, les copies en ligne sont perdues aussi. C'est le prix du chiffrement.</p></div>
+
+<!-- ================= 13. RENTRÉE ================= -->
+<h1 id="rentree"><span class="num">13</span>La rentrée</h1>
+<figure class="mid"><img src="img/rentree.jpg" alt="Assistant de rentrée"><figcaption>L'assistant « Nouvelle année scolaire »</figcaption></figure>
+<p>En septembre, un rappel sur l'accueil ouvre l'assistant. Rien n'est supprimé sans votre accord.</p>
+<ol class="etapes">
+  <li><b>Faire une sauvegarde</b> (sur clé USB), par précaution.</li>
+  <li><b>Les livres pas encore rendus</b> : la liste par classe, et les livres chez des élèves déjà partis.</li>
+  <li><b>Importer la liste des élèves de cette année</b> depuis ONDE, avec l'option « Archiver les élèves absents du fichier » :
+    les élèves qui restent changent de classe, les nouveaux sont ajoutés, ceux qui sont partis sont archivés.</li>
+  <li><b>Supprimer les données des élèves partis</b> (RGPD) : leurs comptes, leur historique de prêts et leurs avis.
+    Un élève qui a encore un livre n'est pas supprimé tant que le livre n'est pas rendu ou déclaré perdu.</li>
+  <li><b>Supprimer les classes vides</b>, puis marquer la rentrée comme faite.</li>
+</ol>
+
+<!-- ================= 14. FAQ ================= -->
+<h1 id="faq"><span class="num">14</span>Questions fréquentes</h1>
+<h3>Un livre n'est pas trouvé par son ISBN.</h3>
+<p>Il n'est peut-être pas au catalogue de la BnF (livre ancien, étranger, autoédité). Essayez « Chercher par le titre », sinon remplissez la fiche à la main.</p>
+<h3>La couverture est fausse ou absente.</h3>
+<p>Sur la fiche du livre : <span class="btn">Couverture ▾</span> → « Chercher par titre et auteur » propose plusieurs images.
+  Ou prenez une photo, ou collez une image (Ctrl+V).</p>
+<h3>Un enfant a oublié son code secret.</h3>
+<p>Fiche de l'élève → Modifier : le code est affiché, on peut le changer ou l'enlever.</p>
+<h3>Un livre a été perdu.</h3>
+<p>Prêts en cours → bouton <span class="btn">?</span> sur la ligne du livre. L'exemplaire passe à l'état « perdu ».</p>
+<h3>La douchette tape des caractères bizarres (&amp;é"'…).</h3>
+<p>BCD les reconnaît et les corrige tout seul (douchette réglée en clavier américain sur un clavier français).</p>
+<h3>Les étiquettes ne tombent pas pile sur la planche.</h3>
+<p>Dans la fenêtre d'impression : <b>Marges : aucune</b> et <b>Échelle : 100 %</b>. Si le décalage persiste, choisissez
+  « Autre format » et ajustez les marges au millimètre.</p>
+<h3>L'ordinateur est en panne.</h3>
+<p>Installez BCD sur un autre PC et choisissez « ♻️ Récupérer une BCD sauvegardée » avec la clé USB ou la copie en ligne
+  (chapitre 2).</p>
+<h3>Où sont les données ?</h3>
+<p>Dans le dossier <b>Documents\BCD</b> de l'ordinateur (menu Fichier → Ouvrir le dossier des données). Les sauvegardes sont
+  dans <b>Documents\BCD\Sauvegardes</b>.</p>
+<h3>Comment signaler un problème ou proposer une idée ?</h3>
+<p>Sur la page du projet, <b>github.com/Ariaka10/Bcd</b>, rubrique « Issues », ou auprès de la personne qui a installé BCD à l'école.</p>
+
+<p class="fin">📚 Bonne lecture à toutes et à tous !</p>
+</div>
+</body>
+</html>

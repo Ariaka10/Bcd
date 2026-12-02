@@ -451,7 +451,7 @@ function showImportReport(r, dry, onConfirm) {
     <div class="actions">${dry ? `<button class="btn btn-primary btn-lg" id="go" ${r.documents ? '' : 'disabled'}>✅ Importer ${plural(r.documents, 'livre')}</button>`
       : `<a class="btn btn-primary" href="#/inventaire">📚 Voir tous les livres</a>
         ${r.documents ? '<button class="btn" id="import-covers">🖼️ Chercher leurs couvertures sur Internet</button>' : ''}`}</div>
-    ${!dry ? '<p class="muted small">Les fiches importées n\'ont souvent pas d\'image : la recherche se fait en arrière-plan, un livre à la fois (suivi dans <a href="#/parametres">Paramètres → Couvertures des livres</a>). Pour un livre sans ISBN, ajoutez une photo depuis sa fiche (« 📷 Ajouter une couverture »).</p>' : ''}`;
+    ${!dry ? '<p class="muted small">Les fiches importées n\'ont souvent pas d\'image : la recherche se fait en arrière-plan, un livre à la fois (suivi dans <a href="#/parametres?t=catalogue">Paramètres → Catalogue → Couvertures des livres</a>). Pour un livre sans ISBN, ajoutez une photo depuis sa fiche (« 📷 Ajouter une couverture »).</p>' : ''}`;
   if (dry) $('#go').onclick = (e) => onConfirm(e.target);
   const covers = $('#import-covers');
   if (covers) covers.onclick = async () => {

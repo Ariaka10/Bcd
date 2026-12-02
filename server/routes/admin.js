@@ -216,6 +216,9 @@ export default function (r, { backupDir, appInfo, installUpdate, updateProgress,
       // Sauvegarde en ligne choisie mais en panne : phrase à ressaisir, ou pas de copie réussie depuis 7 jours
       cloud: c?.enabled && (!c.key_ok || c.days_since === null || c.days_since >= 7)
         ? { key_ok: c.key_ok, days: c.days_since, error: c.webdav?.last_error || c.folder?.last_error || null } : null,
+      // Anciennes copies en ligne à supprimer : on demande (sauf « plus tard » il y a moins de 7 jours)
+      cloud_prune: c?.enabled && c.prune_pending > 0 && !(c.prune_snoozed_until && Date.parse(c.prune_snoozed_until) > Date.now())
+        ? { count: c.prune_pending, keep_days: c.keep_days } : null,
       rentree: s.school_year_done !== year ? year : null,
       extra_backup_days: (extra.dir || knownKeys(db).length) && (extra.days_since === null || extra.days_since >= 7) ? extra.days_since ?? -1 : null,
     };

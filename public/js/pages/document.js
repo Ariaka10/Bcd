@@ -540,6 +540,7 @@ function renderForm(app, doc, presetIsbn = null) {
       try {
         const r = await api.get(`/isbn/${encodeURIComponent(isbn)}`);
         if (r.error) { box.innerHTML = `<p class="badge badge-late">${esc(r.error)}</p>`; return; }
+        if (r.periodical) { showPeriodical(r, box); return; }
         let html = '';
         if (r.local) {
           html += `<div class="card" style="background:var(--warn-soft)">⚠️ Ce document est déjà au catalogue :
@@ -572,6 +573,37 @@ function renderForm(app, doc, presetIsbn = null) {
         if (r.found && !r.local) form.title.focus();
       } catch (err) { box.innerHTML = `<p class="badge badge-late">${esc(err.message)}</p>`; }
     };
+  }
+
+  /**
+   * Code-barres d'un magazine (977…) : ce code désigne le titre, pas un numéro. Déjà au catalogue : on ajoute le nouveau
+   * numéro ; sinon la fiche du magazine est préparée (notice de la BnF par son ISSN quand elle existe).
+   */
+  function showPeriodical(r, box) {
+    const hint = r.addon ? ` Le petit code à droite du code-barres indique peut-être le numéro : <b>${esc(String(Number(r.addon)))}</b>.` : '';
+    if (r.local) {
+      box.innerHTML = `<div class="card" style="background:var(--primary-soft)">📰 <b>Magazine déjà au catalogue :</b>
+        <a href="#/document/${r.local.id}">${esc(r.local.title)}</a> <span class="cote">${esc(r.local.cote ?? '')}</span>
+        <span class="muted small">(ISSN ${esc(r.issn)})</span>
+        <p style="margin:.5rem 0 0">Ce code-barres est celui du titre : ajoutez le numéro que vous avez en main.${hint}</p>
+        <div class="row" style="margin-top:.5rem"><button class="btn btn-primary" id="add-issue-existing">➕ Ajouter un numéro</button>
+          <a class="btn" href="#/document/${r.local.id}">Voir la fiche du magazine</a></div></div>`;
+      $('#add-issue-existing').onclick = async () => {
+        const full = await api.get(`/documents/${r.local.id}`);
+        addIssue(full, { label: r.addon ? `n° ${Number(r.addon)}` : null, then: `#/document/${r.local.id}` });
+      };
+      return;
+    }
+    form.reset();
+    if (r.found) fill(r.notice);
+    form.doc_type.value = 'periodique';
+    form.isbn.value = r.isbn;
+    form.doc_type.dispatchEvent(new Event('change'));
+    box.innerHTML = `<p class="notice-source">📰 <b>Magazine</b> (ISSN ${esc(r.issn)}) ${r.found
+      ? `: notice trouvée à la BnF. Vérifiez le titre, la périodicité et l'abonnement, puis enregistrez.`
+      : `: notice introuvable${r.errors?.length ? ` (${esc(r.errors.join(' ; '))})` : ''}. Tapez son titre, puis enregistrez.`}
+      Les numéros s'ajoutent ensuite depuis la fiche du magazine (bouton « Ajouter un numéro »).${hint}</p>`;
+    form.title.focus();
   }
 
   if (isbnForm) {
@@ -628,14 +660,14 @@ function monthLabel(ym) {
   return new Date(y, m - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 }
 
-function addIssue(d) {
+function addIssue(d, { label = null, then = null } = {}) {
   const now = new Date();
   const last = d.copies.find((c) => c.issue_label);
   // Mois proposé : celui qui suit le dernier numéro reçu (sinon le mois en cours).
   const [ly, lm] = String(last?.issue_date ?? '').split('-').map(Number);
   const next = ly && lm ? new Date(ly, lm, 1) : now;
   const ym = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`;
-  const guess = last?.issue_label?.match(/(\d+)/) ? last.issue_label.replace(/(\d+)/, (n) => String(Number(n) + 1)) : '';
+  const guess = label ?? (last?.issue_label?.match(/(\d+)/) ? last.issue_label.replace(/(\d+)/, (n) => String(Number(n) + 1)) : '');
   const dlg = modal(`Nouveau numéro — ${d.title}`, `<form class="grid" id="f">
     <label>Numéro du magazine<input name="issue_label" value="${esc(guess)}" placeholder="n° 412" required autofocus></label>
     <label>Mois de parution<input name="issue_date" type="month" value="${ym}"></label>
@@ -649,7 +681,7 @@ function addIssue(d) {
       const r = await api.post(`/documents/${d.id}/copies`, { issue_label: f.issue_label, issue_date: f.issue_date, count: Number(f.count) });
       dlg.close();
       toast(`${f.issue_label} ajouté — n° BCD ${r.barcodes.join(', ')}`);
-      navigate(location.hash);
+      navigate(then ?? location.hash);
     } catch (err) { toast(err.message, 'error'); }
   };
 }

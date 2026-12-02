@@ -2,6 +2,18 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.9.2] — 2026-12-02 · Magazines à la douchette
+
+### Magazines
+- **Le code-barres d'un magazine est reconnu** (code de presse commençant par 977, avec ou sans le petit code à droite) :
+  - **Ajouter** : la fiche du magazine est préparée (type Périodique, notice de la BnF trouvée par son ISSN) ;
+    s'il est déjà au catalogue, BCD le dit et propose **« Ajouter un numéro »**, avec le numéro deviné d'après le petit code
+    à droite du code-barres quand il existe.
+  - **Comptoir** : le code-barres désigne le titre ; s'il ne reste qu'un numéro disponible, il est prêté directement, sinon BCD
+    demande le numéro BCD du magazine (étiquette) et liste les numéros possibles. Au retour, le code-barres rend le numéro
+    emprunté par l'enfant.
+  - Un magazine enregistré avec son ISSN tapé (« 1234-5678 ») est retrouvé par son code-barres, et inversement.
+
 ## [1.9.1] — 2026-12-02 · Guide d'utilisation, dossier RGPD, Paramètres en onglets
 
 ### Sauvegarde en ligne (expérimental)

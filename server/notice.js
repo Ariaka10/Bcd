@@ -129,6 +129,23 @@ export async function fromBnf(isbn) {
   return { ...notice, source: 'bnf', source_url: ark ? `https://catalogue.bnf.fr/${ark}` : null };
 }
 
+/** Notice d'un magazine par son ISSN (catalogue de la BnF), ou null. */
+export async function lookupIssn(issn) {
+  const url = `${BNF_SRU}?version=1.2&operation=searchRetrieve&recordSchema=unimarcXchange&maximumRecords=1&query=${encodeURIComponent(`bib.issn all "${issn}"`)}`;
+  const res = await fetchWithTimeout(url);
+  if (!res.ok) throw new Error(`BnF : HTTP ${res.status}`);
+  const xml = await res.text();
+  const record = (xml.match(/<(?:[\w-]+:)?record\b[^>]*>[\s\S]*?<\/(?:[\w-]+:)?record>/) || [])[0];
+  if (!record || !/datafield/.test(record)) return null;
+  const notice = unimarcToNotice(parseUnimarc(record));
+  if (!notice.title) return null;
+  const ark = (xml.match(/ark:\/12148\/[\w]+/) || [])[0];
+  // Pas d'année ni de pages pour un magazine : la notice décrit le titre, pas un numéro.
+  const unbracket = (v) => String(v ?? '').replace(/^\[(.*)\]$/, '$1').trim() || null; // titre « [Arsenic] » → « Arsenic »
+  return { title: unbracket(notice.title), subtitle: unbracket(notice.subtitle), publisher: notice.publisher, summary: notice.summary,
+    source: 'bnf', source_url: ark ? `https://catalogue.bnf.fr/${ark}` : null };
+}
+
 function olAuthor(name) {
   const parts = name.trim().split(/\s+/);
   if (parts.length < 2) return name;

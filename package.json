@@ -34,7 +34,11 @@
       "server/**",
       "public/**",
       "build/icon.png",
-      "package.json"
+      "package.json",
+      "LICENSE",
+      "docs/Guide-BCD.pdf",
+      "docs/BCD-RGPD.pdf",
+      "docs/BCD-RGPD.docx"
     ],
     "win": {
       "target": [

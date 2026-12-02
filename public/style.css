@@ -749,3 +749,9 @@ input.guessed { background: var(--primary-soft); }
 .cloud-keep select { width: auto; margin: 0; padding: .2rem .5rem; }
 .settings-tabs { position: sticky; top: var(--topbar-h, 0); z-index: 5; background: var(--bg); padding-top: .2rem; }
 .settings-tabs a { text-decoration: none; }
+
+/* Aide et documents */
+.doc-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; align-items: start; }
+.doc-ico { font-size: 2.2rem; line-height: 1; }
+.doc-body h2 { margin: 0 0 .35rem; }
+.doc-body p { margin: 0 0 .6rem; }

@@ -16,8 +16,11 @@ import diplomaRoutes from './routes/diploma.js';
 import labelRoutes from './routes/labels.js';
 import cloudRoutes from './routes/cloud.js';
 import { createCloudBackup } from './cloud-backup.js';
+import docRoutes from './routes/docs.js';
+import { createDocs } from './documentation.js';
 
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function loadUser(db, token) {
   if (!token) return null;
@@ -32,13 +35,15 @@ function loadUser(db, token) {
  * Options : `lookupIsbn` (recherche de notices, remplaçable pour les tests),
  * `backupDir` (dossier des sauvegardes automatiques, version bureau),
  * `autoCovers` (cherche la couverture de chaque livre enregistré), `coverPauseMs` (pause entre deux livres),
- * `secrets` (coffre de la clé de sauvegarde et du mot de passe du Nuage), `cloudFetch` (fetch pour le Nuage).
+ * `secrets` (coffre de la clé de sauvegarde et du mot de passe du Nuage), `cloudFetch` (fetch pour le Nuage),
+ * `docs` ({ sourceDir, targetDir, open } : documents livrés avec BCD et leur copie dans Documents\\BCD\\Documentation).
  */
-export function createApp(db, { lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, autoCovers = false, coverPauseMs, secrets, cloudFetch } = {}) {
+export function createApp(db, { lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, autoCovers = false, coverPauseMs, secrets, cloudFetch, docs } = {}) {
   const router = new Router();
   const covers = createCoverService(db, { pauseMs: coverPauseMs ?? 1000 });
   const cloud = createCloudBackup(db, { secrets, fetchImpl: cloudFetch });
-  const deps = { lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, covers, autoCovers, cloud };
+  const documentation = createDocs({ sourceDir: ROOT_DIR, ...docs });
+  const deps = { docs: documentation, lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, covers, autoCovers, cloud };
   authRoutes(router, deps);
   documentRoutes(router, deps);
   loanRoutes(router, deps);
@@ -50,6 +55,7 @@ export function createApp(db, { lookupIsbn, lookupIssn, searchNotices, backupDir
   diplomaRoutes(router, deps);
   labelRoutes(router, deps);
   cloudRoutes(router, deps);
+  docRoutes(router, deps);
 
   handler.covers = covers; // accès pour les tests
   handler.cloud = cloud; // envoi à la fermeture et chaque jour (application Windows)

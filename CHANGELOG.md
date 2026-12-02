@@ -2,19 +2,32 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
-## [1.9.3] — 2026-12-02 · Sauvegardes locales .bcdl
+## [1.9.3] — 2026-12-02 · Sauvegardes rangées, aide et documents dans BCD
 
 ### Sauvegardes
-- **Les sauvegardes locales deviennent des fichiers `.bcdl`** (l pour local) : sur l'ordinateur, sur les clés USB et pour
-  « Enregistrer une sauvegarde… ». Chaque sauvegarde reste un seul fichier, désormais **compressé** (environ trois fois plus
-  petit hors couvertures) et reconnaissable au premier coup d'œil.
-- Les **anciennes sauvegardes `.sqlite`** sont toujours listées, vérifiées et restaurées ; elles disparaissent peu à peu avec
-  le renouvellement habituel des sauvegardes.
-- « Restaurer depuis un fichier » accepte les `.bcdl`, les copies en ligne `.bcdx` et les anciennes `.sqlite`.
+- **Le dossier des sauvegardes est rangé** : un sous-dossier par type dans `Documents\BCD\Sauvegardes`
+  (*1 - À la fermeture*, *2 - Pendant l'utilisation*, *3 - Manuelles*, *4 - Avant une mise à jour*, *5 - Avant une restauration*),
+  des fichiers au nom de leur date (« 2026-12-02 16h30.bcdl ») et un **LISEZ-MOI** qui explique lequel choisir.
+  Les sauvegardes déjà présentes y sont rangées au premier démarrage.
+- **Les sauvegardes deviennent des fichiers `.bcdl`** (l pour local) : un seul fichier par sauvegarde, **compressé**
+  (environ trois fois plus petit hors couvertures). Sur l'ordinateur, sur les clés USB et pour « Enregistrer une sauvegarde… ».
+- Les **anciennes sauvegardes `.sqlite`** sont toujours listées, vérifiées et restaurées ; elles disparaissent peu à peu
+  avec le renouvellement habituel.
+- Sur une clé USB, pas de sous-dossier (un seul type de sauvegarde), mais les mêmes noms datés. Les autres fichiers de la
+  clé ne sont jamais touchés.
+
+### Aide et documents
+- **Nouvel onglet Paramètres → 📖 Aide et documents** : le guide d'utilisation, le dossier RGPD (PDF à lire, Word à
+  compléter), la licence et les crédits, chacun expliqué en quelques phrases, avec un bouton pour l'ouvrir dans le lecteur
+  PDF ou le traitement de texte de l'ordinateur.
+- Ces documents sont livrés avec BCD et copiés dans **`Documents\BCD\Documentation`**. Les PDF sont mis à jour avec BCD ;
+  le **Word complété par l'école n'est jamais remplacé**. « Obtenir un modèle vierge » en crée une copie neuve à côté.
+- Le guide s'ouvre aussi avec la touche **F1** (menu Aide), et depuis **Mon compte** pour les enseignant·es.
+- Guide allégé (5,6 Mo au lieu de 7,7) et mis à jour.
 
 ### Documentation
-- **`format.md`** (à la racine du dépôt) décrit les deux formats : `.bcdl` (sauvegarde locale) et `.bcdx` (copie en ligne
-  chiffrée), avec la façon de les relire sans BCD.
+- **`format.md`** (à la racine du dépôt) décrit les deux formats de sauvegarde : `.bcdl` (locale) et `.bcdx` (en ligne,
+  chiffrée), et comment les relire sans BCD.
 
 ## [1.9.2] — 2026-12-02 · Magazines à la douchette
 

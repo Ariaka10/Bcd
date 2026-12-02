@@ -151,3 +151,71 @@ test('Paramètres : vérifier et restaurer une sauvegarde rangée dans un sous-d
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Documentation : PDF remplacés à chaque version, dossier RGPD en Word jamais écrasé, modèle vierge à côté', async () => {
+  const { installDocs, createDocs, DOCS } = await import('../server/documentation.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcd-docs-'));
+  try {
+    const src = path.join(dir, 'app');
+    const target = path.join(dir, 'Documentation');
+    for (const d of DOCS) {
+      fs.mkdirSync(path.dirname(path.join(src, d.src)), { recursive: true });
+      fs.writeFileSync(path.join(src, d.src), `${d.id} v1`);
+    }
+    assert.equal(installDocs(src, target).length, DOCS.length);
+    const word = path.join(target, DOCS.find((d) => d.id === 'rgpd-word').file);
+    const guide = path.join(target, DOCS.find((d) => d.id === 'guide').file);
+    assert.equal(installDocs(src, target).length, 0, 'rien à recopier');
+    // L'école complète le Word ; une nouvelle version de BCD arrive
+    fs.writeFileSync(word, 'complété par la directrice');
+    for (const d of DOCS) fs.writeFileSync(path.join(src, d.src), `${d.id} v2`);
+    installDocs(src, target);
+    assert.equal(fs.readFileSync(guide, 'utf8'), 'guide v2', 'PDF à jour');
+    assert.equal(fs.readFileSync(word, 'utf8'), 'complété par la directrice', 'Word de l\'école intact');
+    // Supprimé : recopié
+    fs.rmSync(guide);
+    installDocs(src, target);
+    assert.ok(fs.existsSync(guide));
+
+    const opened = [];
+    const docs = createDocs({ sourceDir: src, targetDir: target, open: async (p) => { opened.push(p); return ''; } });
+    const st = docs.status();
+    assert.equal(st.can_open, true);
+    assert.equal(st.items.find((d) => d.id === 'rgpd-word').edited, true);
+    await docs.open('guide');
+    assert.equal(opened.at(-1), guide);
+    const b1 = await docs.blank();
+    const b2 = await docs.blank();
+    assert.notEqual(b1.file, b2.file);
+    assert.equal(fs.readFileSync(path.join(target, b1.file), 'utf8'), 'rgpd-word v2');
+    assert.equal(fs.readFileSync(word, 'utf8'), 'complété par la directrice');
+    await assert.rejects(docs.open('inconnu'), /inconnu/);
+    // Version web : pas d'ouverture, téléchargement à la place
+    const web = createDocs({ sourceDir: src });
+    assert.equal(web.status().can_open, false);
+    await assert.rejects(web.open('guide'), /Windows/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Documentation : documents livrés avec BCD, téléchargeables par les adultes', async () => {
+  const db = openDb(':memory:');
+  const server = http.createServer(createApp(db, { lookupIsbn: async () => ({ found: false, errors: [] }) }));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    let res = await fetch(base + '/api/docs');
+    assert.equal(res.status, 401);
+    const login = await fetch(base + '/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'admin', password: 'secret123', first_name: 'C', last_name: 'M' }) });
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    const st = await (await fetch(base + '/api/docs', { headers: { cookie } })).json();
+    assert.ok(st.items.every((d) => d.available), 'guide, RGPD (PDF et Word) et licence présents dans le dépôt');
+    res = await fetch(base + '/api/docs/guide/file', { headers: { cookie } });
+    assert.equal(res.headers.get('content-type'), 'application/pdf');
+    assert.equal(Buffer.from(await res.arrayBuffer()).subarray(0, 4).toString(), '%PDF');
+  } finally {
+    server.close();
+    db.close();
+  }
+});

@@ -3,6 +3,7 @@ import { esc, toast, formData, confirmBox, fmtDate, modal, $, $$ } from '../ui.j
 import { state, navigate } from '../state.js';
 import { runUpdate } from '../update.js';
 import { renderCloudCard } from '../cloud.js';
+import { renderDocsTab, renderGuideCard } from '../docs.js';
 
 // Onglets de la page Paramètres (l'onglet choisi est dans l'adresse : #/parametres?t=sauvegardes)
 const TABS = [
@@ -10,6 +11,7 @@ const TABS = [
   ['catalogue', '📚', 'Catalogue'],
   ['sauvegardes', '💾', 'Sauvegardes'],
   ['version', '🔄', 'Version'],
+  ['aide', '📖', 'Aide et documents'],
 ];
 const TAB_KEY = 'bcd-parametres-onglet';
 
@@ -56,6 +58,7 @@ export async function render(app, { path, query = {} }) {
     <div class="card" id="extra"></div>
     <div class="card" id="cloud"></div>`,
     version: '<div class="card" id="version"></div>',
+    aide: '<div id="docs"></div>',
   };
   app.innerHTML = `<div class="page-head"><h1>Paramètres</h1></div>
     <nav class="tabs settings-tabs">${tabs.map(([k, icon, label]) => `<a href="#/parametres?t=${k}" class="${k === tab ? 'active' : ''}"
@@ -68,6 +71,7 @@ export async function render(app, { path, query = {} }) {
     renderCloudCard($('#cloud'));
   }
   if (tab === 'version') renderVersion();
+  if (tab === 'aide') renderDocsTab($('#docs'));
   if (tab === 'ecole') bindSchool();
   if (tab === 'catalogue') bindCatalogue();
 }
@@ -133,7 +137,9 @@ async function renderAccount(app) {
         <span><b>🙋 Libre-service :</b> mes élèves empruntent et rendent seuls, avec leur carte de lecteur et la douchette</span></label>
       <p class="muted small" style="margin:.3rem 0 0">Pour toutes mes classes. Le poste en libre-service s'ouvre depuis
         « Prêts » → « 🙋 Libre-service », et se ferme avec un mot de passe d'adulte.</p>
-      ${u.self_service ? '<div class="actions"><a class="btn btn-primary" href="#/libre-service">▶️ Ouvrir le libre-service sur ce poste</a></div>' : ''}</div>` : ''}`;
+      ${u.self_service ? '<div class="actions"><a class="btn btn-primary" href="#/libre-service">▶️ Ouvrir le libre-service sur ce poste</a></div>' : ''}</div>` : ''}
+    ${['enseignant', 'catalogueur'].includes(u.role) ? '<div class="card" style="max-width:640px" id="guide-card"></div>' : ''}`;
+  renderGuideCard($('#guide-card'));
   for (const b of $$('#avatars button')) {
     b.onclick = async () => {
       await api.put('/me/avatar', { avatar: b.dataset.a });
@@ -291,7 +297,8 @@ async function renderBackups() {
         <input type="file" id="restore-file" accept=".bcdl,.bcdx,.sqlite,.db" hidden></label>
       ${dir ? '<button class="btn" id="backup-now">💾 Sauvegarder maintenant</button>' : ''}</div>
     ${dir ? `<h3>Sauvegardes enregistrées sur cet ordinateur</h3>
-      <p class="small muted">Sauvegardes automatiques : toutes les 30 minutes pendant l'utilisation s'il y a eu des changements (les 12 dernières), et à chaque fermeture (les 15 dernières). Chaque modification est en plus enregistrée immédiatement : une coupure de courant ne fait pas perdre le travail de la journée.<br>
+      <p class="small muted">Sauvegardes automatiques : toutes les 30 minutes pendant l'utilisation s'il y a eu des changements (les 12 dernières), et à chaque fermeture (les 15 dernières). Chaque modification est en plus enregistrée immédiatement : une coupure de courant ne fait pas perdre le travail de la journée.
+        Elles sont rangées par type dans des sous-dossiers ; un fichier LISEZ-MOI explique lequel choisir.<br>
         Dossier : <code>${esc(dir)}</code></p>
       ${items.length ? `<div class="table-wrap"><table ${backupsExpanded ? '' : 'data-no-tools'}><thead><tr><th>Date</th><th>Type</th><th class="num">Taille</th><th></th></tr></thead>
         <tbody>${items.slice(0, backupsExpanded ? items.length : 1).map((b) => `<tr><td>${fmtDate(b.date)} ${new Date(b.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</td>

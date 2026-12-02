@@ -14,6 +14,7 @@ import { setFetch } from '../server/notice.js';
 import { createUsbWatcher } from '../server/usb.js';
 import { listDrives } from './drives.js';
 import { createSecretStore } from './secrets.js';
+import { installDocs } from '../server/documentation.js';
 import { DatabaseSync } from 'node:sqlite';
 import { checkForUpdate, updateInfo, installUpdate, updateProgress } from './updater.js';
 
@@ -110,7 +111,15 @@ async function start() {
   setFetch((url, opts) => net.fetch(url, opts));
   // Clés USB : repérées dès qu'elles sont branchées (sauvegarde proposée, ou faite si la clé est mémorisée).
   usb = createUsbWatcher(db, { listDrives, onError: (e) => console.error('Clés USB :', e) }).start();
+  // Guide, dossier RGPD et licence : copiés dans Documents\BCD\Documentation (le Word de l'école n'est jamais remplacé)
+  const docsDir = path.join(dataDir, 'Documentation');
+  try {
+    installDocs(app.getAppPath(), docsDir);
+  } catch (e) {
+    console.error('Documentation :', e);
+  }
   const handler = createApp(db, {
+    docs: { sourceDir: app.getAppPath(), targetDir: docsDir, open: (p) => shell.openPath(p) },
     usb,
     secrets: createSecretStore(path.join(dataDir, 'coffre.bin')),
     cloudFetch: (url, opts) => net.fetch(url, opts),
@@ -237,6 +246,7 @@ function buildMenu() {
       submenu: [
         { label: 'Ouvrir le dossier des données', click: () => shell.openPath(dataDir) },
         { label: 'Ouvrir le dossier des sauvegardes', click: () => shell.openPath(backupDir) },
+        { label: 'Ouvrir le dossier de la documentation', click: () => shell.openPath(path.join(dataDir, 'Documentation')) },
         { type: 'separator' },
         { label: 'Imprimer…', accelerator: 'CmdOrCtrl+P', click: () => win?.webContents.executeJavaScript('window.bcdPrint && window.bcdPrint()') },
         { type: 'separator' },
@@ -258,6 +268,9 @@ function buildMenu() {
     {
       label: 'Aide',
       submenu: [
+        { label: 'Guide d\'utilisation', accelerator: 'F1', click: () => shell.openPath(path.join(dataDir, 'Documentation', 'Guide d\'utilisation de BCD.pdf')) },
+        { label: 'Aide et documents…', click: () => win?.webContents.executeJavaScript("location.hash = '#/parametres?t=aide'") },
+        { type: 'separator' },
         {
           label: 'À propos de BCD',
           click: () => dialog.showMessageBox(win, {

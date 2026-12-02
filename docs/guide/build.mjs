@@ -191,7 +191,7 @@ async function seed(browser) {
 /* ---------- Captures ---------- */
 
 async function captures(browser, { kids, classIds, docs }) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5 });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.25 });
   // Pas de bouton « Contraste » sur les captures ; chemins de dossiers comme sous Windows
   await ctx.addInitScript(() => {
     document.addEventListener('DOMContentLoaded', () => {
@@ -210,7 +210,7 @@ async function captures(browser, { kids, classIds, docs }) {
         if (/^\/tmp\//.test(c.textContent)) c.textContent = 'C:\\Users\\Directrice\\Documents\\BCD\\Sauvegardes';
       }
     });
-    const opts = { path: path.join(IMG, name + '.jpg'), type: 'jpeg', quality: 82, fullPage: full };
+    const opts = { path: path.join(IMG, name + '.jpg'), type: 'jpeg', quality: 72, fullPage: full };
     if (sel) await p.locator(sel).first().screenshot(opts);
     else await p.screenshot(opts);
     process.stdout.write(name + ' ');
@@ -339,6 +339,8 @@ async function captures(browser, { kids, classIds, docs }) {
   await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await p.waitForTimeout(400);
   await shot('parametres-sauvegardes-bas');
+  await go('#/parametres?t=aide', 1400);
+  await shot('parametres-aide');
 
   // Enseignante
   await login('directrice', 'demo1234');

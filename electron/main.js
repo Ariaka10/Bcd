@@ -28,6 +28,10 @@ let win;
 let dataDir;
 let backupDir;
 let backedUpOnQuit = false;
+let kiosk = false; // libre-service en cours : fenêtre verrouillée
+// Outils de développement : seulement en développement (npm run app), jamais dans l'installateur ni dans le zip.
+// BCD_DEVTOOLS=1 les rouvre pour un dépannage.
+const DEVTOOLS = !app.isPackaged || process.env.BCD_DEVTOOLS === '1';
 let cloud; // sauvegarde en ligne chiffrée
 let cloudBaseline = 0; // modifications de la base au dernier envoi
 let cloudDoneOnClose = false;
@@ -129,6 +133,7 @@ async function start() {
     installUpdate,
     updateProgress,
     checkUpdate: checkForUpdate,
+    onKiosk: (on, { quit } = {}) => setKioskWindow(on, quit),
     chooseFolder: async () => {
       const r = await dialog.showOpenDialog(win, {
         title: 'Choisir le dossier de sauvegarde (clé USB…)',
@@ -156,7 +161,7 @@ async function start() {
     backgroundColor: '#f6f4ef',
     autoHideMenuBar: true,
     show: !SMOKE_TEST,
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true },
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true, devTools: DEVTOOLS },
   });
   win.maximize();
 
@@ -174,10 +179,36 @@ async function start() {
   win.on('closed', () => { win = null; });
   // Fermeture : copie en ligne chiffrée s'il y a eu des changements, avant de quitter (2 minutes au plus).
   win.on('close', (e) => {
+    // Libre-service : on ne ferme pas sans un adulte (prénom demandé à l'écran).
+    if (kiosk) {
+      e.preventDefault();
+      askAdult('quit');
+      return;
+    }
     if (cloudDoneOnClose || SMOKE_TEST || !cloudNeeded()) return;
     e.preventDefault();
     cloudDoneOnClose = true;
     sendOnClose().finally(() => win?.close());
+  });
+
+  // Libre-service : raccourcis coupés (outils de développement, actualisation forcée, plein écran…).
+  win.webContents.on('before-input-event', (e, input) => {
+    if (!kiosk || input.type !== 'keyDown') return;
+    const k = input.key.toLowerCase();
+    const ctrl = input.control || input.meta;
+    if (k === 'f12' || k === 'f11' || k === 'alt' || (ctrl && input.shift && ['i', 'j', 'c'].includes(k))
+      || (ctrl && ['r', 'w', 'q', 'o', 'n', '+', '-', '=', '0'].includes(k))) e.preventDefault();
+  });
+  // Touche Windows, Alt+Tab… : la fenêtre revient aussitôt devant et demande le prénom d'un adulte.
+  win.on('blur', () => {
+    if (!kiosk) return;
+    setTimeout(() => {
+      if (!kiosk || !win || win.isDestroyed()) return;
+      win.show();
+      win.moveTop();
+      win.focus();
+      askAdult('leave');
+    }, 150);
   });
 
   // Le tout premier chargement peut échouer si l'ordinateur est encore occupé au démarrage : on réessaie.
@@ -279,7 +310,7 @@ function buildMenu() {
             detail: `Gestion de la bibliothèque de l'école.\n\nDonnées : ${dataDir}`,
           }),
         },
-        { label: 'Outils de développement', role: 'toggleDevTools', accelerator: 'F12' },
+        ...(DEVTOOLS ? [{ label: 'Outils de développement', role: 'toggleDevTools', accelerator: 'F12' }] : []),
       ],
     },
   ];
@@ -287,6 +318,27 @@ function buildMenu() {
 }
 
 app.on('window-all-closed', () => app.quit());
+
+/** Libre-service : fenêtre en plein écran, au premier plan, sans menu ; à la sortie, retour à la normale. */
+function setKioskWindow(on, quit = false) {
+  if (!win || win.isDestroyed()) return;
+  if (on !== kiosk) {
+    kiosk = on;
+    win.setMenu(on ? null : Menu.getApplicationMenu());
+    win.setAutoHideMenuBar(true);
+    win.setAlwaysOnTop(on, 'screen-saver');
+    win.setKiosk(on);
+    if (on) win.webContents.closeDevTools();
+  }
+  if (!on && quit) {
+    setTimeout(() => win?.close(), 100);
+  }
+}
+
+/** Demande à la page d'afficher la fenêtre « prénom d'un adulte » (une seule à la fois). */
+function askAdult(mode) {
+  win?.webContents.executeJavaScript(`window.bcdKioskAsk && window.bcdKioskAsk(${JSON.stringify(mode)})`).catch(() => {});
+}
 
 /** Déconnecte tous les profils (les sessions ne survivent pas à la fermeture de l'application). */
 function logoutEveryone() {

@@ -158,7 +158,7 @@ test('libre-service : activé par l\'enseignante pour sa classe', async () => {
   assert.equal(r.status, 403);
 
   // Fermeture : mot de passe d'un adulte
-  assert.equal((await anne.post('/api/self/unlock', { password: 'faux' })).status, 401);
+  assert.equal((await anne.post('/api/self/unlock', { password: 'faux' })).status, 403);
   assert.equal((await anne.post('/api/self/unlock', { password: 'secret123' })).status, 200);
   assert.equal((await anne.post('/api/self/unlock', { password: 'anne1234' })).status, 200);
 

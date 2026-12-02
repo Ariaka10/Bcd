@@ -117,6 +117,7 @@ td.num, th.num { text-align: right; }
 .clickable { cursor: pointer; }
 
 .badge { display: inline-block; padding: .1rem .5rem; border-radius: 99px; font-size: .78rem; font-weight: 600; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.badge[hidden] { display: none; }
 .badge-ok { background: var(--ok-soft); color: #2c6b35; }
 .badge-late { background: var(--danger-soft); color: var(--danger); }
 .badge-warn { background: var(--warn-soft); color: #8a5a00; }

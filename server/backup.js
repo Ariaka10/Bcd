@@ -36,7 +36,14 @@ export function fileKind(file) {
 /** Base SQLite → fichier .bcdl (écrit d'un coup, sans jamais laisser un fichier à moitié écrit). */
 export function packFile(sqliteFile, dest) {
   const gz = zlib.gzipSync(fs.readFileSync(sqliteFile), { level: 4 });
-  fs.writeFileSync(dest + '.part', Buffer.concat([BCDL, Buffer.from([BCDL_VERSION]), gz]));
+  // Écrit puis forcé sur le disque (fsync) avant d'être renommé : une coupure de courant ne laisse pas un .bcdl vide.
+  const fd = fs.openSync(dest + '.part', 'w');
+  try {
+    fs.writeSync(fd, Buffer.concat([BCDL, Buffer.from([BCDL_VERSION]), gz]));
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
   fs.renameSync(dest + '.part', dest);
   return dest;
 }
@@ -193,9 +200,22 @@ export function writeBackup(db, dest) {
  */
 export function autoBackup(db, dir, { keep = 10, prefix = 'bcd-auto', flat = false, suffix = '' } = {}) {
   const target = flat ? dir : kindDir(dir, prefix);
+  removeLeftovers(target);
   const file = writeBackup(db, path.join(target, datedName(new Date(), suffix)));
   pruneDir(target, keep);
   return file;
+}
+
+/** Restes d'une sauvegarde interrompue (disque plein, coupure) : fichiers « .part » de plus d'une heure. */
+function removeLeftovers(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const f of fs.readdirSync(dir)) {
+    if (!f.endsWith('.part')) continue;
+    const p = path.join(dir, f);
+    try {
+      if (Date.now() - fs.statSync(p).mtimeMs > 3600_000) fs.rmSync(p, { force: true });
+    } catch { /* fichier déjà parti */ }
+  }
 }
 
 /** Sauvegardes d'un dossier, sous-dossiers par type compris. `name` : chemin relatif (« 1 - À la fermeture/… »). */

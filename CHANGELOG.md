@@ -2,6 +2,33 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.9.4] — 2026-12-02 · Libre-service verrouillé, sécurité renforcée
+
+Suite à une relecture externe du code.
+
+### Libre-service
+- **La fenêtre est vraiment verrouillée** pendant le libre-service : plein écran, toujours au premier plan, **sans menu**
+  (la touche Alt n'ouvre plus « Fichier → Ouvrir le dossier des données »), raccourcis coupés (F12, Ctrl+Maj+I, Ctrl+R…).
+- **Touche Windows, Alt+Tab** : BCD revient aussitôt devant et demande le prénom d'un adulte.
+- **Fermer la fenêtre** (croix, Alt+F4) demande aussi le prénom d'un adulte, puis BCD se ferme.
+- **Pour sortir : le prénom** d'un·e enseignant·e ou de l'administrateur, sans tenir compte des majuscules ni des accents
+  (« elodie » pour Élodie). Le mot de passe marche toujours.
+- Un prénom erroné ne renvoyait plus à l'écran de connexion (la fenêtre de saisie disparaissait).
+
+### Sécurité
+- **Outils de développement désactivés** dans l'application installée et dans la version zip (F12 ne fait plus rien).
+  En cas de dépannage : lancer BCD avec la variable `BCD_DEVTOOLS=1`.
+- **Une autre page web ouverte sur l'ordinateur ne peut plus agir sur BCD** : toute modification doit venir de BCD
+  elle-même (en-tête `Origin`) et être envoyée en JSON ; les formulaires « texte » d'un autre site sont refusés.
+- **Coffre des secrets** (clé et mot de passe de la sauvegarde en ligne) : si le chiffrement de Windows est indisponible,
+  BCD refuse de les enregistrer au lieu de les écrire en clair.
+- Version serveur (`npm start`) : accessible depuis cet ordinateur seulement par défaut (`HOST=0.0.0.0` pour l'ouvrir au réseau).
+
+### Sauvegardes
+- Chaque sauvegarde est **forcée sur le disque** avant d'être renommée : une coupure de courant à ce moment-là ne laisse plus
+  de fichier vide.
+- Les restes d'une sauvegarde interrompue (fichiers `.part`) sont supprimés.
+
 ## [1.9.3] — 2026-12-02 · Sauvegardes rangées, aide et documents dans BCD
 
 ### Sauvegardes

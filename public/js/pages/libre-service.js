@@ -14,10 +14,20 @@ export const KIOSK_KEY = 'bcd-libre-service';
 export function kioskActive() {
   try { return sessionStorage.getItem(KIOSK_KEY) === '1'; } catch { return false; }
 }
-function setKiosk(on) {
+function setKiosk(on, { quit = false } = {}) {
   try { if (on) sessionStorage.setItem(KIOSK_KEY, '1'); else sessionStorage.removeItem(KIOSK_KEY); } catch { /* stockage indisponible */ }
   document.body.classList.toggle('kiosk', on);
+  // Application Windows : plein écran, menu et raccourcis coupés, fenêtre gardée devant.
+  api.post('/self/kiosk', { on, quit }).catch(() => {});
 }
+
+// Appelé par l'application Windows : fermeture de la fenêtre, touche Windows, Alt+Tab…
+// « quit » : BCD se ferme une fois le prénom donné ; « leave » : on demande, l'enfant peut aussi annuler.
+window.bcdKioskAsk = (mode = 'leave') => {
+  if (!kioskActive()) return;
+  if (document.querySelector('dialog #unlock')) return;
+  unlockDialog(mode);
+};
 
 const FACES = [[3, '😍', 'Adoré'], [2, '🙂', 'Bien'], [1, '😐', 'Bof']];
 const dayFr = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -47,7 +57,7 @@ export async function render(app) {
       <div class="card"><p>Ce poste va passer en <b>libre-service</b> : les élèves de
         ${classes.map((c) => `<b>${esc(c.name)}</b>`).join(', ')} empruntent et rendent seuls, avec leur carte de lecteur et la douchette.</p>
       <ul class="muted"><li>Les règles de prêt s'appliquent (nombre de livres, retards, réservations) ; en cas de souci, l'enfant est invité à venir vous voir.</li>
-        <li>L'écran reste sur ce mode. Pour le fermer : bouton 🔒 en haut à droite, puis un mot de passe d'adulte${state.user.has_password ? '' : ' (vous n\'en avez pas : celui de l\'administrateur sera demandé)'}.</li>
+        <li>L'écran reste sur ce mode, en plein écran. Pour le fermer : bouton 🔒 en haut à droite, puis le <b>prénom</b> d'un·e enseignant·e ou de l'administrateur.</li>
         <li>Pas encore de cartes ? <a href="#/cartes">Imprimez-les</a> en cochant « Avec code-barres ». Sans carte, l'enfant peut toucher sa classe puis son avatar.</li></ul>
       <div class="actions"><button class="btn btn-primary" id="start">▶️ Ouvrir le libre-service</button></div></div>`;
     $('#start').onclick = () => { setKiosk(true); render(app); };
@@ -185,27 +195,29 @@ async function handleScan(raw) {
 
 /* ---------- Fermeture (adulte) ---------- */
 
-function unlockDialog() {
-  const dlg = modal('🔒 Fermer le libre-service', `<form id="unlock" class="grid">
-      <p class="muted" style="margin:0">Mot de passe d'un adulte (enseignant·e ou administrateur).</p>
-      <label>Mot de passe<input type="password" name="password" autocomplete="current-password" required></label>
+function unlockDialog(mode = 'leave') {
+  const quit = mode === 'quit';
+  const dlg = modal(quit ? '🔒 Fermer BCD' : '🔒 Fermer le libre-service', `<form id="unlock" class="grid">
+      <p class="muted" style="margin:0">Réservé aux adultes : tapez votre <b>prénom</b> (enseignant·e ou administrateur).</p>
+      <label>Prénom<input name="first_name" autocomplete="off" spellcheck="false" required></label>
       <p class="badge badge-late" id="unlock-err" hidden></p>
-      <div class="actions"><button type="button" class="btn" data-close>Annuler</button><button class="btn btn-primary">Fermer le libre-service</button></div></form>`);
+      <div class="actions"><button type="button" class="btn" data-close>Annuler</button>
+        <button class="btn btn-primary">${quit ? 'Fermer BCD' : 'Fermer le libre-service'}</button></div></form>`);
   const f = $('#unlock', dlg);
-  f.password.focus();
+  f.first_name.focus();
   f.onsubmit = async (e) => {
     e.preventDefault();
     try {
-      await api.post('/self/unlock', { password: f.password.value });
+      await api.post('/self/unlock', { first_name: f.first_name.value });
       clearTimeout(timer);
-      setKiosk(false);
+      setKiosk(false, { quit });
       dlg.close();
       location.hash = '#/';
     } catch (err) {
       const p = $('#unlock-err', dlg);
       p.textContent = err.message;
       p.hidden = false;
-      f.password.select();
+      f.first_name.select();
     }
   };
 }

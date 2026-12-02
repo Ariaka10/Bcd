@@ -14,6 +14,8 @@ import themeRoutes from './routes/themes.js';
 import selfServiceRoutes from './routes/selfservice.js';
 import diplomaRoutes from './routes/diploma.js';
 import labelRoutes from './routes/labels.js';
+import cloudRoutes from './routes/cloud.js';
+import { createCloudBackup } from './cloud-backup.js';
 
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
@@ -29,12 +31,14 @@ function loadUser(db, token) {
 /**
  * Options : `lookupIsbn` (recherche de notices, remplaçable pour les tests),
  * `backupDir` (dossier des sauvegardes automatiques, version bureau),
- * `autoCovers` (cherche la couverture de chaque livre enregistré), `coverPauseMs` (pause entre deux livres).
+ * `autoCovers` (cherche la couverture de chaque livre enregistré), `coverPauseMs` (pause entre deux livres),
+ * `secrets` (coffre de la clé de sauvegarde et du mot de passe du Nuage), `cloudFetch` (fetch pour le Nuage).
  */
-export function createApp(db, { lookupIsbn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, autoCovers = false, coverPauseMs } = {}) {
+export function createApp(db, { lookupIsbn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, autoCovers = false, coverPauseMs, secrets, cloudFetch } = {}) {
   const router = new Router();
   const covers = createCoverService(db, { pauseMs: coverPauseMs ?? 1000 });
-  const deps = { lookupIsbn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, covers, autoCovers };
+  const cloud = createCloudBackup(db, { secrets, fetchImpl: cloudFetch });
+  const deps = { lookupIsbn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, covers, autoCovers, cloud };
   authRoutes(router, deps);
   documentRoutes(router, deps);
   loanRoutes(router, deps);
@@ -45,8 +49,10 @@ export function createApp(db, { lookupIsbn, searchNotices, backupDir, appInfo, i
   selfServiceRoutes(router, deps);
   diplomaRoutes(router, deps);
   labelRoutes(router, deps);
+  cloudRoutes(router, deps);
 
   handler.covers = covers; // accès pour les tests
+  handler.cloud = cloud; // envoi à la fermeture et chaque jour (application Windows)
   return handler;
 
   async function handler(req, res) {

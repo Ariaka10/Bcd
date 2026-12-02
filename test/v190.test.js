@@ -1,0 +1,239 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { openDb } from '../server/db.js';
+import { createApp } from '../server/app.js';
+import { snapshot } from '../server/backup.js';
+import {
+  encryptFile, decryptFile, deriveKey, davBase, parsePropfind, suggestPassphrase, isEncrypted, memorySecrets, KEEP,
+} from '../server/cloud-backup.js';
+
+/* ---------- Faux Nuage (WebDAV minimal, comme Nextcloud) ---------- */
+const files = new Map(); // chemin → { data, date }
+const folders = new Set(['/remote.php/dav/files/prof42/']);
+const USER = 'prof42';
+const PASSWORD = 'AbCdE-FgHiJ-KlMnO-PqRsT';
+let davCalls = [];
+const dav = http.createServer((req, res) => {
+  const chunks = [];
+  req.on('data', (c) => chunks.push(c));
+  req.on('end', () => {
+    davCalls.push(req.method);
+    const auth = Buffer.from(String(req.headers.authorization ?? '').replace(/^Basic /, ''), 'base64').toString();
+    if (auth !== `${USER}:${PASSWORD}`) { res.writeHead(401); res.end(); return; }
+    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (req.method === 'MKCOL') {
+      if (folders.has(p)) { res.writeHead(405); res.end(); return; }
+      folders.add(p); res.writeHead(201); res.end(); return;
+    }
+    if (req.method === 'PROPFIND') {
+      if (!folders.has(p)) { res.writeHead(404); res.end(); return; }
+      const inside = [...files.entries()].filter(([f]) => f.startsWith(p) && !f.slice(p.length).includes('/'));
+      const resp = (href, size, date) => `<d:response><d:href>${href}</d:href><d:propstat><d:prop>
+        ${date ? `<d:getlastmodified>${date.toUTCString()}</d:getlastmodified>` : ''}${size != null ? `<d:getcontentlength>${size}</d:getcontentlength>` : ''}
+        </d:prop></d:propstat></d:response>`;
+      const body = `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">${resp(encodeURI(p))}${
+        req.headers.depth === '1' ? inside.map(([f, v]) => resp(encodeURI(f), v.data.length, v.date)).join('') : ''}</d:multistatus>`;
+      res.writeHead(207, { 'Content-Type': 'application/xml' }); res.end(body); return;
+    }
+    if (req.method === 'PUT') { files.set(p, { data: Buffer.concat(chunks), date: new Date() }); res.writeHead(201); res.end(); return; }
+    if (req.method === 'GET') {
+      const f = files.get(p);
+      if (!f) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200); res.end(f.data); return;
+    }
+    if (req.method === 'DELETE') { files.delete(p); res.writeHead(204); res.end(); return; }
+    res.writeHead(400); res.end();
+  });
+});
+
+let server;
+let base;
+let db;
+let davUrl;
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bcd-v190-'));
+
+function client() {
+  let cookie = '';
+  const call = async (method, p, body, headers = {}) => {
+    const raw = Buffer.isBuffer(body);
+    const res = await fetch(base + p, {
+      method,
+      headers: { cookie, 'Content-Type': raw ? 'application/octet-stream' : 'application/json', ...headers },
+      body: body ? (raw ? body : JSON.stringify(body)) : undefined,
+    });
+    const set = res.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0];
+    return { status: res.status, data: await res.json() };
+  };
+  return { get: (p) => call('GET', p), post: (p, b, h) => call('POST', p, b, h), put: (p, b) => call('PUT', p, b) };
+}
+const adm = client();
+
+before(async () => {
+  await new Promise((r) => dav.listen(0, '127.0.0.1', r));
+  davUrl = `http://127.0.0.1:${dav.address().port}/remote.php/dav/files/${USER}/`;
+  db = openDb(':memory:');
+  server = http.createServer(createApp(db, { lookupIsbn: async () => ({ found: false, errors: [] }), backupDir: path.join(tmp, 'local') }));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  await adm.post('/api/setup', { username: 'admin', password: 'secret123', first_name: 'Claire', last_name: 'Martin' });
+  await adm.post('/api/documents', { title: 'Le Gruffalo', isbn: '9782070548545', doc_type: 'album', copies: 2 });
+});
+after(() => { server.close(); dav.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+test('Chiffrement : aller-retour, mauvaise phrase, fichier modifié', async () => {
+  const src = snapshot(db, path.join(tmp, 'a.sqlite'));
+  const salt = Buffer.alloc(16, 7);
+  const enc = await encryptFile(src, path.join(tmp, 'a.bcdx'), deriveKey('ma phrase très secrète', salt), salt);
+  assert.ok(isEncrypted(enc));
+  const raw = fs.readFileSync(enc);
+  assert.equal(raw.includes(Buffer.from('Gruffalo')), false, 'aucun texte lisible dans le fichier chiffré');
+  // Espaces en trop : même clé
+  const out = await decryptFile(enc, path.join(tmp, 'b.sqlite'), deriveKey('  ma phrase   très secrète ', salt));
+  assert.deepEqual(fs.readFileSync(out).subarray(0, 15).toString(), 'SQLite format 3');
+  await assert.rejects(decryptFile(enc, path.join(tmp, 'c.sqlite'), deriveKey('autre phrase secrète', salt)), /Phrase secrète incorrecte/);
+  assert.equal(fs.existsSync(path.join(tmp, 'c.sqlite')), false);
+  raw[raw.length - 40] ^= 1;
+  fs.writeFileSync(path.join(tmp, 'd.bcdx'), raw);
+  await assert.rejects(decryptFile(path.join(tmp, 'd.bcdx'), path.join(tmp, 'd.sqlite'), deriveKey('ma phrase très secrète', salt)), /incorrecte|abîmé/);
+});
+
+test('Adresse du Nuage et réponse WebDAV', () => {
+  assert.equal(davBase('nuage03.apps.education.fr', 'jdupont'), 'https://nuage03.apps.education.fr/remote.php/dav/files/jdupont/');
+  assert.equal(davBase('https://nuage03.apps.education.fr/remote.php/dav/files/abc-12', 'x'), 'https://nuage03.apps.education.fr/remote.php/dav/files/abc-12/');
+  assert.throws(() => davBase('http://nuage.example.fr', 'x'), /https/);
+  const items = parsePropfind(`<d:multistatus xmlns:d="DAV:"><d:response><d:href>/remote.php/dav/files/u/BCD-sauvegardes/</d:href></d:response>
+    <d:response><d:href>/remote.php/dav/files/u/BCD-sauvegardes/bcd-enligne_2026-12-01_10h00.bcdx</d:href><d:propstat><d:prop>
+    <d:getlastmodified>Tue, 01 Dec 2026 09:00:00 GMT</d:getlastmodified><d:getcontentlength>1234</d:getcontentlength></d:prop></d:propstat></d:response>
+    <d:response><d:href>/remote.php/dav/files/u/BCD-sauvegardes/autre.txt</d:href></d:response></d:multistatus>`);
+  assert.deepEqual(items, [{ name: 'bcd-enligne_2026-12-01_10h00.bcdx', size: 1234, date: '2026-12-01T09:00:00.000Z' }]);
+  assert.match(suggestPassphrase(), /^[A-Z2-9]{4}(-[A-Z2-9]{4}){4}$/);
+});
+
+test('Sauvegarde en ligne : phrase, Nuage, dossier, envoi et rotation', async () => {
+  let r = await adm.get('/api/admin/cloud');
+  assert.equal(r.data.enabled, false);
+  assert.equal(r.data.active, false, 'désactivée par défaut');
+  r = await adm.put('/api/admin/cloud/active', { active: true });
+  assert.equal(r.data.active, true);
+  // Phrase trop courte
+  r = await adm.put('/api/admin/cloud/passphrase', { passphrase: 'court' });
+  assert.equal(r.status, 400);
+  r = await adm.put('/api/admin/cloud/passphrase', { passphrase: 'ABCD-EFGH-JKMN-PQRS-TUVW' });
+  assert.equal(r.data.key_ok, true);
+  // Mauvais mot de passe d'application : refusé, rien d'enregistré
+  r = await adm.put('/api/admin/cloud/webdav', { url: davUrl, user: USER, password: 'faux' });
+  assert.equal(r.status, 400);
+  assert.match(r.data.error, /refuse/);
+  r = await adm.put('/api/admin/cloud/webdav', { url: davUrl, user: USER, password: PASSWORD });
+  assert.equal(r.status, 200, r.data.error);
+  assert.ok(folders.has(`/remote.php/dav/files/${USER}/BCD-sauvegardes/`), 'dossier créé dans le Nuage');
+  const sync = path.join(tmp, 'OneDrive');
+  fs.mkdirSync(sync);
+  r = await adm.put('/api/admin/cloud/folder', { dir: sync });
+  assert.equal(r.status, 200, r.data.error);
+  // Le mot de passe et la clé ne sont jamais dans la base (donc jamais dans les sauvegardes)
+  const settings = JSON.stringify(db.prepare('SELECT * FROM settings').all());
+  assert.equal(settings.includes(PASSWORD), false);
+
+  r = await adm.post('/api/admin/cloud/run');
+  assert.equal(r.status, 200, r.data.error);
+  assert.ok(r.data.webdav.last_ok && r.data.folder.last_ok);
+  assert.equal(r.data.days_since, 0);
+  const sent = [...files.keys()].filter((f) => f.endsWith('.bcdx'));
+  assert.equal(sent.length, 1);
+  assert.equal(files.get(sent[0]).data.includes(Buffer.from('Gruffalo')), false, 'envoyé chiffré');
+  assert.equal(fs.readdirSync(sync).filter((f) => f.endsWith('.bcdx')).length, 1);
+
+  // Rotation : 30 copies gardées
+  for (let i = 0; i < KEEP + 2; i++) {
+    files.set(`/remote.php/dav/files/${USER}/BCD-sauvegardes/bcd-enligne_2020-01-${String(i + 1).padStart(2, '0')}_10h0000.bcdx`, { data: Buffer.from('x'), date: new Date(2020, 0, i + 1) });
+  }
+  await adm.post('/api/admin/cloud/run');
+  const left = [...files.keys()].filter((f) => f.endsWith('.bcdx'));
+  assert.equal(left.length, KEEP);
+  assert.ok(!left.some((f) => f.includes('2020-01-01_')), 'les plus anciennes sont supprimées');
+
+  // Interrupteur : désactivée, plus d'envoi (réglages gardés), puis réactivée
+  r = await adm.put('/api/admin/cloud/active', { active: false });
+  assert.equal(r.data.enabled, false);
+  assert.ok(r.data.webdav.url && r.data.folder.dir, 'réglages gardés');
+  const before = files.size;
+  r = await adm.post('/api/admin/cloud/run');
+  assert.equal(r.status, 400);
+  assert.match(r.data.error, /désactivée/);
+  assert.equal(files.size, before);
+  r = await adm.put('/api/admin/cloud/active', { active: true });
+  assert.equal(r.data.enabled, true);
+
+  // Liste, vérification, restauration
+  r = await adm.post('/api/admin/cloud/list', { source: 'webdav' });
+  const latest = r.data.items[0];
+  assert.match(latest.name, /^bcd-enligne_20\d\d/);
+  r = await adm.post('/api/admin/cloud/check', { source: 'webdav', name: latest.name });
+  assert.equal(r.data.ok, true, r.data.error);
+  assert.equal(r.data.contents.documents, 1);
+  r = await adm.post('/api/admin/cloud/check', { source: 'webdav', name: latest.name, passphrase: 'pas la bonne phrase' });
+  assert.equal(r.status, 400);
+  assert.equal(r.data.code, 'bad_passphrase');
+});
+
+test('PC neuf : récupérer la BCD depuis le Nuage avec la phrase secrète', async () => {
+  // Nouvel ordinateur : base vide, coffre vide
+  const db2 = openDb(':memory:');
+  const s2 = http.createServer(createApp(db2, { lookupIsbn: async () => ({ found: false, errors: [] }), secrets: memorySecrets() }));
+  await new Promise((r) => s2.listen(0, '127.0.0.1', r));
+  const b2 = `http://127.0.0.1:${s2.address().port}`;
+  const post = async (p, body) => {
+    const res = await fetch(b2 + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return { status: res.status, data: await res.json() };
+  };
+  try {
+    const access = { url: davUrl, user: USER, password: PASSWORD };
+    let r = await post('/api/admin/cloud/list', { source: 'webdav', access });
+    assert.equal(r.status, 200, r.data.error);
+    const name = r.data.items[0].name;
+    r = await post('/api/admin/cloud/restore', { source: 'webdav', name, access, passphrase: 'abcd efgh jkmn pqrs tuvw'.toUpperCase().replace(/ /g, '-') });
+    assert.equal(r.status, 200, r.data.error);
+    assert.equal(db2.prepare('SELECT COUNT(*) AS n FROM documents').get().n, 1);
+    // Une fois restaurée, la BCD est protégée : plus de restauration sans être administrateur
+    r = await post('/api/admin/cloud/list', { source: 'webdav', access });
+    assert.equal(r.status, 401);
+    // La phrase et l'accès au Nuage ont été gardés : l'envoi reprend tout seul sur ce PC
+    const login = await fetch(b2 + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'admin', password: 'secret123' }) });
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    const st = await (await fetch(b2 + '/api/admin/cloud', { headers: { cookie } })).json();
+    assert.equal(st.key_ok, true);
+    assert.equal(st.webdav.has_password, true);
+  } finally {
+    s2.close();
+    db2.close();
+  }
+});
+
+test('Restauration d\'un fichier .bcdx choisi sur l\'ordinateur', async () => {
+  const sync = path.join(tmp, 'OneDrive');
+  const f = fs.readdirSync(sync).find((x) => x.endsWith('.bcdx'));
+  const data = fs.readFileSync(path.join(sync, f));
+  let r = await adm.post('/api/admin/cloud/restore-file', data, { 'X-Bcd-Passphrase': encodeURIComponent('mauvaise phrase !!') });
+  assert.equal(r.status, 400);
+  r = await adm.post('/api/admin/cloud/restore-file', data, { 'X-Bcd-Passphrase': encodeURIComponent('ABCD-EFGH-JKMN-PQRS-TUVW') });
+  assert.equal(r.status, 200, r.data.error);
+  assert.equal(r.data.documents, 1);
+});
+
+test('Rappel sur l\'accueil si la phrase manque sur ce PC', async () => {
+  const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'admin', password: 'secret123' }) });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  let rem = await (await fetch(base + '/api/admin/reminders', { headers: { cookie } })).json();
+  assert.equal(rem.cloud, null);
+  // Changement de clé enregistré ailleurs (sauvegarde restaurée d'un autre PC) : empreinte différente
+  db.prepare(`UPDATE settings SET value = 'autre' WHERE key = 'cloud_key_check'`).run();
+  rem = await (await fetch(base + '/api/admin/reminders', { headers: { cookie } })).json();
+  assert.equal(rem.cloud.key_ok, false);
+  void davCalls;
+});

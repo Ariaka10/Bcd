@@ -13,7 +13,12 @@ function tempFile() {
   return path.join(os.tmpdir(), `bcd-${randomToken().slice(0, 12)}.sqlite`);
 }
 
-export default function (r, { backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, covers } = {}) {
+export default function (r, { backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, covers, cloud } = {}) {
+  // Ordinateur neuf (aucun compte) : on peut récupérer une BCD sauvegardée avant de créer quoi que ce soit.
+  const adminOrNew = (ctx) => {
+    if (ctx.db.prepare(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin'`).get().n === 0) return;
+    admin(ctx);
+  };
   /* ----- Couvertures manquantes : recherche sur Internet, un livre à la fois ----- */
   r.get('/api/admin/covers', admin, () => covers.status());
   r.post('/api/admin/covers/start', admin, ({ body }) => covers.start({ retry: !!body?.retry }));
@@ -31,7 +36,7 @@ export default function (r, { backupDir, appInfo, installUpdate, updateProgress,
   });
 
   // Restauration depuis un fichier envoyé par le navigateur.
-  r.post('/api/admin/restore', admin, ({ db, raw }) => {
+  r.post('/api/admin/restore', adminOrNew, ({ db, raw }) => {
     if (!raw?.length) throw new HttpError(400, 'Aucun fichier reçu');
     const tmp = tempFile();
     fs.writeFileSync(tmp, raw);
@@ -195,7 +200,7 @@ export default function (r, { backupDir, appInfo, installUpdate, updateProgress,
     return usb.status();
   });
 
-  r.post('/api/app/choose-folder', admin, async () => {
+  r.post('/api/app/choose-folder', adminOrNew, async () => {
     if (!chooseFolder) throw new HttpError(400, 'Disponible seulement dans l\'application Windows');
     return { dir: await chooseFolder() };
   });
@@ -206,7 +211,11 @@ export default function (r, { backupDir, appInfo, installUpdate, updateProgress,
     const s = getSettings(db);
     const year = currentSchoolYear();
     const extra = extraInfo(db);
+    const c = cloud?.status();
     return {
+      // Sauvegarde en ligne choisie mais en panne : phrase à ressaisir, ou pas de copie réussie depuis 7 jours
+      cloud: c?.enabled && (!c.key_ok || c.days_since === null || c.days_since >= 7)
+        ? { key_ok: c.key_ok, days: c.days_since, error: c.webdav?.last_error || c.folder?.last_error || null } : null,
       rentree: s.school_year_done !== year ? year : null,
       extra_backup_days: (extra.dir || knownKeys(db).length) && (extra.days_since === null || extra.days_since >= 7) ? extra.days_since ?? -1 : null,
     };

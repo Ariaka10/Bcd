@@ -2,6 +2,34 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.9.0] — 2026-12-01 · Sauvegarde en ligne chiffrée
+
+### Sauvegarde en ligne
+- Fonction **expérimentale** (signalée comme telle dans les Paramètres).
+- **Option à activer avec un interrupteur** (Paramètres → Sauvegarde en ligne), désactivée par défaut. Désactivée, rien
+  ne quitte l'ordinateur ; les réglages (phrase, Nuage, dossier) sont gardés pour la réactiver plus tard.
+- **Une copie de la BCD part en ligne** chaque jour d'utilisation : à la fermeture de l'application s'il y a eu des
+  changements, et une fois par jour si elle reste ouverte. Les 30 dernières copies sont gardées.
+- **Deux destinations, au choix ou ensemble** :
+  - le **Nuage d'apps.education.fr** (ou tout autre Nextcloud) : BCD envoie la copie lui-même, rien à installer.
+    Il suffit de l'adresse WebDAV, de l'identifiant et d'un **mot de passe d'application** (aide pas à pas dans BCD) ;
+  - un **dossier synchronisé** (OneDrive, Google Drive, Nextcloud…) déjà installé sur l'ordinateur.
+- **Toujours chiffrée** (AES-256) avant de quitter l'ordinateur, avec la **phrase secrète de l'école** : sans elle,
+  la copie est illisible, pour l'hébergeur comme pour tout le monde. BCD propose une phrase solide et imprime une
+  **fiche de secours** à ranger avec les papiers de l'école. Majuscules, espaces et tirets sont sans importance quand on la retape.
+- La phrase et le mot de passe du Nuage sont gardés dans un **coffre protégé par Windows**, jamais dans la base :
+  ils ne se retrouvent donc dans aucune sauvegarde ni sur aucune clé USB.
+- **Rappel sur l'accueil** si aucune copie n'a réussi depuis 7 jours, ou si la phrase doit être retapée sur cet ordinateur.
+
+### Sauvegardes sur l'ordinateur
+- Le tableau des sauvegardes n'affiche plus que **la plus récente** : « Voir plus » montre toutes les autres, « Voir moins » les replie.
+
+### Récupérer la BCD
+- **Ordinateur neuf** : bouton « ♻️ Récupérer une BCD sauvegardée » dès l'écran de bienvenue. Nuage, dossier ou fichier,
+  la copie la plus récente, la phrase secrète : la BCD revient telle qu'elle était, et les envois reprennent sur le nouveau PC.
+- **Paramètres → Sauvegarde en ligne → Copies en ligne** : chaque copie peut être **vérifiée** (lisible, intacte, ce qu'elle
+  contient) ou **restaurée**. « Restaurer depuis un fichier » accepte aussi les copies chiffrées (`.bcdx`).
+
 ## [1.8.0] — 2026-12-01 · Douchette, libre-service, diplôme du petit lecteur
 
 ### Douchette USB

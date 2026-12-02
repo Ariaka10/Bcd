@@ -1,0 +1,539 @@
+/**
+ * Sauvegarde en ligne, toujours chiffrée : le fichier quitte l'ordinateur illisible sans la phrase secrète de l'école.
+ *
+ * Deux destinations, indépendantes :
+ *  - le « Nuage » d'apps.education.fr (ou tout autre Nextcloud) : envoi direct en WebDAV avec un mot de passe d'application ;
+ *  - un dossier synchronisé (OneDrive, Google Drive, Nextcloud…) : BCD y dépose le fichier, le logiciel de synchronisation fait le reste.
+ *
+ * Format .bcdx : « BCDX » + version (1 octet) + sel scrypt (16) + nonce (12) + base compressée (gzip) chiffrée en AES-256-GCM + étiquette (16).
+ * L'en-tête est authentifié. La clé est tirée de la phrase secrète par scrypt, avec un sel propre à l'école.
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { pipeline } from 'node:stream/promises';
+import { Readable } from 'node:stream';
+import { HttpError, randomToken } from './util.js';
+import { snapshot, inspectBackup, checkBackup, contentsOf } from './backup.js';
+
+const MAGIC = Buffer.from('BCDX');
+const VERSION = 1;
+const HEADER = MAGIC.length + 1 + 16 + 12; // 33 octets
+const TAG = 16;
+const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+export const PREFIX = 'bcd-enligne';
+export const KEEP = 30;
+export const FOLDER = 'BCD-sauvegardes';
+export const MIN_PASSPHRASE = 12;
+
+/* ---------- Chiffrement ---------- */
+
+/** Phrase secrète → clé AES-256. Espaces, tirets, majuscules et minuscules sans importance (fiche recopiée à la main). */
+export function normalizePassphrase(p) {
+  return String(p ?? '').normalize('NFC').toLowerCase().replace(/[\s\-‐-―]+/g, '');
+}
+
+export function deriveKey(passphrase, salt) {
+  return crypto.scryptSync(normalizePassphrase(passphrase), salt, 32, SCRYPT);
+}
+
+/** Empreinte de la clé, gardée dans les paramètres pour reconnaître la bonne phrase (ne permet pas de la retrouver). */
+export function keyCheck(key) {
+  return crypto.createHmac('sha256', key).update('bcd-cle-de-sauvegarde').digest('hex');
+}
+
+/** Phrase proposée : 5 groupes de 4 caractères sans confusion possible (0/O, 1/I/L), environ 100 bits. */
+export function suggestPassphrase() {
+  const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const groups = [];
+  for (let g = 0; g < 5; g++) {
+    let s = '';
+    for (let i = 0; i < 4; i++) s += A[crypto.randomInt(A.length)];
+    groups.push(s);
+  }
+  return groups.join('-');
+}
+
+export function isEncrypted(file) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const head = Buffer.alloc(MAGIC.length);
+    fs.readSync(fd, head, 0, head.length, 0);
+    return head.equals(MAGIC);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/** Sel d'un fichier chiffré (pour retrouver la clé à partir de la phrase). */
+export function saltOf(file) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const head = Buffer.alloc(HEADER);
+    if (fs.readSync(fd, head, 0, HEADER, 0) < HEADER || !head.subarray(0, 4).equals(MAGIC)) {
+      throw new HttpError(400, 'Ce fichier n\'est pas une sauvegarde chiffrée BCD');
+    }
+    if (head[4] !== VERSION) throw new HttpError(400, 'Sauvegarde faite par une version plus récente de BCD : mettez BCD à jour');
+    return head.subarray(5, 21);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/** Base SQLite → fichier .bcdx (compressé puis chiffré). */
+export async function encryptFile(src, dest, key, salt) {
+  const iv = crypto.randomBytes(12);
+  const header = Buffer.concat([MAGIC, Buffer.from([VERSION]), salt, iv]);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(header);
+  const tmp = dest + '.part';
+  fs.writeFileSync(tmp, header);
+  await pipeline(fs.createReadStream(src), zlib.createGzip({ level: 6 }), cipher, fs.createWriteStream(tmp, { flags: 'a' }));
+  fs.appendFileSync(tmp, cipher.getAuthTag());
+  fs.renameSync(tmp, dest);
+  return dest;
+}
+
+/** Fichier .bcdx → base SQLite. Mauvaise phrase ou fichier modifié : erreur claire, rien n'est écrit. */
+export async function decryptFile(src, dest, key) {
+  const size = fs.statSync(src).size;
+  if (size < HEADER + TAG) throw new HttpError(400, 'Sauvegarde chiffrée incomplète');
+  const fd = fs.openSync(src, 'r');
+  const header = Buffer.alloc(HEADER);
+  const tag = Buffer.alloc(TAG);
+  fs.readSync(fd, header, 0, HEADER, 0);
+  fs.readSync(fd, tag, 0, TAG, size - TAG);
+  fs.closeSync(fd);
+  saltOf(src); // vérifie l'en-tête
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, header.subarray(21, 33));
+  decipher.setAAD(header);
+  decipher.setAuthTag(tag);
+  const tmp = dest + '.part';
+  try {
+    const body = size - TAG > HEADER
+      ? fs.createReadStream(src, { start: HEADER, end: size - TAG - 1 })
+      : Readable.from([]);
+    await pipeline(body, decipher, zlib.createGunzip(), fs.createWriteStream(tmp));
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    if (/auth|unsupported state/i.test(e.message) || /^Z_/.test(e.code ?? '')) throw new HttpError(400, 'Phrase secrète incorrecte (ou fichier abîmé)', 'bad_passphrase');
+    throw new HttpError(400, 'Sauvegarde chiffrée illisible : ' + e.message);
+  }
+  fs.renameSync(tmp, dest);
+  return dest;
+}
+
+/* ---------- WebDAV (Nextcloud) ---------- */
+
+/**
+ * Adresse WebDAV complète, à partir de ce que l'utilisateur a collé :
+ * « nuage03.apps.education.fr » ou l'adresse affichée dans Fichiers → Paramètres de fichiers → WebDAV.
+ */
+export function davBase(input, user) {
+  let s = String(input ?? '').trim();
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+  let u;
+  try {
+    u = new URL(s);
+  } catch {
+    throw new HttpError(400, 'Adresse du Nuage invalide');
+  }
+  const local = ['localhost', '127.0.0.1'].includes(u.hostname);
+  if (u.protocol !== 'https:' && !local) throw new HttpError(400, 'L\'adresse du Nuage doit commencer par https://');
+  if (!/\/remote\.php\//.test(u.pathname)) {
+    if (!user) throw new HttpError(400, 'Identifiant manquant');
+    u.pathname = `/remote.php/dav/files/${encodeURIComponent(user)}/`;
+  }
+  if (!u.pathname.endsWith('/')) u.pathname += '/';
+  u.search = '';
+  u.hash = '';
+  return u.toString();
+}
+
+function davError(status, what) {
+  if (status === 401 || status === 403) {
+    return new HttpError(400, 'Le Nuage refuse l\'identifiant ou le mot de passe d\'application', 'cloud_auth');
+  }
+  if (status === 404) return new HttpError(400, 'Adresse du Nuage introuvable : vérifiez l\'adresse WebDAV', 'cloud_url');
+  if (status === 507) return new HttpError(400, 'Le Nuage est plein : libérez de la place', 'cloud_full');
+  return new HttpError(400, `Le Nuage a répondu ${status} (${what})`, 'cloud_http');
+}
+
+export function createDavClient({ url, user, password, fetchImpl = fetch, timeoutMs = 120000 }) {
+  const auth = 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64');
+  const folder = new URL(FOLDER + '/', url).toString();
+  const call = async (method, target, { body, headers = {}, ok = [200, 201, 204, 207] } = {}) => {
+    let res;
+    try {
+      res = await fetchImpl(target, { method, body, headers: { Authorization: auth, ...headers }, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (e) {
+      throw new HttpError(400, `Pas de connexion au Nuage (${e.cause?.code ?? e.name ?? e.message})`, 'cloud_offline');
+    }
+    if (!ok.includes(res.status)) {
+      await res.arrayBuffer().catch(() => {});
+      throw davError(res.status, method);
+    }
+    return res;
+  };
+  const fileUrl = (name) => folder + encodeURIComponent(name);
+  return {
+    folder,
+    /** Vérifie l'accès et crée le dossier BCD-sauvegardes s'il n'existe pas. */
+    async ensureFolder() {
+      await (await call('PROPFIND', url, { headers: { Depth: '0' } })).arrayBuffer();
+      // 405 : le dossier existe déjà
+      await (await call('MKCOL', folder, { ok: [201, 405] })).arrayBuffer();
+    },
+    async list() {
+      const res = await call('PROPFIND', folder, {
+        headers: { Depth: '1', 'Content-Type': 'application/xml' },
+        body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getlastmodified/><d:getcontentlength/></d:prop></d:propfind>',
+      });
+      return parsePropfind(await res.text());
+    },
+    async put(name, data) {
+      await (await call('PUT', fileUrl(name), { body: data, headers: { 'Content-Type': 'application/octet-stream' } })).arrayBuffer();
+    },
+    async get(name) {
+      return Buffer.from(await (await call('GET', fileUrl(name))).arrayBuffer());
+    },
+    async remove(name) {
+      await (await call('DELETE', fileUrl(name), { ok: [200, 204, 404] })).arrayBuffer();
+    },
+  };
+}
+
+/** Réponse PROPFIND → [{ name, size, date }] des sauvegardes BCD (préfixes d'espace de noms quelconques). */
+export function parsePropfind(xml) {
+  const out = [];
+  for (const block of xml.split(/<(?:[\w-]+:)?response[\s>]/).slice(1)) {
+    const tag = (t) => block.match(new RegExp(`<(?:[\\w-]+:)?${t}[^>]*>([^<]*)<`))?.[1];
+    const href = tag('href');
+    if (!href) continue;
+    const name = decodeURIComponent(href.replace(/\/$/, '').split('/').pop());
+    if (!name.startsWith(PREFIX + '_') || !name.endsWith('.bcdx')) continue;
+    const date = tag('getlastmodified');
+    out.push({ name, size: Number(tag('getcontentlength') ?? 0), date: date ? new Date(date).toISOString() : null });
+  }
+  return out.sort((a, b) => b.name.localeCompare(a.name));
+}
+
+/* ---------- Service ---------- */
+
+function stamp(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}h${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+/** Coffre en mémoire (version web et tests) ; l'application Windows fournit un coffre chiffré par Windows. */
+export function memorySecrets() {
+  const m = new Map();
+  return { get: (k) => m.get(k) ?? null, set: (k, v) => (v == null ? m.delete(k) : m.set(k, v)) };
+}
+
+/**
+ * @param db base BCD
+ * @param secrets coffre { get, set } pour la clé et le mot de passe du Nuage (jamais dans la base, donc jamais dans les sauvegardes)
+ * @param fetchImpl fetch (celui d'Electron dans l'application, pour passer par le proxy de l'école)
+ */
+export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (...a) => fetch(...a), tmpDir = os.tmpdir(), now = () => new Date() } = {}) {
+  const get = (k) => db.prepare('SELECT value FROM settings WHERE key = ?').get(k)?.value ?? '';
+  const set = (k, v) => db.prepare(`INSERT INTO settings (key, value) VALUES (?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(k, v == null ? '' : String(v));
+  const tmp = (ext) => path.join(tmpDir, `bcd-${randomToken().slice(0, 12)}${ext}`);
+  let running = null;
+
+  const key = () => {
+    const hex = secrets.get('cloud_key');
+    if (!hex || !get('cloud_salt')) return null;
+    const k = Buffer.from(hex, 'hex');
+    return keyCheck(k) === get('cloud_key_check') ? k : null;
+  };
+  const dav = () => {
+    const url = get('cloud_webdav_url');
+    const password = secrets.get('cloud_webdav_password');
+    return url && password ? createDavClient({ url, user: get('cloud_webdav_user'), password, fetchImpl }) : null;
+  };
+  const daysSince = (iso) => (iso ? Math.floor((now() - Date.parse(iso)) / 86400000) : null);
+
+  function status() {
+    const k = key();
+    const webdavUrl = get('cloud_webdav_url');
+    const folder = get('cloud_folder');
+    const lastOk = [get('cloud_webdav_last_ok'), get('cloud_folder_last_ok')].filter(Boolean).sort().pop() || null;
+    const active = get('cloud_active') === '1';
+    return {
+      // Interrupteur : désactivée, rien n'est envoyé ni rappelé, mais les réglages sont gardés
+      active,
+      configured: Boolean(webdavUrl || folder),
+      key_set: Boolean(get('cloud_key_check')),
+      key_ok: Boolean(k),
+      key_set_at: get('cloud_key_set_at') || null,
+      webdav: webdavUrl ? {
+        url: webdavUrl,
+        user: get('cloud_webdav_user'),
+        has_password: Boolean(secrets.get('cloud_webdav_password')),
+        last_ok: get('cloud_webdav_last_ok') || null,
+        last_error: get('cloud_webdav_last_error') || null,
+        last_try: get('cloud_webdav_last_try') || null,
+      } : null,
+      folder: folder ? {
+        dir: folder,
+        available: fs.existsSync(folder),
+        last_ok: get('cloud_folder_last_ok') || null,
+        last_error: get('cloud_folder_last_error') || null,
+      } : null,
+      enabled: active && Boolean(webdavUrl || folder),
+      last_ok: lastOk,
+      days_since: daysSince(lastOk),
+      running: Boolean(running),
+    };
+  }
+
+  /** Interrupteur de la sauvegarde en ligne. */
+  function setActive(on) {
+    set('cloud_active', on ? '1' : '0');
+    return status();
+  }
+
+  /** Choisit (ou change) la phrase secrète. Les copies déjà envoyées gardent l'ancienne phrase. */
+  function setPassphrase(passphrase) {
+    const p = normalizePassphrase(passphrase);
+    if (p.length < MIN_PASSPHRASE) throw new HttpError(400, `La phrase secrète doit faire au moins ${MIN_PASSPHRASE} caractères`);
+    const salt = crypto.randomBytes(16);
+    const k = deriveKey(p, salt);
+    set('cloud_salt', salt.toString('hex'));
+    set('cloud_key_check', keyCheck(k));
+    set('cloud_key_set_at', now().toISOString());
+    secrets.set('cloud_key', k.toString('hex'));
+    return status();
+  }
+
+  /** Phrase ressaisie sur cet ordinateur (après une restauration, un changement de PC…) : vérifiée, puis gardée. */
+  function unlock(passphrase) {
+    const salt = get('cloud_salt');
+    if (!salt) throw new HttpError(400, 'Aucune phrase secrète n\'a encore été choisie');
+    const k = deriveKey(passphrase, Buffer.from(salt, 'hex'));
+    if (keyCheck(k) !== get('cloud_key_check')) throw new HttpError(400, 'Phrase secrète incorrecte', 'bad_passphrase');
+    secrets.set('cloud_key', k.toString('hex'));
+    return status();
+  }
+
+  async function configureWebdav({ url, user, password }) {
+    if (!String(url ?? '').trim()) {
+      for (const k of ['cloud_webdav_url', 'cloud_webdav_user', 'cloud_webdav_last_ok', 'cloud_webdav_last_error', 'cloud_webdav_last_try']) set(k, '');
+      secrets.set('cloud_webdav_password', null);
+      return status();
+    }
+    user = String(user ?? '').trim();
+    if (!user) throw new HttpError(400, 'Identifiant manquant');
+    const full = davBase(url, user);
+    const pwd = String(password ?? '') || (full === get('cloud_webdav_url') ? secrets.get('cloud_webdav_password') : '');
+    if (!pwd) throw new HttpError(400, 'Mot de passe d\'application manquant');
+    await createDavClient({ url: full, user, password: pwd, fetchImpl }).ensureFolder();
+    set('cloud_webdav_url', full);
+    set('cloud_webdav_user', user);
+    set('cloud_webdav_last_error', '');
+    secrets.set('cloud_webdav_password', pwd);
+    return status();
+  }
+
+  function configureFolder(dir) {
+    dir = String(dir ?? '').trim();
+    if (dir) {
+      if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new HttpError(400, 'Dossier introuvable');
+      try {
+        const probe = path.join(dir, `.bcd-test-${randomToken().slice(0, 6)}`);
+        fs.writeFileSync(probe, 'ok');
+        fs.rmSync(probe);
+      } catch {
+        throw new HttpError(400, 'Impossible d\'écrire dans ce dossier');
+      }
+    }
+    set('cloud_folder', dir);
+    set('cloud_folder_last_ok', '');
+    set('cloud_folder_last_error', '');
+    return status();
+  }
+
+  const hasData = () => db.prepare('SELECT (SELECT COUNT(*) FROM documents) + (SELECT COUNT(*) FROM users) AS n').get().n > 0;
+
+  /**
+   * Envoie une copie chiffrée vers chaque destination choisie. Les erreurs sont notées (statut), jamais levées,
+   * sauf si `strict` (bouton « Envoyer maintenant »).
+   */
+  async function run({ strict = false } = {}) {
+    if (running) return running;
+    running = (async () => {
+      const k = key();
+      const st = status();
+      if (!st.enabled) {
+        if (strict) throw new HttpError(400, st.active ? 'Aucune destination choisie' : 'Sauvegarde en ligne désactivée');
+        return st;
+      }
+      if (!k) {
+        if (strict) throw new HttpError(400, 'Phrase secrète à saisir sur cet ordinateur', 'no_key');
+        return st;
+      }
+      if (!hasData()) return st;
+      const raw = snapshot(db, tmp('.sqlite'));
+      const name = `${PREFIX}_${stamp(now())}.bcdx`;
+      const enc = tmp('.bcdx');
+      const errors = [];
+      try {
+        await encryptFile(raw, enc, k, Buffer.from(get('cloud_salt'), 'hex'));
+        if (st.webdav) {
+          set('cloud_webdav_last_try', now().toISOString());
+          try {
+            const c = dav();
+            if (!c) throw new HttpError(400, 'Mot de passe d\'application à saisir sur cet ordinateur', 'cloud_auth');
+            await c.ensureFolder();
+            await c.put(name, fs.readFileSync(enc));
+            const all = await c.list();
+            if (!all.some((f) => f.name === name)) throw new HttpError(400, 'Le fichier envoyé n\'apparaît pas dans le Nuage');
+            for (const f of all.slice(KEEP)) await c.remove(f.name);
+            set('cloud_webdav_last_ok', now().toISOString());
+            set('cloud_webdav_last_error', '');
+          } catch (e) {
+            set('cloud_webdav_last_error', e.message);
+            errors.push('Nuage : ' + e.message);
+          }
+        }
+        if (st.folder) {
+          try {
+            if (!fs.existsSync(st.folder.dir)) throw new HttpError(400, 'Dossier introuvable');
+            const dest = path.join(st.folder.dir, name);
+            fs.copyFileSync(enc, dest + '.part');
+            fs.renameSync(dest + '.part', dest);
+            for (const f of folderList(st.folder.dir).slice(KEEP)) fs.rmSync(path.join(st.folder.dir, f.name), { force: true });
+            set('cloud_folder_last_ok', now().toISOString());
+            set('cloud_folder_last_error', '');
+          } catch (e) {
+            set('cloud_folder_last_error', e.message);
+            errors.push('Dossier : ' + e.message);
+          }
+        }
+      } finally {
+        fs.rmSync(raw, { force: true });
+        fs.rmSync(enc, { force: true });
+      }
+      if (strict && errors.length) throw new HttpError(400, errors.join(' — '));
+      return status();
+    })();
+    try {
+      return await running;
+    } finally {
+      running = null;
+    }
+  }
+
+  function folderList(dir) {
+    if (!dir || !fs.existsSync(dir)) return [];
+    return fs.readdirSync(dir)
+      .filter((f) => f.startsWith(PREFIX + '_') && f.endsWith('.bcdx'))
+      .map((name) => ({ name, size: fs.statSync(path.join(dir, name)).size, date: fs.statSync(path.join(dir, name)).mtime.toISOString() }))
+      .sort((a, b) => b.name.localeCompare(a.name));
+  }
+
+  /**
+   * Liste des copies en ligne. `access` permet de lister un Nuage pas encore enregistré (restauration sur un PC neuf).
+   */
+  async function list(source, access) {
+    if (source === 'folder') return folderList(access?.dir ?? get('cloud_folder'));
+    if (source !== 'webdav') throw new HttpError(400, 'Source inconnue');
+    const c = access?.url ? createDavClient({ url: davBase(access.url, access.user), user: access.user, password: access.password, fetchImpl }) : dav();
+    if (!c) throw new HttpError(400, 'Nuage non configuré');
+    return c.list();
+  }
+
+  /** Copie en ligne → base SQLite temporaire déchiffrée (à supprimer par l'appelant). */
+  async function fetchCopy(source, name, passphrase, access) {
+    name = path.basename(String(name ?? ''));
+    if (!name.startsWith(PREFIX + '_') || !name.endsWith('.bcdx')) throw new HttpError(400, 'Nom de sauvegarde invalide');
+    const enc = tmp('.bcdx');
+    try {
+      if (source === 'folder') {
+        const file = path.join(access?.dir ?? get('cloud_folder'), name);
+        if (!fs.existsSync(file)) throw new HttpError(404, 'Sauvegarde introuvable');
+        fs.copyFileSync(file, enc);
+      } else {
+        const c = access?.url ? createDavClient({ url: davBase(access.url, access.user), user: access.user, password: access.password, fetchImpl }) : dav();
+        if (!c) throw new HttpError(400, 'Nuage non configuré');
+        fs.writeFileSync(enc, await c.get(name));
+      }
+      return await openEncrypted(enc, passphrase);
+    } finally {
+      fs.rmSync(enc, { force: true });
+    }
+  }
+
+  /** Fichier .bcdx → base temporaire. Sans phrase : la clé gardée sur ce PC, si c'est la même. */
+  async function openEncrypted(file, passphrase) {
+    const salt = saltOf(file);
+    let k;
+    if (passphrase) k = deriveKey(passphrase, salt);
+    else if (key() && get('cloud_salt') === salt.toString('hex')) k = key();
+    else throw new HttpError(400, 'Phrase secrète nécessaire pour ouvrir cette sauvegarde', 'need_passphrase');
+    const out = await decryptFile(file, tmp('.sqlite'), k);
+    try {
+      inspectBackup(out);
+    } catch (e) {
+      fs.rmSync(out, { force: true });
+      throw e;
+    }
+    return out;
+  }
+
+  async function check(source, name, passphrase, access) {
+    const file = await fetchCopy(source, name, passphrase, access);
+    try {
+      return { ...checkBackup(file), name, current: contentsOf(db) };
+    } finally {
+      fs.rmSync(file, { force: true });
+    }
+  }
+
+  /**
+   * Après une restauration, les paramètres viennent de la sauvegarde (sel, empreinte de la clé, adresse du Nuage) :
+   * la phrase qui vient de servir est gardée si c'est la bonne, et l'accès au Nuage utilisé aussi.
+   */
+  function adoptAfterRestore(passphrase, access) {
+    if (passphrase) {
+      try {
+        unlock(passphrase);
+      } catch { /* sauvegarde faite avec une autre phrase : elle sera redemandée */ }
+    }
+    if (access?.url && access.password) {
+      set('cloud_webdav_url', davBase(access.url, access.user));
+      set('cloud_webdav_user', access.user);
+      secrets.set('cloud_webdav_password', access.password);
+    }
+  }
+
+  /** Vérifie toutes les heures ; envoie si la dernière copie réussie date de plus de `hours`. */
+  function startSchedule({ hours = 24, everyMinutes = 60, firstDelayMs = 120000, onError = console.error } = {}) {
+    const tick = async () => {
+      try {
+        const st = status();
+        if (!st.enabled || !st.key_ok) return;
+        const last = [st.webdav?.last_ok, st.folder?.last_ok].filter(Boolean).sort()[0];
+        const lastTry = st.webdav?.last_try;
+        // Pas plus d'un essai par heure en cas d'échec (Nuage injoignable…)
+        if (lastTry && now() - Date.parse(lastTry) < 55 * 60000 && st.webdav?.last_error) return;
+        if (!last || now() - Date.parse(last) >= hours * 3600000) await run();
+      } catch (e) {
+        onError(e);
+      }
+    };
+    const first = setTimeout(tick, firstDelayMs);
+    const timer = setInterval(tick, everyMinutes * 60000);
+    first.unref?.();
+    timer.unref?.();
+    return () => { clearTimeout(first); clearInterval(timer); };
+  }
+
+  return { status, setActive, setPassphrase, unlock, configureWebdav, configureFolder, run, list, fetchCopy, openEncrypted, check, adoptAfterRestore, startSchedule };
+}

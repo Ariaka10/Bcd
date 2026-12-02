@@ -1,6 +1,7 @@
 import { api } from '../api.js';
 import { esc, toast, formData, modal, $, $$ } from '../ui.js';
 import { state, navigate } from '../state.js';
+import { openRestoreWizard } from '../cloud.js';
 
 async function afterLogin() {
   state.user = (await api.get('/me')).user;
@@ -49,7 +50,11 @@ export function renderSetup(app) {
       <label>Identifiant <input name="username" autocomplete="username" required></label>
       <label>Mot de passe (6 caractères min.) <input name="password" type="password" minlength="6" autocomplete="new-password" required></label>
       <button class="btn btn-primary btn-lg">Créer la BCD</button>
-    </form></div>`;
+    </form>
+    <div class="card" style="text-align:center"><p class="muted" style="margin-top:0">Nouvel ordinateur ? La BCD de l'école est sauvegardée
+      dans le Nuage, un dossier ou sur une clé :</p>
+      <button class="btn" id="recover">♻️ Récupérer une BCD sauvegardée</button></div></div>`;
+  $('#recover').onclick = () => openRestoreWizard({ fresh: true });
   $('#setup').onsubmit = async (e) => {
     e.preventDefault();
     const data = formData(e.target);

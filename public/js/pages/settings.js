@@ -2,6 +2,7 @@ import { api } from '../api.js';
 import { esc, toast, formData, confirmBox, fmtDate, modal, $, $$ } from '../ui.js';
 import { state, navigate } from '../state.js';
 import { runUpdate } from '../update.js';
+import { renderCloudCard } from '../cloud.js';
 
 export async function render(app, { path }) {
   if (path === '/mon-compte') return renderAccount(app);
@@ -37,10 +38,12 @@ export async function render(app, { path }) {
       <div id="repair-result"></div></div>
     <div class="card" id="covers"></div>
     <div class="card" id="backups"></div>
+    <div class="card" id="cloud"></div>
     <div class="card" id="extra"></div>
     <div class="card" id="version"></div>`;
   renderCovers();
   renderBackups();
+  renderCloudCard($('#cloud'));
   renderExtra();
   renderVersion();
   $('#f').onsubmit = async (e) => {
@@ -228,11 +231,25 @@ function showCheck(r, where) {
     <div class="actions"><button class="btn btn-primary" data-close>OK</button></div>`);
 }
 
+function askPassphrase() {
+  return new Promise((resolve) => {
+    const dlg = modal('🔐 Copie chiffrée', `<form id="ap" class="grid"><p>Tapez la phrase secrète de la fiche de secours.</p>
+      <input name="p" autocomplete="off" class="mono" required>
+      <div class="actions"><button type="button" class="btn" data-close>Annuler</button><button class="btn btn-primary">Restaurer</button></div></form>`);
+    let value = null;
+    $('#ap', dlg).onsubmit = (e) => { e.preventDefault(); value = e.target.p.value; dlg.close(); };
+    dlg.addEventListener('close', () => resolve(value));
+  });
+}
+
 function restored(r) {
   alert(`Restauration terminée : ${r.documents} documents, ${r.users} usagers.\nVeuillez vous reconnecter.`);
   location.hash = '#/connexion';
   location.reload();
 }
+
+// Tableau des sauvegardes locales : seulement la plus récente, sauf si on demande à tout voir.
+let backupsExpanded = false;
 
 async function renderBackups() {
   const box = $('#backups');
@@ -244,24 +261,40 @@ async function renderBackups() {
     <div class="row">
       <a class="btn btn-primary" href="/api/admin/backup" download>⬇️ Enregistrer une sauvegarde…</a>
       <label class="btn" style="font-weight:500">📂 Restaurer depuis un fichier…
-        <input type="file" id="restore-file" accept=".sqlite,.db" hidden></label>
+        <input type="file" id="restore-file" accept=".sqlite,.db,.bcdx" hidden></label>
       ${dir ? '<button class="btn" id="backup-now">💾 Sauvegarder maintenant</button>' : ''}</div>
     ${dir ? `<h3>Sauvegardes enregistrées sur cet ordinateur</h3>
       <p class="small muted">Sauvegardes automatiques : toutes les 30 minutes pendant l'utilisation s'il y a eu des changements (les 12 dernières), et à chaque fermeture (les 15 dernières). Chaque modification est en plus enregistrée immédiatement : une coupure de courant ne fait pas perdre le travail de la journée.<br>
         Dossier : <code>${esc(dir)}</code></p>
-      ${items.length ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th class="num">Taille</th><th></th></tr></thead>
-        <tbody>${items.map((b) => `<tr><td>${fmtDate(b.date)} ${new Date(b.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</td>
+      ${items.length ? `<div class="table-wrap"><table ${backupsExpanded ? '' : 'data-no-tools'}><thead><tr><th>Date</th><th>Type</th><th class="num">Taille</th><th></th></tr></thead>
+        <tbody>${items.slice(0, backupsExpanded ? items.length : 1).map((b) => `<tr><td>${fmtDate(b.date)} ${new Date(b.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</td>
           <td>${kindOf(b.name)}</td><td class="num">${(b.size / 1024 / 1024).toFixed(1).replace('.', ',')} Mo</td>
           <td class="num"><div class="row-actions"><button class="btn btn-sm check" data-name="${esc(b.name)}">🔍 Vérifier</button>
-            <button class="btn btn-sm restore" data-name="${esc(b.name)}">↩️ Restaurer</button></div></td></tr>`).join('')}</tbody></table></div>`
+            <button class="btn btn-sm restore" data-name="${esc(b.name)}">↩️ Restaurer</button></div></td></tr>`).join('')}</tbody></table></div>
+        ${items.length > 1 ? `<button class="btn btn-sm btn-ghost" id="backups-more">${backupsExpanded ? '▲ Voir moins'
+          : `▼ Voir plus <span class="muted">(${items.length - 1} autre${items.length > 2 ? 's' : ''})</span>`}</button>` : ''}`
         : '<p class="muted">Aucune pour le moment.</p>'}` : ''}`;
+  const more = $('#backups-more', box);
+  if (more) more.onclick = () => { backupsExpanded = !backupsExpanded; renderBackups(); };
 
   $('#restore-file', box).onchange = async (e) => {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file || !(await confirmBox(`Restaurer « ${file.name} » ? ${WARN}`, { danger: true, ok: 'Restaurer' }))) return;
+    // Copie en ligne chiffrée (.bcdx) : la phrase secrète est demandée seulement si ce n'est pas celle de cet ordinateur.
+    const enc = file.name.toLowerCase().endsWith('.bcdx');
+    const send = (passphrase = '') => fetch(enc ? '/api/admin/cloud/restore-file' : '/api/admin/restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', ...(enc ? { 'X-Bcd-Passphrase': encodeURIComponent(passphrase) } : {}) },
+      body: file,
+    });
     try {
-      const res = await fetch('/api/admin/restore', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
+      let res = await send();
+      if (enc && !res.ok) {
+        const passphrase = await askPassphrase();
+        if (!passphrase) return;
+        res = await send(passphrase);
+      }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       restored(data);

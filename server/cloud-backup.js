@@ -24,7 +24,24 @@ const HEADER = MAGIC.length + 1 + 16 + 12; // 33 octets
 const TAG = 16;
 const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 export const PREFIX = 'bcd-enligne';
-export const KEEP = 30;
+export const KEEP_CHOICES = [5, 10, 20, 30];
+export const KEEP_DEFAULT = 10;
+
+/**
+ * Copies à supprimer : on garde une copie par jour (la dernière de la journée) pour les `days` derniers jours
+ * d'utilisation. Fermer BCD trois fois dans la journée ne fait donc pas disparaître plus vite les jours précédents.
+ */
+export function toPrune(items, days) {
+  const sorted = [...items].sort((a, b) => b.name.localeCompare(a.name)); // le nom contient la date et l'heure
+  const kept = new Set();
+  const out = [];
+  for (const f of sorted) {
+    const day = f.name.match(/_(\d{4}-\d{2}-\d{2})_/)?.[1] ?? f.name;
+    if (kept.has(day) || kept.size >= days) out.push(f);
+    else kept.add(day);
+  }
+  return out;
+}
 export const FOLDER = 'BCD-sauvegardes';
 export const MIN_PASSPHRASE = 12;
 
@@ -257,6 +274,7 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
     const password = secrets.get('cloud_webdav_password');
     return url && password ? createDavClient({ url, user: get('cloud_webdav_user'), password, fetchImpl }) : null;
   };
+  const keepDays = () => (KEEP_CHOICES.includes(Number(get('cloud_keep_days'))) ? Number(get('cloud_keep_days')) : KEEP_DEFAULT);
   const daysSince = (iso) => (iso ? Math.floor((now() - Date.parse(iso)) / 86400000) : null);
 
   function status() {
@@ -289,8 +307,17 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
       enabled: active && Boolean(webdavUrl || folder),
       last_ok: lastOk,
       days_since: daysSince(lastOk),
+      keep_days: keepDays(),
       running: Boolean(running),
     };
+  }
+
+  /** Nombre de jours d'utilisation gardés en ligne (une copie par jour). */
+  function setKeep(n) {
+    n = Number(n);
+    if (!KEEP_CHOICES.includes(n)) throw new HttpError(400, 'Nombre de copies à garder invalide');
+    set('cloud_keep_days', String(n));
+    return status();
   }
 
   /** Interrupteur de la sauvegarde en ligne. */
@@ -394,7 +421,7 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
             await c.put(name, fs.readFileSync(enc));
             const all = await c.list();
             if (!all.some((f) => f.name === name)) throw new HttpError(400, 'Le fichier envoyé n\'apparaît pas dans le Nuage');
-            for (const f of all.slice(KEEP)) await c.remove(f.name);
+            for (const f of toPrune(all, keepDays())) await c.remove(f.name);
             set('cloud_webdav_last_ok', now().toISOString());
             set('cloud_webdav_last_error', '');
           } catch (e) {
@@ -408,7 +435,7 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
             const dest = path.join(st.folder.dir, name);
             fs.copyFileSync(enc, dest + '.part');
             fs.renameSync(dest + '.part', dest);
-            for (const f of folderList(st.folder.dir).slice(KEEP)) fs.rmSync(path.join(st.folder.dir, f.name), { force: true });
+            for (const f of toPrune(folderList(st.folder.dir), keepDays())) fs.rmSync(path.join(st.folder.dir, f.name), { force: true });
             set('cloud_folder_last_ok', now().toISOString());
             set('cloud_folder_last_error', '');
           } catch (e) {
@@ -535,5 +562,5 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
     return () => { clearTimeout(first); clearInterval(timer); };
   }
 
-  return { status, setActive, setPassphrase, unlock, configureWebdav, configureFolder, run, list, fetchCopy, openEncrypted, check, adoptAfterRestore, startSchedule };
+  return { status, setKeep, setActive, setPassphrase, unlock, configureWebdav, configureFolder, run, list, fetchCopy, openEncrypted, check, adoptAfterRestore, startSchedule };
 }

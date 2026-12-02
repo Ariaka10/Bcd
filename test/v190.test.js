@@ -8,7 +8,7 @@ import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
 import { snapshot } from '../server/backup.js';
 import {
-  encryptFile, decryptFile, deriveKey, davBase, parsePropfind, suggestPassphrase, isEncrypted, memorySecrets, KEEP,
+  encryptFile, decryptFile, deriveKey, davBase, parsePropfind, suggestPassphrase, isEncrypted, memorySecrets, KEEP_DEFAULT, toPrune,
 } from '../server/cloud-backup.js';
 
 /* ---------- Faux Nuage (WebDAV minimal, comme Nextcloud) ---------- */
@@ -149,14 +149,27 @@ test('Sauvegarde en ligne : phrase, Nuage, dossier, envoi et rotation', async ()
   assert.equal(files.get(sent[0]).data.includes(Buffer.from('Gruffalo')), false, 'envoyé chiffré');
   assert.equal(fs.readdirSync(sync).filter((f) => f.endsWith('.bcdx')).length, 1);
 
-  // Rotation : 30 copies gardées
-  for (let i = 0; i < KEEP + 2; i++) {
+  // Rotation : une copie par jour, les 10 derniers jours d'utilisation par défaut
+  assert.equal(r.data.keep_days, KEEP_DEFAULT);
+  for (let i = 0; i < KEEP_DEFAULT + 2; i++) {
     files.set(`/remote.php/dav/files/${USER}/BCD-sauvegardes/bcd-enligne_2020-01-${String(i + 1).padStart(2, '0')}_10h0000.bcdx`, { data: Buffer.from('x'), date: new Date(2020, 0, i + 1) });
   }
   await adm.post('/api/admin/cloud/run');
   const left = [...files.keys()].filter((f) => f.endsWith('.bcdx'));
-  assert.equal(left.length, KEEP);
+  assert.equal(left.length, KEEP_DEFAULT);
   assert.ok(!left.some((f) => f.includes('2020-01-01_')), 'les plus anciennes sont supprimées');
+  // Réglable : 5 jours
+  r = await adm.put('/api/admin/cloud/keep', { days: 5 });
+  assert.equal(r.data.keep_days, 5);
+  assert.equal((await adm.put('/api/admin/cloud/keep', { days: 7 })).status, 400);
+  await adm.post('/api/admin/cloud/run');
+  assert.equal([...files.keys()].filter((f) => f.endsWith('.bcdx')).length, 5);
+  await adm.put('/api/admin/cloud/keep', { days: 10 });
+  // Plusieurs fermetures le même jour : seule la dernière de la journée est gardée, les jours précédents restent
+  const n = (d, h) => ({ name: `bcd-enligne_2026-12-0${d}_${String(h).padStart(2, "0")}h000000.bcdx` });
+  const del = toPrune([n(1, 10), n(1, 16), n(2, 9), n(2, 12), n(2, 17), n(3, 8)], 2).map((f) => f.name).sort();
+  assert.deepEqual(del, ['bcd-enligne_2026-12-01_10h000000.bcdx', 'bcd-enligne_2026-12-01_16h000000.bcdx',
+    'bcd-enligne_2026-12-02_09h000000.bcdx', 'bcd-enligne_2026-12-02_12h000000.bcdx']);
 
   // Interrupteur : désactivée, plus d'envoi (réglages gardés), puis réactivée
   r = await adm.put('/api/admin/cloud/active', { active: false });

@@ -126,7 +126,8 @@ Au premier lancement, l'application demande le nom de l'école et crée le compt
 - **Clé USB repérée dès qu'elle est branchée** : BCD propose d'y faire une sauvegarde ; une clé mémorisée la reçoit
   automatiquement (au branchement et à chaque fermeture), même si Windows lui donne une autre lettre.
 - **Sauvegarde en ligne chiffrée** (facultative) : une copie par jour d'utilisation vers le **Nuage d'apps.education.fr**
-  (ou un autre Nextcloud, en WebDAV) et/ou un **dossier synchronisé** (OneDrive, Google Drive…), les 30 dernières gardées.
+  (ou un autre Nextcloud, en WebDAV) et/ou un **dossier synchronisé** (OneDrive, Google Drive…) ; une copie par jour gardée
+  pour les 10 derniers jours d'utilisation (réglable).
   Chiffrée en AES-256 sur l'ordinateur avec la **phrase secrète de l'école** (fiche de secours imprimée) : l'hébergeur ne
   peut pas la lire. La phrase et le mot de passe du Nuage restent dans un coffre protégé par Windows, hors de la base.
   Sur un **ordinateur neuf**, « Récupérer une BCD sauvegardée » dès l'écran de bienvenue.

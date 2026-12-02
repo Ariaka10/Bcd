@@ -23,6 +23,7 @@ const accessOf = (b) => (b?.access && (b.access.url || b.access.dir) ? {
 
 export default function (r, { cloud, backupDir }) {
   r.get('/api/admin/cloud', admin, () => cloud.status());
+  r.put('/api/admin/cloud/keep', admin, ({ body }) => cloud.setKeep(body?.days));
   r.put('/api/admin/cloud/active', admin, ({ body }) => cloud.setActive(Boolean(body?.active)));
   r.get('/api/admin/cloud/suggest', admin, () => ({ passphrase: suggestPassphrase() }));
   r.put('/api/admin/cloud/passphrase', admin, ({ body }) => cloud.setPassphrase(body?.passphrase));

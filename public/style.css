@@ -742,3 +742,5 @@ input.guessed { background: var(--primary-soft); }
 @media (prefers-reduced-motion: reduce) { .switch .slider, .switch .slider::after { transition: none; } }
 .exp-tag { color: #c0262d; font-weight: 800; font-size: .8em; text-transform: uppercase; letter-spacing: .04em; margin-left: .35rem; vertical-align: middle; }
 #backups-more { margin-top: .4rem; }
+.cloud-keep { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.cloud-keep select { width: auto; margin: 0; padding: .2rem .5rem; }

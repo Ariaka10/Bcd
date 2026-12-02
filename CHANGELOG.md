@@ -19,6 +19,7 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
   élèves et classes, espace élève, chaque profil, paramètres, sauvegardes, rentrée, questions fréquentes.
 - **Dossier RGPD** (PDF) pour la direction et le DPD académique : fiche de registre, inventaire des données, durées de
   conservation (sauvegardes comprises), ce qui sort de l'ordinateur, sécurité, modèle d'information des familles.
+  Aussi en **version Word** (champs à compléter surlignés en jaune).
 
 ### Données personnelles
 - Les copies faites **avant une mise à jour** ne sont plus gardées indéfiniment : seules les 3 dernières restent

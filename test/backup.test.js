@@ -35,7 +35,8 @@ test('sauvegarde, téléchargement et restauration', async () => {
     const dl = await call('GET', '/api/admin/backup');
     assert.equal(dl.status, 200);
     const file = Buffer.from(await dl.res.arrayBuffer());
-    assert.equal(file.subarray(0, 15).toString(), 'SQLite format 3');
+    assert.equal(file.subarray(0, 4).toString(), 'BCDL', 'sauvegarde compressée .bcdl');
+    assert.match(dl.res.headers.get('content-disposition'), /\.bcdl"/);
 
     await call('POST', '/api/documents', { title: 'Après', doc_type: 'roman' });
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM documents').get().n, 2);
@@ -57,7 +58,7 @@ test('sauvegarde, téléchargement et restauration', async () => {
     // Rotation des sauvegardes automatiques
     for (let i = 0; i < 4; i++) {
       const f = autoBackup(db, backupDir, { keep: 2, prefix: 'bcd-auto' });
-      fs.renameSync(f, f.replace('.sqlite', `-${i}.sqlite`));
+      fs.renameSync(f, f.replace('.bcdl', `-${i}.bcdl`));
     }
     autoBackup(db, backupDir, { keep: 2, prefix: 'bcd-auto' });
     assert.equal(listBackups(backupDir).filter((b) => b.name.startsWith('bcd-auto_')).length, 2);

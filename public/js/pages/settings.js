@@ -291,7 +291,7 @@ async function renderBackups() {
     <div class="row">
       <a class="btn btn-primary" href="/api/admin/backup" download>⬇️ Enregistrer une sauvegarde…</a>
       <label class="btn" style="font-weight:500">📂 Restaurer depuis un fichier…
-        <input type="file" id="restore-file" accept=".sqlite,.db,.bcdx" hidden></label>
+        <input type="file" id="restore-file" accept=".bcdl,.bcdx,.sqlite,.db" hidden></label>
       ${dir ? '<button class="btn" id="backup-now">💾 Sauvegarder maintenant</button>' : ''}</div>
     ${dir ? `<h3>Sauvegardes enregistrées sur cet ordinateur</h3>
       <p class="small muted">Sauvegardes automatiques : toutes les 30 minutes pendant l'utilisation s'il y a eu des changements (les 12 dernières), et à chaque fermeture (les 15 dernières). Chaque modification est en plus enregistrée immédiatement : une coupure de courant ne fait pas perdre le travail de la journée.<br>

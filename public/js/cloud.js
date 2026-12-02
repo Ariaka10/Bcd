@@ -362,8 +362,8 @@ export function openRestoreWizard({ saved = null, fresh = false } = {}) {
     } else if (source === 'file') {
       body = `<form id="ff" class="grid">
         <p>Un fichier <code>.bcdx</code> (copie chiffrée, téléchargée depuis le Nuage ou trouvée sur une clé USB)
-          ou <code>.sqlite</code> (sauvegarde de cet ordinateur).</p>
-        <label>Fichier <input type="file" name="file" accept=".bcdx,.sqlite,.db" required></label>
+          ou <code>.bcdl</code> (sauvegarde de cet ordinateur ou d'une clé USB ; les anciennes <code>.sqlite</code> aussi).</p>
+        <label>Fichier <input type="file" name="file" accept=".bcdl,.bcdx,.sqlite,.db" required></label>
         <label>Phrase secrète <span class="muted small">(fichier .bcdx)</span> <input name="p" autocomplete="off" class="mono"></label>
         <div class="actions"><button class="btn btn-danger">↩️ Restaurer ce fichier</button></div></form>`;
     }

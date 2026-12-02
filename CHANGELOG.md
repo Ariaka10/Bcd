@@ -2,6 +2,20 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.9.3] — 2026-12-02 · Sauvegardes locales .bcdl
+
+### Sauvegardes
+- **Les sauvegardes locales deviennent des fichiers `.bcdl`** (l pour local) : sur l'ordinateur, sur les clés USB et pour
+  « Enregistrer une sauvegarde… ». Chaque sauvegarde reste un seul fichier, désormais **compressé** (environ trois fois plus
+  petit hors couvertures) et reconnaissable au premier coup d'œil.
+- Les **anciennes sauvegardes `.sqlite`** sont toujours listées, vérifiées et restaurées ; elles disparaissent peu à peu avec
+  le renouvellement habituel des sauvegardes.
+- « Restaurer depuis un fichier » accepte les `.bcdl`, les copies en ligne `.bcdx` et les anciennes `.sqlite`.
+
+### Documentation
+- **`format.md`** (à la racine du dépôt) décrit les deux formats : `.bcdl` (sauvegarde locale) et `.bcdx` (copie en ligne
+  chiffrée), avec la façon de les relire sans BCD.
+
 ## [1.9.2] — 2026-12-02 · Magazines à la douchette
 
 ### Magazines

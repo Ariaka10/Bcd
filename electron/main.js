@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
-import { autoBackup, backupFileName, copyToExtraDir, startPeriodicBackups } from '../server/backup.js';
+import { autoBackup, backupFileName, copyToExtraDir, startPeriodicBackups, packFile, isBackupName } from '../server/backup.js';
 import { setFetch } from '../server/notice.js';
 import { createUsbWatcher } from '../server/usb.js';
 import { listDrives } from './drives.js';
@@ -199,12 +199,18 @@ function backupBeforeUpgrade(dbFile) {
   if (fs.existsSync(dbFile) && previous !== app.getVersion()) {
     const raw = new DatabaseSync(dbFile);
     try {
-      raw.prepare('VACUUM INTO ?').run(path.join(backupDir, backupFileName(`bcd-avant-version-${app.getVersion()}`)));
+      const tmp = path.join(backupDir, `.avant-version-${Date.now()}.sqlite`);
+      try {
+        raw.prepare('VACUUM INTO ?').run(tmp);
+        packFile(tmp, path.join(backupDir, backupFileName(`bcd-avant-version-${app.getVersion()}`)));
+      } finally {
+        fs.rmSync(tmp, { force: true });
+      }
     } finally {
       raw.close();
     }
     // Seules les 3 dernières sont gardées : de vieilles copies garderaient sinon pour toujours les élèves partis (RGPD).
-    const old = fs.readdirSync(backupDir).filter((f) => f.startsWith('bcd-avant-version-') && f.endsWith('.sqlite'))
+    const old = fs.readdirSync(backupDir).filter((f) => f.startsWith('bcd-avant-version-') && isBackupName(f))
       .map((f) => ({ f, t: fs.statSync(path.join(backupDir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
     for (const { f } of old.slice(3)) fs.rmSync(path.join(backupDir, f), { force: true });
   }

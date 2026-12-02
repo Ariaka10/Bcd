@@ -53,7 +53,7 @@ test('sauvegarde, téléchargement et restauration', async () => {
 
     // Une copie de sécurité a été faite avant la restauration
     const list = await (await call('GET', '/api/admin/backups')).res.json();
-    assert.ok(list.items.some((b) => b.name.startsWith('bcd-avant-restauration_')));
+    assert.ok(list.items.some((b) => b.name.startsWith('5 - Avant une restauration/') && b.kind === 'avant restauration'));
 
     // Rotation des sauvegardes automatiques
     for (let i = 0; i < 4; i++) {
@@ -61,7 +61,7 @@ test('sauvegarde, téléchargement et restauration', async () => {
       fs.renameSync(f, f.replace('.bcdl', `-${i}.bcdl`));
     }
     autoBackup(db, backupDir, { keep: 2, prefix: 'bcd-auto' });
-    assert.equal(listBackups(backupDir).filter((b) => b.name.startsWith('bcd-auto_')).length, 2);
+    assert.equal(listBackups(backupDir).filter((b) => b.name.startsWith('1 - À la fermeture/')).length, 2);
   } finally {
     server.close();
     db.close();

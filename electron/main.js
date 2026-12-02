@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
-import { autoBackup, backupFileName, copyToExtraDir, startPeriodicBackups, packFile, isBackupName } from '../server/backup.js';
+import { autoBackup, copyToExtraDir, startPeriodicBackups, packFile, organizeBackups, kindDir, datedName, pruneDir } from '../server/backup.js';
 import { setFetch } from '../server/notice.js';
 import { createUsbWatcher } from '../server/usb.js';
 import { listDrives } from './drives.js';
@@ -95,6 +95,12 @@ async function start() {
   dataDir = process.env.BCD_DATA_DIR ?? path.join(app.getPath('documents'), 'BCD');
   backupDir = path.join(dataDir, 'Sauvegardes');
   fs.mkdirSync(backupDir, { recursive: true });
+  // Sauvegardes rangées par type dans des sous-dossiers (celles d'avant la 1.9.3 y sont déplacées une fois)
+  try {
+    organizeBackups(backupDir);
+  } catch (e) {
+    console.error('Rangement des sauvegardes :', e);
+  }
   const dbFile = path.join(dataDir, 'bcd.sqlite');
   backupBeforeUpgrade(dbFile);
   db = openDb(dbFile);
@@ -202,17 +208,17 @@ function backupBeforeUpgrade(dbFile) {
       const tmp = path.join(backupDir, `.avant-version-${Date.now()}.sqlite`);
       try {
         raw.prepare('VACUUM INTO ?').run(tmp);
-        packFile(tmp, path.join(backupDir, backupFileName(`bcd-avant-version-${app.getVersion()}`)));
+        const target = kindDir(backupDir, 'bcd-avant-version');
+        fs.mkdirSync(target, { recursive: true });
+        packFile(tmp, path.join(target, datedName(new Date(), ` (avant la version ${app.getVersion()})`)));
+        // Seules les 3 dernières sont gardées : de vieilles copies garderaient sinon pour toujours les élèves partis (RGPD).
+        pruneDir(target, 3);
       } finally {
         fs.rmSync(tmp, { force: true });
       }
     } finally {
       raw.close();
     }
-    // Seules les 3 dernières sont gardées : de vieilles copies garderaient sinon pour toujours les élèves partis (RGPD).
-    const old = fs.readdirSync(backupDir).filter((f) => f.startsWith('bcd-avant-version-') && isBackupName(f))
-      .map((f) => ({ f, t: fs.statSync(path.join(backupDir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
-    for (const { f } of old.slice(3)) fs.rmSync(path.join(backupDir, f), { force: true });
   }
   fs.writeFileSync(versionFile, app.getVersion());
 }

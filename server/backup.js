@@ -90,6 +90,91 @@ export function backupFileName(prefix = 'bcd-sauvegarde') {
   return `${prefix}_${stamp()}${BACKUP_EXT}`;
 }
 
+/*
+ * Sauvegardes sur l'ordinateur : un sous-dossier par type, les fichiers au nom de leur date (« 2026-12-02 16h30.bcdl »).
+ * Sur une clé USB (ou un dossier choisi), les sauvegardes sont toutes du même type : pas de sous-dossier.
+ */
+export const KINDS = {
+  'bcd-auto': { folder: '1 - À la fermeture', label: 'à la fermeture' },
+  'bcd-periodique': { folder: "2 - Pendant l'utilisation", label: "pendant l'utilisation" },
+  'bcd-manuelle': { folder: '3 - Manuelles', label: 'manuelle' },
+  'bcd-avant-version': { folder: '4 - Avant une mise à jour', label: 'avant mise à jour' },
+  'bcd-avant-restauration': { folder: '5 - Avant une restauration', label: 'avant restauration' },
+};
+
+/** « 2026-12-02 16h30.bcdl », avec un complément éventuel : « 2026-12-02 16h30 (avant la version 1.9.3).bcdl ». */
+export function datedName(d = new Date(), suffix = '') {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}h${p(d.getMinutes())}${suffix}${BACKUP_EXT}`;
+}
+
+/** Fichier de sauvegarde fait par BCD (nouveau nom daté, ou ancien nom « bcd-… »), pour le ménage sans toucher au reste. */
+const isOurs = (f) => isBackupName(f) && (/^bcd-/.test(f) || /^\d{4}-\d{2}-\d{2} \d{2}h\d{2}/.test(f));
+
+/** Dossier d'un type de sauvegarde. */
+export function kindDir(dir, prefix) {
+  return path.join(dir, KINDS[prefix]?.folder ?? prefix);
+}
+
+/** Garde les `keep` sauvegardes les plus récentes d'un dossier. */
+export function pruneDir(dir, keep) {
+  if (!fs.existsSync(dir)) return;
+  const all = fs.readdirSync(dir).filter(isOurs)
+    .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t || b.f.localeCompare(a.f));
+  for (const { f } of all.slice(keep)) fs.rmSync(path.join(dir, f), { force: true });
+}
+
+const LISEZ_MOI = `Sauvegardes de la BCD
+=====================
+
+Chaque fichier .bcdl est une copie complète de la BCD (livres, élèves, prêts, réglages) à la date indiquée.
+BCD les fait tout seul ; les plus anciennes sont supprimées au fur et à mesure.
+
+1 - À la fermeture          une à chaque fermeture de BCD (les 15 dernières) : en général, c'est celle qu'on restaure
+2 - Pendant l'utilisation   toutes les 30 minutes s'il y a eu des changements (les 12 dernières)
+3 - Manuelles               « Sauvegarder maintenant » dans Paramètres (les 30 dernières)
+4 - Avant une mise à jour   juste avant l'installation d'une nouvelle version (les 3 dernières)
+5 - Avant une restauration  l'état de la BCD juste avant une restauration (les 5 dernières)
+
+Pour revenir à une sauvegarde : dans BCD, Paramètres → Sauvegardes, bouton « Restaurer » sur la bonne ligne,
+ou « Restaurer depuis un fichier… » en choisissant le fichier ici.
+Une copie de cet état est faite avant, rien n'est perdu.
+
+Ces sauvegardes contiennent les noms des élèves : ne les copiez pas n'importe où.
+Pour les protéger d'une panne ou d'un vol de l'ordinateur, gardez aussi une copie sur une clé USB (Paramètres → Sauvegardes).
+`;
+
+/**
+ * Range les sauvegardes d'avant la 1.9.3 (« bcd-auto_2026-11-30_16h00.sqlite » à la racine) dans les sous-dossiers,
+ * sous leur nom daté, et écrit le LISEZ-MOI. Sans danger si on l'appelle plusieurs fois.
+ */
+export function organizeBackups(dir) {
+  if (!dir) return;
+  fs.mkdirSync(dir, { recursive: true });
+  for (const f of fs.readdirSync(dir)) {
+    const m = f.match(/^(bcd-avant-version-(\d+(?:\.\d+)*)|bcd-[a-z-]+?)_(\d{4}-\d{2}-\d{2})_(\d{2})h(\d{2})\.(sqlite|bcdl)$/);
+    if (!m) continue;
+    const prefix = m[2] ? 'bcd-avant-version' : m[1];
+    if (!KINDS[prefix]) continue;
+    const target = kindDir(dir, prefix);
+    const name = `${m[3]} ${m[4]}h${m[5]}${m[2] ? ` (avant la version ${m[2]})` : ''}.${m[6]}`;
+    fs.mkdirSync(target, { recursive: true });
+    if (!fs.existsSync(path.join(target, name))) fs.renameSync(path.join(dir, f), path.join(target, name));
+  }
+  try {
+    fs.writeFileSync(path.join(dir, 'LISEZ-MOI.txt'), LISEZ_MOI.replace(/\n/g, '\r\n'));
+  } catch { /* sans importance */ }
+}
+
+/** Fichier d'une sauvegarde de la liste (« 1 - À la fermeture/2026-12-02 16h30.bcdl »), ou null s'il n'existe pas. */
+export function resolveBackup(dir, name) {
+  const parts = String(name ?? '').split('/');
+  if (!dir || parts.length > 2 || parts.some((x) => !x || x === '..' || x.startsWith('.'))) return null;
+  const file = path.join(dir, ...parts);
+  if (!path.resolve(file).startsWith(path.resolve(dir) + path.sep) || !isBackupName(file) || !fs.existsSync(file)) return null;
+  return file;
+}
+
 /** Sauvegarde compressée (.bcdl) de la base, même pendant son utilisation. */
 export function writeBackup(db, dest) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -102,24 +187,34 @@ export function writeBackup(db, dest) {
   }
 }
 
-/** Sauvegarde automatique : garde les `keep` plus récentes de ce type (anciennes .sqlite comprises). */
-export function autoBackup(db, dir, { keep = 10, prefix = 'bcd-auto' } = {}) {
-  const file = writeBackup(db, path.join(dir, backupFileName(prefix)));
-  const old = fs.readdirSync(dir).filter((f) => f.startsWith(prefix + '_') && isBackupName(f))
-    .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t || b.f.localeCompare(a.f));
-  for (const { f } of old.slice(keep)) fs.rmSync(path.join(dir, f), { force: true });
+/**
+ * Sauvegarde automatique : garde les `keep` plus récentes de ce type.
+ * Sur l'ordinateur, dans le sous-dossier du type ; `flat` (clé USB, dossier choisi) : directement dans `dir`.
+ */
+export function autoBackup(db, dir, { keep = 10, prefix = 'bcd-auto', flat = false, suffix = '' } = {}) {
+  const target = flat ? dir : kindDir(dir, prefix);
+  const file = writeBackup(db, path.join(target, datedName(new Date(), suffix)));
+  pruneDir(target, keep);
   return file;
 }
 
+/** Sauvegardes d'un dossier, sous-dossiers par type compris. `name` : chemin relatif (« 1 - À la fermeture/… »). */
 export function listBackups(dir) {
   if (!dir || !fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir)
-    .filter(isBackupName)
-    .map((name) => {
-      const st = fs.statSync(path.join(dir, name));
-      return { name, size: st.size, date: st.mtime.toISOString() };
-    })
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const out = [];
+  const add = (rel, kind) => {
+    const st = fs.statSync(path.join(dir, ...rel.split('/')));
+    out.push({ name: rel, file: rel.split('/').at(-1), kind, size: st.size, date: st.mtime.toISOString() });
+  };
+  for (const f of fs.readdirSync(dir)) {
+    if (isBackupName(f)) add(f, KINDS[Object.keys(KINDS).find((k) => f.startsWith(k))]?.label ?? '');
+  }
+  for (const k of Object.values(KINDS)) {
+    const sub = path.join(dir, k.folder);
+    if (!fs.existsSync(sub)) continue;
+    for (const f of fs.readdirSync(sub)) if (isBackupName(f)) add(`${k.folder}/${f}`, k.label);
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /** Vérifie qu'un fichier est bien une sauvegarde BCD ; renvoie quelques chiffres. */
@@ -197,7 +292,10 @@ export function checkBackup(file) {
 
 /** Sauvegarde la plus récente d'un dossier (clé USB…), ou null. */
 export function latestBackupIn(dir) {
-  return listBackups(dir).find((b) => b.name.startsWith('bcd-')) ?? null;
+  if (!dir || !fs.existsSync(dir)) return null;
+  const f = fs.readdirSync(dir).filter(isOurs)
+    .map((name) => ({ name, t: fs.statSync(path.join(dir, name)).mtimeMs })).sort((a, b) => b.t - a.t)[0];
+  return f ? { name: f.name, date: new Date(f.t).toISOString() } : null;
 }
 
 /**
@@ -259,7 +357,7 @@ export function resolveExtraDir(dir) {
 export function copyToExtraDir(db, dir) {
   const target = resolveExtraDir(dir);
   if (!target) return null;
-  const file = autoBackup(db, target, { keep: 10, prefix: 'bcd-auto' });
+  const file = autoBackup(db, target, { keep: 10, flat: true });
   db.prepare(`INSERT INTO settings (key, value) VALUES ('extra_backup_last', ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(new Date().toISOString());
   return file;

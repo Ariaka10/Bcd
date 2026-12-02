@@ -33,7 +33,7 @@ const saveIgnored = (db, list) => setSetting(db, 'usb_ignored', JSON.stringify(l
 export function copyToKey(db, drive) {
   const dir = path.join(drive.root, USB_FOLDER);
   fs.mkdirSync(dir, { recursive: true });
-  const file = autoBackup(db, dir, { keep: 10, prefix: 'bcd-auto' });
+  const file = autoBackup(db, dir, { keep: 10, flat: true });
   const now = new Date().toISOString();
   // Compte aussi pour le rappel « pas de copie depuis 7 jours ».
   setSetting(db, 'extra_backup_last', now);

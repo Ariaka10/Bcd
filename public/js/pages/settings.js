@@ -236,9 +236,6 @@ async function renderCovers() {
 
 /* ---------- Sauvegardes ---------- */
 
-const KINDS = { 'bcd-auto': 'à la fermeture', 'bcd-periodique': 'pendant l\'utilisation', 'bcd-manuelle': 'manuelle', 'bcd-avant-restauration': 'avant restauration' };
-const kindOf = (name) => (name.startsWith('bcd-avant-version') ? 'avant mise à jour'
-  : KINDS[Object.keys(KINDS).find((k) => name.startsWith(k + '_'))] ?? '');
 const WARN = 'Toutes les données actuelles seront remplacées par celles de la sauvegarde. Une copie de sécurité de l\'état actuel est faite avant.';
 
 /** Résultat de la vérification d'une sauvegarde : lisible, intacte, et ce qu'elle contient (comparé à aujourd'hui). */
@@ -298,7 +295,7 @@ async function renderBackups() {
         Dossier : <code>${esc(dir)}</code></p>
       ${items.length ? `<div class="table-wrap"><table ${backupsExpanded ? '' : 'data-no-tools'}><thead><tr><th>Date</th><th>Type</th><th class="num">Taille</th><th></th></tr></thead>
         <tbody>${items.slice(0, backupsExpanded ? items.length : 1).map((b) => `<tr><td>${fmtDate(b.date)} ${new Date(b.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</td>
-          <td>${kindOf(b.name)}</td><td class="num">${(b.size / 1024 / 1024).toFixed(1).replace('.', ',')} Mo</td>
+          <td>${esc(b.kind)}</td><td class="num">${(b.size / 1024 / 1024).toFixed(1).replace('.', ',')} Mo</td>
           <td class="num"><div class="row-actions"><button class="btn btn-sm check" data-name="${esc(b.name)}">🔍 Vérifier</button>
             <button class="btn btn-sm restore" data-name="${esc(b.name)}">↩️ Restaurer</button></div></td></tr>`).join('')}</tbody></table></div>
         ${items.length > 1 ? `<button class="btn btn-sm btn-ghost" id="backups-more">${backupsExpanded ? '▲ Voir moins'

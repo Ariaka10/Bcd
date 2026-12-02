@@ -38,12 +38,12 @@ function loadUser(db, token) {
  * `secrets` (coffre de la clé de sauvegarde et du mot de passe du Nuage), `cloudFetch` (fetch pour le Nuage),
  * `docs` ({ sourceDir, targetDir, open } : documents livrés avec BCD et leur copie dans Documents\\BCD\\Documentation).
  */
-export function createApp(db, { lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, autoCovers = false, coverPauseMs, secrets, cloudFetch, docs } = {}) {
+export function createApp(db, { lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, autoCovers = false, coverPauseMs, secrets, cloudFetch, docs, onKiosk } = {}) {
   const router = new Router();
   const covers = createCoverService(db, { pauseMs: coverPauseMs ?? 1000 });
   const cloud = createCloudBackup(db, { secrets, fetchImpl: cloudFetch });
   const documentation = createDocs({ sourceDir: ROOT_DIR, ...docs });
-  const deps = { docs: documentation, lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, covers, autoCovers, cloud };
+  const deps = { docs: documentation, lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, covers, autoCovers, cloud, onKiosk };
   authRoutes(router, deps);
   documentRoutes(router, deps);
   loanRoutes(router, deps);
@@ -71,6 +71,7 @@ export function createApp(db, { lookupIsbn, lookupIssn, searchNotices, backupDir
       const match = router.match(req.method, url.pathname);
       if (!match) throw new HttpError(404, 'Route inconnue');
 
+      checkRequestOrigin(req);
       const cookies = parseCookies(req.headers.cookie);
       const isRaw = req.headers['content-type'] === 'application/octet-stream';
       const ctx = {
@@ -93,4 +94,19 @@ export function createApp(db, { lookupIsbn, lookupIssn, searchNotices, backupDir
       if (!res.headersSent) sendJson(res, status, body);
     }
   }
+}
+
+/**
+ * Une page web ouverte sur le même ordinateur ne doit pas pouvoir agir sur BCD à la place de l'utilisateur.
+ * Toute requête qui modifie quelque chose doit venir de BCD elle-même (en-tête Origin, quand il est présent),
+ * et ses données doivent être du JSON ou un fichier envoyé par BCD : un formulaire « text/plain » d'un autre
+ * site serait sinon accepté sans que le navigateur demande d'autorisation.
+ */
+export function checkRequestOrigin(req) {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return;
+  const origin = req.headers.origin;
+  if (origin && origin !== `http://${req.headers.host}`) throw new HttpError(403, 'Requête refusée : elle ne vient pas de BCD');
+  const hasBody = Number(req.headers['content-length'] ?? 0) > 0 || req.headers['transfer-encoding'];
+  const type = String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+  if (hasBody && !['application/json', 'application/octet-stream'].includes(type)) throw new HttpError(415, 'Format de requête refusé');
 }

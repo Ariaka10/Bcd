@@ -59,7 +59,7 @@ function childMessage(err) {
   return 'Demande {ADULTE}.';
 }
 
-export default function (r) {
+export default function (r, deps = {}) {
   // Réglages de l'adulte connecté : libre-service pour ses classes, et maître / maîtresse (diplômes).
   r.put('/api/me/preferences', anyUser, ({ db, user, body }) => {
     if (!['admin', 'enseignant'].includes(user.role)) throw new HttpError(403, 'Réservé aux enseignants');
@@ -129,11 +129,26 @@ export default function (r) {
     return { ok: true };
   });
 
-  // Fermer le libre-service : mot de passe d'un adulte (celui qui l'a ouvert, ou l'administrateur).
+  // Fermer le libre-service : le prénom d'un·e enseignant·e ou de l'administrateur (sans tenir compte des
+  // majuscules, des accents ni des espaces), ou son mot de passe.
   r.post('/api/self/unlock', staff, ({ db, body }) => {
-    const pw = String(body.password ?? '');
-    const adults = db.prepare(`SELECT password_hash FROM users WHERE role IN ('admin', 'enseignant') AND active = 1 AND password_hash IS NOT NULL`).all();
-    if (!pw || !adults.some((a) => verifyPassword(pw, a.password_hash))) throw new HttpError(401, 'Mot de passe incorrect');
+    const given = String(body.first_name ?? body.password ?? '');
+    const adults = db.prepare(`SELECT first_name, password_hash FROM users WHERE role IN ('admin', 'enseignant') AND active = 1`).all();
+    const name = simpleName(given);
+    const ok = given && adults.some((a) => (name && simpleName(a.first_name) === name) || (a.password_hash && verifyPassword(given, a.password_hash)));
+    if (!ok) throw new HttpError(403, 'Ce prénom ne correspond à aucun adulte de l\'école');
     return { ok: true };
   });
+
+  // L'écran passe en libre-service ou en sort : l'application Windows verrouille alors la fenêtre
+  // (plein écran, menu et outils de développement coupés, fenêtre gardée au premier plan).
+  r.post('/api/self/kiosk', staff, ({ body }) => {
+    deps.onKiosk?.(Boolean(body.on), { quit: Boolean(body.quit) });
+    return { ok: true };
+  });
+}
+
+/** « Élodie » = « elodie » = « ÉLODIE » ; « Marie-Anne » = « marie anne ». */
+export function simpleName(s) {
+  return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }

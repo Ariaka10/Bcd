@@ -1,0 +1,175 @@
+# Format des copies chiffrées BCD (`.bcdx`)
+
+Ce document décrit le fichier produit par la **sauvegarde en ligne** de BCD (Paramètres → Sauvegardes → Sauvegarde en ligne).
+Il permet de vérifier comment les données sont protégées et de relire une copie **sans BCD**, par exemple dans vingt ans,
+avec n'importe quel langage disposant de scrypt, d'AES-GCM et de gzip.
+
+Implémentation de référence : [`server/cloud-backup.js`](../server/cloud-backup.js) (fonctions `encryptFile`, `decryptFile`,
+`deriveKey`, `normalizePassphrase`). Déchiffrement indépendant en Python : [`dechiffrer-bcdx.py`](dechiffrer-bcdx.py).
+
+## En bref
+
+Un fichier `.bcdx` est la base SQLite complète de BCD, **compressée en gzip puis chiffrée en AES-256-GCM**. La clé est tirée
+par **scrypt** de la phrase secrète choisie par l'école. Ni l'hébergeur ni l'auteur du logiciel ne connaissent cette phrase.
+
+```
+┌───────────────────────── en-tête : 33 octets (authentifié) ─────────────────────────┐
+│ « BCDX » (4) │ version = 0x01 (1) │ sel scrypt (16) │ nonce AES-GCM (12)             │
+├──────────────────────────────────────────────────────────────────────────────────────┤
+│ données chiffrées : AES-256-GCM( gzip( base SQLite ) )            (longueur variable) │
+├──────────────────────────────────────────────────────────────────────────────────────┤
+│ étiquette d'authentification GCM (16)                                                │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+## Structure octet par octet
+
+| Position | Taille | Contenu |
+|---|---|---|
+| 0 | 4 | Signature ASCII `BCDX` (`42 43 44 58`) |
+| 4 | 1 | Version du format : `0x01` |
+| 5 | 16 | Sel de scrypt |
+| 21 | 12 | Nonce (vecteur d'initialisation) AES-GCM, tiré au hasard pour chaque fichier |
+| 33 | *n* | Données chiffrées |
+| 33 + *n* | 16 | Étiquette d'authentification GCM |
+
+La taille *n* des données chiffrées vaut la taille du fichier moins 49 octets. Elle est égale à celle des données gzip,
+puisque GCM est un mode de chiffrement par flot.
+
+## Dérivation de la clé
+
+1. **Normalisation de la phrase secrète.** La phrase est recopiée à la main depuis la fiche de secours : les différences sans
+   importance sont effacées avant tout calcul.
+   - normalisation Unicode **NFC** ;
+   - passage en **minuscules** ;
+   - suppression de tous les **espaces** (`\s`) et **tirets** : U+002D et U+2010 à U+2015.
+
+   Exemple : `ABCD-EFGH-JKMN-PQRS-TUVW` et `abcd efgh jkmn pqrs tuvw` deviennent tous deux `abcdefghjkmnpqrstuvw`.
+2. **scrypt** sur la phrase normalisée, encodée en UTF-8 :
+
+   | Paramètre | Valeur |
+   |---|---|
+   | N | 32 768 (2¹⁵) |
+   | r | 8 |
+   | p | 1 |
+   | longueur de la clé | 32 octets (AES-256) |
+   | sel | les 16 octets de l'en-tête |
+
+   scrypt demande environ 32 Mo de mémoire avec ces paramètres. Certaines bibliothèques exigent de relever leur limite
+   (par exemple `maxmem = 64 Mio`).
+
+Le sel est tiré au hasard quand l'école choisit sa phrase. Il est ensuite le même pour toutes les copies faites avec cette
+phrase, alors que le nonce change à chaque fichier. Changer de phrase change aussi le sel. Chaque copie porte donc dans son
+en-tête le sel dont elle a besoin.
+
+### Vecteur de test
+
+| | |
+|---|---|
+| Phrase | `ABCD-EFGH-JKMN-PQRS-TUVW` |
+| Phrase normalisée | `abcdefghjkmnpqrstuvw` |
+| Sel (hex) | `000102030405060708090a0b0c0d0e0f` |
+| Clé obtenue (hex) | `06796ace23173039157a473d40ebd4af08ca4ff7a71b36256f60f07257d09384` |
+
+Ce vecteur est vérifié par les tests automatiques (`test/v191.test.js`).
+
+## Chiffrement
+
+- Algorithme : **AES-256-GCM**, nonce de 12 octets, étiquette de 16 octets.
+- **Données authentifiées associées (AAD)** : les 33 octets de l'en-tête. Modifier la signature, la version, le sel ou le nonce
+  fait échouer le déchiffrement, au même titre qu'une modification des données.
+- Texte clair : la base SQLite compressée en **gzip** (RFC 1952, niveau 6).
+
+Une mauvaise phrase et un fichier modifié produisent la même erreur : l'étiquette GCM ne correspond pas. BCD affiche alors
+« Phrase secrète incorrecte (ou fichier abîmé) » et n'écrit rien.
+
+## Contenu déchiffré
+
+Une base **SQLite 3** complète : son en-tête commence par `SQLite format 3\0`. C'est la même chose qu'une sauvegarde
+`.sqlite` ordinaire de BCD, obtenue par `VACUUM INTO` : catalogue, exemplaires, usagers, prêts, listes, thèmes, avis,
+réservations, couvertures et réglages. Le schéma est décrit dans [`server/db.js`](../server/db.js).
+
+On peut l'ouvrir avec n'importe quel outil SQLite (DB Browser for SQLite, `sqlite3`…), ou la restaurer dans BCD (Paramètres →
+Sauvegardes → Restaurer depuis un fichier, qui accepte directement les `.bcdx`).
+
+Ce qui n'est **jamais** dans le fichier :
+- la phrase secrète, la clé, ou le mot de passe du Nuage. Ils sont gardés sur l'ordinateur, dans un coffre protégé par Windows
+  (`Documents\BCD\coffre.bin`, chiffré par DPAPI via `safeStorage` d'Electron) ;
+- les sessions de connexion, qui sont vidées à la restauration.
+
+La base contient seulement, dans la table `settings`, le sel (`cloud_salt`) et une **empreinte de la clé** (`cloud_key_check`,
+HMAC-SHA256 de la clé sur le texte `bcd-cle-de-sauvegarde`). Cette empreinte permet de reconnaître la bonne phrase sur un
+nouvel ordinateur, mais pas de retrouver la phrase ni la clé.
+
+## Nom et emplacement des fichiers
+
+- Nom : `bcd-enligne_AAAA-MM-JJ_HHhMMSS.bcdx`, en heure locale de l'ordinateur, par exemple
+  `bcd-enligne_2026-12-02_11h4045.bcdx`. L'ordre alphabétique est donc l'ordre chronologique.
+- Nuage (WebDAV, Nextcloud) : dossier `BCD-sauvegardes/` à la racine des fichiers de l'utilisateur.
+- Dossier synchronisé : à la racine du dossier choisi.
+- BCD garde une copie par jour pour les 10 derniers jours d'utilisation (réglable de 5 à 30), plus une copie toutes les deux
+  semaines sur 6 mois. Il demande avant de supprimer les plus anciennes, sauf si l'école a choisi la suppression automatique.
+
+## Déchiffrer sans BCD
+
+### Python
+
+Avec la bibliothèque [`cryptography`](https://pypi.org/project/cryptography/) (`pip install cryptography`) :
+
+```python
+import gzip, hashlib, re, unicodedata
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+def dechiffrer(donnees: bytes, phrase: str) -> bytes:
+    entete, corps = donnees[:33], donnees[33:]
+    assert entete[:4] == b'BCDX' and entete[4] == 1
+    sel, nonce = entete[5:21], entete[21:33]
+    p = re.sub(r'[\s\-‐-―]+', '', unicodedata.normalize('NFC', phrase).lower()).encode('utf-8')
+    cle = hashlib.scrypt(p, salt=sel, n=2**15, r=8, p=1, maxmem=64 * 1024 * 1024, dklen=32)
+    return gzip.decompress(AESGCM(cle).decrypt(nonce, corps, entete))  # corps = chiffré + étiquette
+```
+
+Le script complet, avec saisie masquée de la phrase, est dans [`dechiffrer-bcdx.py`](dechiffrer-bcdx.py) :
+
+```
+python3 docs/dechiffrer-bcdx.py bcd-enligne_2026-12-02_11h4045.bcdx bcd.sqlite
+```
+
+### Node.js
+
+```js
+const crypto = require('node:crypto');
+const zlib = require('node:zlib');
+
+function dechiffrer(donnees, phrase) {
+  const entete = donnees.subarray(0, 33);
+  if (entete.subarray(0, 4).toString() !== 'BCDX' || entete[4] !== 1) throw new Error('pas un .bcdx v1');
+  const p = phrase.normalize('NFC').toLowerCase().replace(/[\s\-‐-―]+/g, '');
+  const cle = crypto.scryptSync(p, entete.subarray(5, 21), 32, { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+  const d = crypto.createDecipheriv('aes-256-gcm', cle, entete.subarray(21, 33));
+  d.setAAD(entete);
+  d.setAuthTag(donnees.subarray(donnees.length - 16));
+  return zlib.gunzipSync(Buffer.concat([d.update(donnees.subarray(33, donnees.length - 16)), d.final()]));
+}
+```
+
+## Versions du format
+
+| Version | Depuis | Changements |
+|---|---|---|
+| 1 | BCD 1.9.0 | Format décrit ici |
+
+Une version future changera l'octet de version. BCD refuse un fichier d'une version qu'il ne connaît pas, avec le message
+« Sauvegarde faite par une version plus récente de BCD : mettez BCD à jour », plutôt que de mal le lire.
+
+## Choix et limites
+
+- **scrypt** ralentit les essais de phrases au hasard. Les phrases proposées par BCD font 20 caractères tirés parmi 31
+  (environ 99 bits), ce qui les met hors de portée d'une recherche exhaustive. Une phrase choisie par l'école doit faire au moins
+  12 caractères après normalisation ; sa solidité dépend alors d'elle.
+- **Nonce aléatoire de 96 bits** à chaque fichier. Pour une même clé, le risque de répétition est négligeable au rythme d'une
+  copie par jour.
+- Le fichier est chiffré **en continu** (flux), sans tout charger en mémoire, mais la vérification de l'étiquette GCM n'a lieu
+  qu'à la fin. BCD écrit donc dans un fichier temporaire, qu'il ne garde que si l'étiquette est valide.
+- **Si la phrase est perdue, la copie est perdue.** Il n'existe ni porte dérobée ni clé de secours : c'est ce qui garantit que
+  l'hébergeur ne peut pas lire les données des élèves.

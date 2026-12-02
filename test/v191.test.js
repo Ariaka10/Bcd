@@ -100,3 +100,11 @@ test('Prêts : le code-barres d\'un magazine prête le seul numéro disponible, 
   assert.ok(r.data.returned, 'rendu');
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM loans WHERE user_id = ? AND returned_at IS NULL').get(kid).n, 0);
 });
+
+test('Format .bcdx : vecteur de test de docs/format.md', async () => {
+  const { deriveKey, normalizePassphrase } = await import('../server/cloud-backup.js');
+  assert.equal(normalizePassphrase('ABCD-EFGH-JKMN-PQRS-TUVW'), 'abcdefghjkmnpqrstuvw');
+  assert.equal(normalizePassphrase(' abcd efgh – jkmn pqrs tuvw '), 'abcdefghjkmnpqrstuvw', 'espaces et tirets typographiques ignorés');
+  const key = deriveKey('ABCD-EFGH-JKMN-PQRS-TUVW', Buffer.from('000102030405060708090a0b0c0d0e0f', 'hex'));
+  assert.equal(key.toString('hex'), '06796ace23173039157a473d40ebd4af08ca4ff7a71b36256f60f07257d09384');
+});

@@ -101,7 +101,7 @@ test('Prêts : le code-barres d\'un magazine prête le seul numéro disponible, 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM loans WHERE user_id = ? AND returned_at IS NULL').get(kid).n, 0);
 });
 
-test('Format .bcdx : vecteur de test de docs/format.md', async () => {
+test('Format .bcdx : vecteur de test de format.md', async () => {
   const { deriveKey, normalizePassphrase } = await import('../server/cloud-backup.js');
   assert.equal(normalizePassphrase('ABCD-EFGH-JKMN-PQRS-TUVW'), 'abcdefghjkmnpqrstuvw');
   assert.equal(normalizePassphrase(' abcd efgh – jkmn pqrs tuvw '), 'abcdefghjkmnpqrstuvw', 'espaces et tirets typographiques ignorés');

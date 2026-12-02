@@ -4,7 +4,7 @@ Ce document décrit le fichier produit par la **sauvegarde en ligne** de BCD (Pa
 Il permet de vérifier comment les données sont protégées et de relire une copie **sans BCD**, par exemple dans vingt ans,
 avec n'importe quel langage disposant de scrypt, d'AES-GCM et de gzip.
 
-Implémentation de référence : [`server/cloud-backup.js`](../server/cloud-backup.js) (fonctions `encryptFile`, `decryptFile`,
+Implémentation de référence : [`server/cloud-backup.js`](server/cloud-backup.js) (fonctions `encryptFile`, `decryptFile`,
 `deriveKey`, `normalizePassphrase`). Des exemples de déchiffrement indépendants (Python, Node.js) sont en fin de document.
 
 ## En bref
@@ -87,7 +87,7 @@ Une mauvaise phrase et un fichier modifié produisent la même erreur : l'étiqu
 
 Une base **SQLite 3** complète : son en-tête commence par `SQLite format 3\0`. C'est la même chose qu'une sauvegarde
 `.sqlite` ordinaire de BCD, obtenue par `VACUUM INTO` : catalogue, exemplaires, usagers, prêts, listes, thèmes, avis,
-réservations, couvertures et réglages. Le schéma est décrit dans [`server/db.js`](../server/db.js).
+réservations, couvertures et réglages. Le schéma est décrit dans [`server/db.js`](server/db.js).
 
 On peut l'ouvrir avec n'importe quel outil SQLite (DB Browser for SQLite, `sqlite3`…), ou la restaurer dans BCD (Paramètres →
 Sauvegardes → Restaurer depuis un fichier, qui accepte directement les `.bcdx`).

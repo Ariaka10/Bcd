@@ -16,7 +16,7 @@ const KEY_B = { serial: '99887766', label: 'PERSO', root: path.join(tmp, 'cleB')
 fs.mkdirSync(KEY_A.root);
 fs.mkdirSync(KEY_B.root);
 let plugged = [];
-const backups = (k) => (fs.existsSync(path.join(k.root, USB_FOLDER)) ? fs.readdirSync(path.join(k.root, USB_FOLDER)).filter((f) => f.endsWith('.sqlite')) : []);
+const backups = (k) => (fs.existsSync(path.join(k.root, USB_FOLDER)) ? fs.readdirSync(path.join(k.root, USB_FOLDER)).filter((f) => f.endsWith('.bcdl')) : []);
 
 let server;
 let base;
@@ -117,7 +117,7 @@ test('vérifier une sauvegarde : sur la clé, intacte, puis abîmée', async () 
   // Clé inconnue ou débranchée
   assert.equal((await call('POST', '/api/app/usb/keys/INCONNUE/check')).status, 409);
   // Fichier abîmé (coupé en deux) : signalé comme inutilisable
-  const file = path.join(tmp, 'abimee.sqlite');
+  const file = path.join(tmp, 'abimee.bcdl');
   const good = fs.readFileSync(path.join(KEY_A.root, USB_FOLDER, backups(KEY_A).sort().at(-1)));
   fs.writeFileSync(file, good.subarray(0, Math.floor(good.length / 2)));
   const bad = checkBackup(file);

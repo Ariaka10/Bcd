@@ -9,11 +9,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
-import { autoBackup, backupFileName, copyToExtraDir, startPeriodicBackups } from '../server/backup.js';
+import { autoBackup, copyToExtraDir, startPeriodicBackups, packFile, organizeBackups, kindDir, datedName, pruneDir } from '../server/backup.js';
 import { setFetch } from '../server/notice.js';
 import { createUsbWatcher } from '../server/usb.js';
 import { listDrives } from './drives.js';
 import { createSecretStore } from './secrets.js';
+import { installDocs } from '../server/documentation.js';
 import { DatabaseSync } from 'node:sqlite';
 import { checkForUpdate, updateInfo, installUpdate, updateProgress } from './updater.js';
 
@@ -95,6 +96,12 @@ async function start() {
   dataDir = process.env.BCD_DATA_DIR ?? path.join(app.getPath('documents'), 'BCD');
   backupDir = path.join(dataDir, 'Sauvegardes');
   fs.mkdirSync(backupDir, { recursive: true });
+  // Sauvegardes rangées par type dans des sous-dossiers (celles d'avant la 1.9.3 y sont déplacées une fois)
+  try {
+    organizeBackups(backupDir);
+  } catch (e) {
+    console.error('Rangement des sauvegardes :', e);
+  }
   const dbFile = path.join(dataDir, 'bcd.sqlite');
   backupBeforeUpgrade(dbFile);
   db = openDb(dbFile);
@@ -104,7 +111,15 @@ async function start() {
   setFetch((url, opts) => net.fetch(url, opts));
   // Clés USB : repérées dès qu'elles sont branchées (sauvegarde proposée, ou faite si la clé est mémorisée).
   usb = createUsbWatcher(db, { listDrives, onError: (e) => console.error('Clés USB :', e) }).start();
+  // Guide, dossier RGPD et licence : copiés dans Documents\BCD\Documentation (le Word de l'école n'est jamais remplacé)
+  const docsDir = path.join(dataDir, 'Documentation');
+  try {
+    installDocs(app.getAppPath(), docsDir);
+  } catch (e) {
+    console.error('Documentation :', e);
+  }
   const handler = createApp(db, {
+    docs: { sourceDir: app.getAppPath(), targetDir: docsDir, open: (p) => shell.openPath(p) },
     usb,
     secrets: createSecretStore(path.join(dataDir, 'coffre.bin')),
     cloudFetch: (url, opts) => net.fetch(url, opts),
@@ -199,14 +214,20 @@ function backupBeforeUpgrade(dbFile) {
   if (fs.existsSync(dbFile) && previous !== app.getVersion()) {
     const raw = new DatabaseSync(dbFile);
     try {
-      raw.prepare('VACUUM INTO ?').run(path.join(backupDir, backupFileName(`bcd-avant-version-${app.getVersion()}`)));
+      const tmp = path.join(backupDir, `.avant-version-${Date.now()}.sqlite`);
+      try {
+        raw.prepare('VACUUM INTO ?').run(tmp);
+        const target = kindDir(backupDir, 'bcd-avant-version');
+        fs.mkdirSync(target, { recursive: true });
+        packFile(tmp, path.join(target, datedName(new Date(), ` (avant la version ${app.getVersion()})`)));
+        // Seules les 3 dernières sont gardées : de vieilles copies garderaient sinon pour toujours les élèves partis (RGPD).
+        pruneDir(target, 3);
+      } finally {
+        fs.rmSync(tmp, { force: true });
+      }
     } finally {
       raw.close();
     }
-    // Seules les 3 dernières sont gardées : de vieilles copies garderaient sinon pour toujours les élèves partis (RGPD).
-    const old = fs.readdirSync(backupDir).filter((f) => f.startsWith('bcd-avant-version-') && f.endsWith('.sqlite'))
-      .map((f) => ({ f, t: fs.statSync(path.join(backupDir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
-    for (const { f } of old.slice(3)) fs.rmSync(path.join(backupDir, f), { force: true });
   }
   fs.writeFileSync(versionFile, app.getVersion());
 }
@@ -225,6 +246,7 @@ function buildMenu() {
       submenu: [
         { label: 'Ouvrir le dossier des données', click: () => shell.openPath(dataDir) },
         { label: 'Ouvrir le dossier des sauvegardes', click: () => shell.openPath(backupDir) },
+        { label: 'Ouvrir le dossier de la documentation', click: () => shell.openPath(path.join(dataDir, 'Documentation')) },
         { type: 'separator' },
         { label: 'Imprimer…', accelerator: 'CmdOrCtrl+P', click: () => win?.webContents.executeJavaScript('window.bcdPrint && window.bcdPrint()') },
         { type: 'separator' },
@@ -246,6 +268,9 @@ function buildMenu() {
     {
       label: 'Aide',
       submenu: [
+        { label: 'Guide d\'utilisation', accelerator: 'F1', click: () => shell.openPath(path.join(dataDir, 'Documentation', 'Guide d\'utilisation de BCD.pdf')) },
+        { label: 'Aide et documents…', click: () => win?.webContents.executeJavaScript("location.hash = '#/parametres?t=aide'") },
+        { type: 'separator' },
         {
           label: 'À propos de BCD',
           click: () => dialog.showMessageBox(win, {

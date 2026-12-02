@@ -40,7 +40,7 @@ test('sauvegarde sur clé USB', async () => {
   let r = await call('PUT', '/api/admin/extra-backup', { dir: usb });
   assert.equal(r.data.available, true);
   assert.equal(r.data.days_since, 0);
-  assert.equal(fs.readdirSync(usb).filter((f) => f.endsWith('.sqlite')).length, 1);
+  assert.equal(fs.readdirSync(usb).filter((f) => f.endsWith('.bcdl')).length, 1);
   assert.equal((await call('GET', '/api/admin/reminders')).data.extra_backup_days, null);
   // Clé débranchée
   db.prepare(`UPDATE settings SET value = ? WHERE key = 'extra_backup_dir'`).run(path.join(usb, 'debranchee'));

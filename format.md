@@ -1,13 +1,53 @@
-# Format des copies chiffrées BCD (`.bcdx`)
+# Formats des fichiers de sauvegarde BCD
 
-Ce document décrit le fichier produit par la **sauvegarde en ligne** de BCD (Paramètres → Sauvegardes → Sauvegarde en ligne).
-Il permet de vérifier comment les données sont protégées et de relire une copie **sans BCD**, par exemple dans vingt ans,
-avec n'importe quel langage disposant de scrypt, d'AES-GCM et de gzip.
+BCD enregistre ses sauvegardes dans deux formats :
 
-Implémentation de référence : [`server/cloud-backup.js`](../server/cloud-backup.js) (fonctions `encryptFile`, `decryptFile`,
-`deriveKey`, `normalizePassphrase`). Des exemples de déchiffrement indépendants (Python, Node.js) sont en fin de document.
+| Extension | Quoi | Où | Chiffré |
+|---|---|---|---|
+| `.bcdl` | Sauvegarde **locale** (l pour local) | `Documents\BCD\Sauvegardes`, clés USB, fichier enregistré à la main | Non |
+| `.bcdx` | Copie **en ligne** (x pour chiffrée) | Nuage d'apps.education.fr, dossier synchronisé | Oui, AES-256-GCM |
 
-## En bref
+Les deux contiennent la base SQLite complète de BCD, compressée en gzip. Ce document permet de vérifier comment les données
+sont protégées et de relire une sauvegarde **sans BCD**, par exemple dans vingt ans, avec n'importe quel langage disposant de
+gzip (et, pour `.bcdx`, de scrypt et d'AES-GCM).
+
+Implémentations de référence : [`server/backup.js`](server/backup.js) pour `.bcdl` (fonctions `packFile`, `withSqlite`) et
+[`server/cloud-backup.js`](server/cloud-backup.js) pour `.bcdx` (fonctions `encryptFile`, `decryptFile`, `deriveKey`,
+`normalizePassphrase`).
+
+## Sauvegardes locales (`.bcdl`)
+
+Depuis BCD 1.9.3. Les sauvegardes plus anciennes sont des fichiers `.sqlite` (la base telle quelle) : BCD les liste, les
+vérifie et les restaure toujours.
+
+| Position | Taille | Contenu |
+|---|---|---|
+| 0 | 4 | Signature ASCII `BCDL` (`42 43 44 4C`) |
+| 4 | 1 | Version du format : `0x01` |
+| 5 | reste | Base SQLite 3 compressée en **gzip** (RFC 1952, niveau 4) |
+
+- Pas de chiffrement : une sauvegarde locale doit rester lisible même si la phrase secrète de la sauvegarde en ligne est
+  perdue. Protégez les clés USB comme les dossiers papier des élèves.
+- La compression divise la taille par trois environ hors couvertures. Les couvertures, déjà compressées (JPEG, PNG), gagnent peu.
+- Le fichier est écrit sous un nom temporaire (`.part`) puis renommé : une coupure de courant ne laisse pas de sauvegarde à
+  moitié écrite sous le vrai nom.
+- Nom : `<type>_AAAA-MM-JJ_HHhMM.bcdl`, où le type est `bcd-periodique` (toutes les 30 minutes), `bcd-auto` (à la fermeture et
+  sur clé USB), `bcd-manuelle`, `bcd-avant-restauration`, `bcd-avant-version-x.y.z`, ou `bcd-sauvegarde` (enregistrée à la main).
+
+Relire une sauvegarde sans BCD :
+
+```python
+import gzip
+donnees = open('bcd-auto_2026-12-02_16h30.bcdl', 'rb').read()
+assert donnees[:4] == b'BCDL' and donnees[4] == 1
+open('bcd.sqlite', 'wb').write(gzip.decompress(donnees[5:]))
+```
+
+En ligne de commande : `tail -c +6 sauvegarde.bcdl | gunzip > bcd.sqlite`.
+
+## Copies en ligne chiffrées (`.bcdx`)
+
+### En bref
 
 Un fichier `.bcdx` est la base SQLite complète de BCD, **compressée en gzip puis chiffrée en AES-256-GCM**. La clé est tirée
 par **scrypt** de la phrase secrète choisie par l'école. Ni l'hébergeur ni l'auteur du logiciel ne connaissent cette phrase.
@@ -22,7 +62,7 @@ par **scrypt** de la phrase secrète choisie par l'école. Ni l'hébergeur ni l'
 └──────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-## Structure octet par octet
+### Structure octet par octet
 
 | Position | Taille | Contenu |
 |---|---|---|
@@ -36,7 +76,7 @@ par **scrypt** de la phrase secrète choisie par l'école. Ni l'hébergeur ni l'
 La taille *n* des données chiffrées vaut la taille du fichier moins 49 octets. Elle est égale à celle des données gzip,
 puisque GCM est un mode de chiffrement par flot.
 
-## Dérivation de la clé
+### Dérivation de la clé
 
 1. **Normalisation de la phrase secrète.** La phrase est recopiée à la main depuis la fiche de secours : les différences sans
    importance sont effacées avant tout calcul.
@@ -62,7 +102,7 @@ Le sel est tiré au hasard quand l'école choisit sa phrase. Il est ensuite le m
 phrase, alors que le nonce change à chaque fichier. Changer de phrase change aussi le sel. Chaque copie porte donc dans son
 en-tête le sel dont elle a besoin.
 
-### Vecteur de test
+#### Vecteur de test
 
 | | |
 |---|---|
@@ -73,7 +113,7 @@ en-tête le sel dont elle a besoin.
 
 Ce vecteur est vérifié par les tests automatiques (`test/v191.test.js`).
 
-## Chiffrement
+### Chiffrement
 
 - Algorithme : **AES-256-GCM**, nonce de 12 octets, étiquette de 16 octets.
 - **Données authentifiées associées (AAD)** : les 33 octets de l'en-tête. Modifier la signature, la version, le sel ou le nonce
@@ -83,11 +123,11 @@ Ce vecteur est vérifié par les tests automatiques (`test/v191.test.js`).
 Une mauvaise phrase et un fichier modifié produisent la même erreur : l'étiquette GCM ne correspond pas. BCD affiche alors
 « Phrase secrète incorrecte (ou fichier abîmé) » et n'écrit rien.
 
-## Contenu déchiffré
+### Contenu déchiffré
 
-Une base **SQLite 3** complète : son en-tête commence par `SQLite format 3\0`. C'est la même chose qu'une sauvegarde
-`.sqlite` ordinaire de BCD, obtenue par `VACUUM INTO` : catalogue, exemplaires, usagers, prêts, listes, thèmes, avis,
-réservations, couvertures et réglages. Le schéma est décrit dans [`server/db.js`](../server/db.js).
+Une base **SQLite 3** complète : son en-tête commence par `SQLite format 3\0`. C'est la même base que dans une sauvegarde
+locale `.bcdl`, obtenue par `VACUUM INTO` : catalogue, exemplaires, usagers, prêts, listes, thèmes, avis,
+réservations, couvertures et réglages. Le schéma est décrit dans [`server/db.js`](server/db.js).
 
 On peut l'ouvrir avec n'importe quel outil SQLite (DB Browser for SQLite, `sqlite3`…), ou la restaurer dans BCD (Paramètres →
 Sauvegardes → Restaurer depuis un fichier, qui accepte directement les `.bcdx`).
@@ -101,7 +141,7 @@ La base contient seulement, dans la table `settings`, le sel (`cloud_salt`) et u
 HMAC-SHA256 de la clé sur le texte `bcd-cle-de-sauvegarde`). Cette empreinte permet de reconnaître la bonne phrase sur un
 nouvel ordinateur, mais pas de retrouver la phrase ni la clé.
 
-## Nom et emplacement des fichiers
+### Nom et emplacement des fichiers
 
 - Nom : `bcd-enligne_AAAA-MM-JJ_HHhMMSS.bcdx`, en heure locale de l'ordinateur, par exemple
   `bcd-enligne_2026-12-02_11h4045.bcdx`. L'ordre alphabétique est donc l'ordre chronologique.
@@ -110,9 +150,9 @@ nouvel ordinateur, mais pas de retrouver la phrase ni la clé.
 - BCD garde une copie par jour pour les 10 derniers jours d'utilisation (réglable de 5 à 30), plus une copie toutes les deux
   semaines sur 6 mois. Il demande avant de supprimer les plus anciennes, sauf si l'école a choisi la suppression automatique.
 
-## Déchiffrer sans BCD
+### Déchiffrer sans BCD
 
-### Python
+#### Python
 
 Avec la bibliothèque [`cryptography`](https://pypi.org/project/cryptography/) (`pip install cryptography`) :
 
@@ -129,7 +169,7 @@ def dechiffrer(donnees: bytes, phrase: str) -> bytes:
     return gzip.decompress(AESGCM(cle).decrypt(nonce, corps, entete))  # corps = chiffré + étiquette
 ```
 
-### Node.js
+#### Node.js
 
 ```js
 const crypto = require('node:crypto');
@@ -147,7 +187,7 @@ function dechiffrer(donnees, phrase) {
 }
 ```
 
-## Versions du format
+### Versions du format
 
 | Version | Depuis | Changements |
 |---|---|---|
@@ -156,7 +196,7 @@ function dechiffrer(donnees, phrase) {
 Une version future changera l'octet de version. BCD refuse un fichier d'une version qu'il ne connaît pas, avec le message
 « Sauvegarde faite par une version plus récente de BCD : mettez BCD à jour », plutôt que de mal le lire.
 
-## Choix et limites
+### Choix et limites
 
 - **scrypt** ralentit les essais de phrases au hasard. Les phrases proposées par BCD font 20 caractères tirés parmi 31
   (environ 99 bits), ce qui les met hors de portée d'une recherche exhaustive. Une phrase choisie par l'école doit faire au moins

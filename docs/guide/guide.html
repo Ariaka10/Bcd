@@ -88,7 +88,7 @@
     <p class="who">Pour toute l'équipe : direction, enseignant·es, bénévoles… et pour comprendre ce que voient les élèves.</p>
   </div>
   <figure class="cover-img"><img src="img/eleve-accueil.jpg" alt="L'espace élève de BCD"></figure>
-  <div class="meta"><span>Version 1.9 · décembre 2026</span><span>Logiciel libre et gratuit · licence EUPL 1.2</span></div>
+  <div class="meta"><span>Version 1.9.3 · décembre 2026</span><span>Logiciel libre et gratuit · licence EUPL 1.2</span></div>
 </section>
 
 <div class="page">
@@ -198,7 +198,7 @@
 <p>Si la BCD existe déjà (sur l'ancien ordinateur, une clé USB ou en ligne), ne recréez rien : sur l'écran de bienvenue,
   cliquez sur <span class="btn">♻️ Récupérer une BCD sauvegardée</span>. Choisissez ensuite :</p>
 <ul>
-  <li><b>Fichier</b> : une sauvegarde copiée sur une clé USB (fichier <i>.sqlite</i>) ;</li>
+  <li><b>Fichier</b> : une sauvegarde copiée sur une clé USB (fichier <i>.bcdl</i>) ;</li>
   <li><b>Nuage</b> ou <b>Dossier</b> : une copie en ligne (fichier <i>.bcdx</i>), avec la phrase secrète de la fiche de secours.</li>
 </ul>
 <p>Tous les comptes, les livres et les prêts reviennent tels qu'ils étaient : on se connecte ensuite avec les comptes habituels.</p>
@@ -579,7 +579,7 @@
 
 <!-- ================= 11. PARAMÈTRES ================= -->
 <h1 id="parametres"><span class="num">11</span>Les paramètres</h1>
-<p class="lead">Réservés à l'administrateur, en quatre onglets.</p>
+<p class="lead">Réservés à l'administrateur, en cinq onglets.</p>
 <h2>🏫 École et prêts</h2>
 <figure class="mid"><img src="img/parametres-ecole.jpg" alt="Paramètres école"><figcaption>Nom de l'école et règles de prêt</figcaption></figure>
 <p>Le nom de l'école (sur les cartes, étiquettes, diplômes…), puis les règles de prêt par profil : durée en jours,
@@ -602,6 +602,17 @@
 <p>La version installée, et la mise à jour quand une nouvelle version est publiée : un clic sur
   <span class="btn">Installer la mise à jour</span>, BCD se ferme et se rouvre tout seul. Les données sont toujours conservées
   (une copie de sécurité est faite avant).</p>
+<h2>📖 Aide et documents</h2>
+<div class="duo">
+  <figure><img src="img/parametres-aide.jpg" alt="Aide et documents"><figcaption>Paramètres → Aide et documents</figcaption></figure>
+  <div>
+    <p>Ce guide, le <b>dossier RGPD</b> (en PDF à lire et en Word à compléter), la licence et les crédits. Le bouton
+      <span class="btn">Ouvrir</span> lance le lecteur PDF ou le traitement de texte de l'ordinateur.</p>
+    <p>Ils sont aussi dans <b>Documents\BCD\Documentation</b>. Le Word complété par l'école n'est <b>jamais remplacé</b>, même
+      lors d'une mise à jour ; « Obtenir un modèle vierge » en crée une copie neuve à côté.</p>
+    <p>Les enseignant·es retrouvent le guide dans <b>Mon compte</b>, et tout le monde avec la touche <kbd>F1</kbd>.</p>
+  </div>
+</div>
 
 <!-- ================= 12. SAUVEGARDES ================= -->
 <h1 id="sauvegardes"><span class="num">12</span>Les sauvegardes</h1>
@@ -614,6 +625,9 @@
   <li>Chaque modification est enregistrée immédiatement : une coupure de courant ne fait pas perdre la journée.</li>
   <li>Une sauvegarde <b>toutes les 30 minutes</b> pendant l'utilisation (s'il y a eu des changements) et <b>à chaque fermeture</b>.</li>
   <li>Une copie de sécurité avant chaque mise à jour et avant chaque restauration.</li>
+  <li>Elles sont rangées par type dans <b>Documents\BCD\Sauvegardes</b> : <i>1 - À la fermeture</i>, <i>2 - Pendant l'utilisation</i>,
+    <i>3 - Manuelles</i>, <i>4 - Avant une mise à jour</i>, <i>5 - Avant une restauration</i>. Chaque fichier <i>.bcdl</i> porte la date
+    et l'heure de la sauvegarde ; un fichier <i>LISEZ-MOI</i> explique lequel choisir.</li>
   <li>Le tableau montre la plus récente ; <b>Voir plus</b> montre les autres. <span class="btn">🔍 Vérifier</span> relit une
     sauvegarde sans rien changer et montre ce qu'elle contient ; <span class="btn">↩️ Restaurer</span> revient à cet état.</li>
 </ul>
@@ -672,7 +686,7 @@
   (chapitre 2).</p>
 <h3>Où sont les données ?</h3>
 <p>Dans le dossier <b>Documents\BCD</b> de l'ordinateur (menu Fichier → Ouvrir le dossier des données). Les sauvegardes sont
-  dans <b>Documents\BCD\Sauvegardes</b>.</p>
+  dans <b>Documents\BCD\Sauvegardes</b>, la documentation dans <b>Documents\BCD\Documentation</b>.</p>
 <h3>Comment signaler un problème ou proposer une idée ?</h3>
 <p>Sur la page du projet, <b>github.com/Ariaka10/Bcd</b>, rubrique « Issues », ou auprès de la personne qui a installé BCD à l'école.</p>
 

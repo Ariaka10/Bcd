@@ -7,7 +7,7 @@ import { staff, admin, anyUser } from '../guards.js';
 import { fixMojibake, hasMojibake } from '../text.js';
 import { detailedStats } from '../stats.js';
 import { knownKeys } from '../usb.js';
-import { snapshot, backupFileName, autoBackup, listBackups, restoreFrom, resolveExtraDir, copyToExtraDir, checkBackup, contentsOf, latestBackupIn } from '../backup.js';
+import { writeBackup, backupFileName, autoBackup, listBackups, restoreFrom, resolveExtraDir, copyToExtraDir, checkBackup, contentsOf, latestBackupIn, resolveBackup } from '../backup.js';
 
 function tempFile() {
   return path.join(os.tmpdir(), `bcd-${randomToken().slice(0, 12)}.sqlite`);
@@ -26,7 +26,7 @@ export default function (r, { backupDir, appInfo, installUpdate, updateProgress,
 
   // Téléchargement d'une copie complète de la base.
   r.get('/api/admin/backup', admin, ({ db, res }) => {
-    const tmp = snapshot(db, tempFile());
+    const tmp = writeBackup(db, tempFile().replace(/\.sqlite$/, '.bcdl'));
     res.writeHead(200, {
       'Content-Type': 'application/octet-stream',
       'Content-Length': fs.statSync(tmp).size,
@@ -60,17 +60,15 @@ export default function (r, { backupDir, appInfo, installUpdate, updateProgress,
   // Vérification d'une sauvegarde, sans rien restaurer (comparée à la base actuelle).
   r.post('/api/admin/backups/:name/check', admin, ({ db, params }) => {
     if (!backupDir) throw new HttpError(400, 'Dossier de sauvegarde non configuré');
-    const name = path.basename(params.name);
-    const file = path.join(backupDir, name);
-    if (!name.endsWith('.sqlite') || !fs.existsSync(file)) throw new HttpError(404, 'Sauvegarde introuvable');
+    const file = resolveBackup(backupDir, params.name);
+    if (!file) throw new HttpError(404, 'Sauvegarde introuvable');
     return { ...checkBackup(file), current: contentsOf(db) };
   });
 
   r.post('/api/admin/backups/:name/restore', admin, ({ db, params }) => {
     if (!backupDir) throw new HttpError(400, 'Dossier de sauvegarde non configuré');
-    const name = path.basename(params.name);
-    const file = path.join(backupDir, name);
-    if (!name.endsWith('.sqlite') || !fs.existsSync(file)) throw new HttpError(404, 'Sauvegarde introuvable');
+    const file = resolveBackup(backupDir, params.name);
+    if (!file) throw new HttpError(404, 'Sauvegarde introuvable');
     // On restaure depuis une copie : la sauvegarde de sécurité pourrait sinon écraser ce fichier.
     const tmp = tempFile();
     fs.copyFileSync(file, tmp);

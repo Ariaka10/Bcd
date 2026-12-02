@@ -1,8 +1,73 @@
-/** Sauvegardes de la base : copie à chaud, sauvegardes automatiques et restauration. */
+/**
+ * Sauvegardes de la base : copie à chaud, sauvegardes automatiques et restauration.
+ *
+ * Fichier de sauvegarde locale (.bcdl) : « BCDL » + version (1 octet) + base SQLite compressée en gzip (voir format.md).
+ * Les anciennes sauvegardes .sqlite (avant la 1.9.3) restent lisibles et restaurables.
+ */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { HttpError } from './util.js';
+
+const BCDL = Buffer.from('BCDL');
+const BCDL_VERSION = 1;
+export const BACKUP_EXT = '.bcdl';
+/** Fichier de sauvegarde BCD, au nouveau format ou à l'ancien. */
+export const isBackupName = (f) => f.endsWith('.bcdl') || f.endsWith('.sqlite');
+
+/** Nature d'un fichier d'après ses premiers octets : 'bcdl', 'bcdx' (copie en ligne chiffrée), 'sqlite' ou null. */
+export function fileKind(file) {
+  const head = Buffer.alloc(16);
+  const fd = fs.openSync(file, 'r');
+  try {
+    fs.readSync(fd, head, 0, 16, 0);
+  } finally {
+    fs.closeSync(fd);
+  }
+  if (head.subarray(0, 4).equals(BCDL)) return 'bcdl';
+  if (head.subarray(0, 4).toString('latin1') === 'BCDX') return 'bcdx';
+  if (head.toString('latin1') === 'SQLite format 3\0') return 'sqlite';
+  return null;
+}
+
+/** Base SQLite → fichier .bcdl (écrit d'un coup, sans jamais laisser un fichier à moitié écrit). */
+export function packFile(sqliteFile, dest) {
+  const gz = zlib.gzipSync(fs.readFileSync(sqliteFile), { level: 4 });
+  fs.writeFileSync(dest + '.part', Buffer.concat([BCDL, Buffer.from([BCDL_VERSION]), gz]));
+  fs.renameSync(dest + '.part', dest);
+  return dest;
+}
+
+/** .bcdl → base SQLite temporaire (à supprimer par l'appelant). */
+function unpackToTemp(file) {
+  const data = fs.readFileSync(file);
+  if (data[4] !== BCDL_VERSION) throw new HttpError(400, 'Sauvegarde faite par une version plus récente de BCD : mettez BCD à jour');
+  let raw;
+  try {
+    raw = zlib.gunzipSync(data.subarray(5));
+  } catch {
+    throw new HttpError(400, 'Sauvegarde endommagée');
+  }
+  const tmp = path.join(os.tmpdir(), `bcd-${crypto.randomBytes(6).toString('hex')}.sqlite`);
+  fs.writeFileSync(tmp, raw);
+  return tmp;
+}
+
+/** Appelle fn avec un fichier SQLite lisible : le fichier lui-même (.sqlite) ou sa version décompressée (.bcdl). */
+export function withSqlite(file, fn) {
+  const kind = fileKind(file);
+  if (kind === 'bcdx') throw new HttpError(400, 'Copie en ligne chiffrée (.bcdx) : la phrase secrète est nécessaire', 'need_passphrase');
+  if (kind !== 'bcdl') return fn(file);
+  const tmp = unpackToTemp(file);
+  try {
+    return fn(tmp);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
 
 // Ordre sans importance : les clés étrangères sont désactivées pendant la restauration.
 const TABLES = ['settings', 'classes', 'class_teachers', 'users', 'documents', 'copies', 'loans', 'lists', 'list_items',
@@ -22,35 +87,144 @@ export function snapshot(db, file) {
 }
 
 export function backupFileName(prefix = 'bcd-sauvegarde') {
-  return `${prefix}_${stamp()}.sqlite`;
+  return `${prefix}_${stamp()}${BACKUP_EXT}`;
 }
 
-/** Sauvegarde automatique : garde les `keep` plus récentes de ce type. */
-export function autoBackup(db, dir, { keep = 10, prefix = 'bcd-auto' } = {}) {
-  const file = snapshot(db, path.join(dir, backupFileName(prefix)));
-  const old = fs.readdirSync(dir).filter((f) => f.startsWith(prefix + '_') && f.endsWith('.sqlite')).sort().reverse();
-  for (const f of old.slice(keep)) fs.rmSync(path.join(dir, f), { force: true });
+/*
+ * Sauvegardes sur l'ordinateur : un sous-dossier par type, les fichiers au nom de leur date (« 2026-12-02 16h30.bcdl »).
+ * Sur une clé USB (ou un dossier choisi), les sauvegardes sont toutes du même type : pas de sous-dossier.
+ */
+export const KINDS = {
+  'bcd-auto': { folder: '1 - À la fermeture', label: 'à la fermeture' },
+  'bcd-periodique': { folder: "2 - Pendant l'utilisation", label: "pendant l'utilisation" },
+  'bcd-manuelle': { folder: '3 - Manuelles', label: 'manuelle' },
+  'bcd-avant-version': { folder: '4 - Avant une mise à jour', label: 'avant mise à jour' },
+  'bcd-avant-restauration': { folder: '5 - Avant une restauration', label: 'avant restauration' },
+};
+
+/** « 2026-12-02 16h30.bcdl », avec un complément éventuel : « 2026-12-02 16h30 (avant la version 1.9.3).bcdl ». */
+export function datedName(d = new Date(), suffix = '') {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}h${p(d.getMinutes())}${suffix}${BACKUP_EXT}`;
+}
+
+/** Fichier de sauvegarde fait par BCD (nouveau nom daté, ou ancien nom « bcd-… »), pour le ménage sans toucher au reste. */
+const isOurs = (f) => isBackupName(f) && (/^bcd-/.test(f) || /^\d{4}-\d{2}-\d{2} \d{2}h\d{2}/.test(f));
+
+/** Dossier d'un type de sauvegarde. */
+export function kindDir(dir, prefix) {
+  return path.join(dir, KINDS[prefix]?.folder ?? prefix);
+}
+
+/** Garde les `keep` sauvegardes les plus récentes d'un dossier. */
+export function pruneDir(dir, keep) {
+  if (!fs.existsSync(dir)) return;
+  const all = fs.readdirSync(dir).filter(isOurs)
+    .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t || b.f.localeCompare(a.f));
+  for (const { f } of all.slice(keep)) fs.rmSync(path.join(dir, f), { force: true });
+}
+
+const LISEZ_MOI = `Sauvegardes de la BCD
+=====================
+
+Chaque fichier .bcdl est une copie complète de la BCD (livres, élèves, prêts, réglages) à la date indiquée.
+BCD les fait tout seul ; les plus anciennes sont supprimées au fur et à mesure.
+
+1 - À la fermeture          une à chaque fermeture de BCD (les 15 dernières) : en général, c'est celle qu'on restaure
+2 - Pendant l'utilisation   toutes les 30 minutes s'il y a eu des changements (les 12 dernières)
+3 - Manuelles               « Sauvegarder maintenant » dans Paramètres (les 30 dernières)
+4 - Avant une mise à jour   juste avant l'installation d'une nouvelle version (les 3 dernières)
+5 - Avant une restauration  l'état de la BCD juste avant une restauration (les 5 dernières)
+
+Pour revenir à une sauvegarde : dans BCD, Paramètres → Sauvegardes, bouton « Restaurer » sur la bonne ligne,
+ou « Restaurer depuis un fichier… » en choisissant le fichier ici.
+Une copie de cet état est faite avant, rien n'est perdu.
+
+Ces sauvegardes contiennent les noms des élèves : ne les copiez pas n'importe où.
+Pour les protéger d'une panne ou d'un vol de l'ordinateur, gardez aussi une copie sur une clé USB (Paramètres → Sauvegardes).
+`;
+
+/**
+ * Range les sauvegardes d'avant la 1.9.3 (« bcd-auto_2026-11-30_16h00.sqlite » à la racine) dans les sous-dossiers,
+ * sous leur nom daté, et écrit le LISEZ-MOI. Sans danger si on l'appelle plusieurs fois.
+ */
+export function organizeBackups(dir) {
+  if (!dir) return;
+  fs.mkdirSync(dir, { recursive: true });
+  for (const f of fs.readdirSync(dir)) {
+    const m = f.match(/^(bcd-avant-version-(\d+(?:\.\d+)*)|bcd-[a-z-]+?)_(\d{4}-\d{2}-\d{2})_(\d{2})h(\d{2})\.(sqlite|bcdl)$/);
+    if (!m) continue;
+    const prefix = m[2] ? 'bcd-avant-version' : m[1];
+    if (!KINDS[prefix]) continue;
+    const target = kindDir(dir, prefix);
+    const name = `${m[3]} ${m[4]}h${m[5]}${m[2] ? ` (avant la version ${m[2]})` : ''}.${m[6]}`;
+    fs.mkdirSync(target, { recursive: true });
+    if (!fs.existsSync(path.join(target, name))) fs.renameSync(path.join(dir, f), path.join(target, name));
+  }
+  try {
+    fs.writeFileSync(path.join(dir, 'LISEZ-MOI.txt'), LISEZ_MOI.replace(/\n/g, '\r\n'));
+  } catch { /* sans importance */ }
+}
+
+/** Fichier d'une sauvegarde de la liste (« 1 - À la fermeture/2026-12-02 16h30.bcdl »), ou null s'il n'existe pas. */
+export function resolveBackup(dir, name) {
+  const parts = String(name ?? '').split('/');
+  if (!dir || parts.length > 2 || parts.some((x) => !x || x === '..' || x.startsWith('.'))) return null;
+  const file = path.join(dir, ...parts);
+  if (!path.resolve(file).startsWith(path.resolve(dir) + path.sep) || !isBackupName(file) || !fs.existsSync(file)) return null;
   return file;
 }
 
+/** Sauvegarde compressée (.bcdl) de la base, même pendant son utilisation. */
+export function writeBackup(db, dest) {
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  const tmp = path.join(os.tmpdir(), `bcd-${crypto.randomBytes(6).toString('hex')}.sqlite`);
+  try {
+    snapshot(db, tmp);
+    return packFile(tmp, dest);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
+/**
+ * Sauvegarde automatique : garde les `keep` plus récentes de ce type.
+ * Sur l'ordinateur, dans le sous-dossier du type ; `flat` (clé USB, dossier choisi) : directement dans `dir`.
+ */
+export function autoBackup(db, dir, { keep = 10, prefix = 'bcd-auto', flat = false, suffix = '' } = {}) {
+  const target = flat ? dir : kindDir(dir, prefix);
+  const file = writeBackup(db, path.join(target, datedName(new Date(), suffix)));
+  pruneDir(target, keep);
+  return file;
+}
+
+/** Sauvegardes d'un dossier, sous-dossiers par type compris. `name` : chemin relatif (« 1 - À la fermeture/… »). */
 export function listBackups(dir) {
   if (!dir || !fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir)
-    .filter((f) => f.endsWith('.sqlite'))
-    .map((name) => {
-      const st = fs.statSync(path.join(dir, name));
-      return { name, size: st.size, date: st.mtime.toISOString() };
-    })
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const out = [];
+  const add = (rel, kind) => {
+    const st = fs.statSync(path.join(dir, ...rel.split('/')));
+    out.push({ name: rel, file: rel.split('/').at(-1), kind, size: st.size, date: st.mtime.toISOString() });
+  };
+  for (const f of fs.readdirSync(dir)) {
+    if (isBackupName(f)) add(f, KINDS[Object.keys(KINDS).find((k) => f.startsWith(k))]?.label ?? '');
+  }
+  for (const k of Object.values(KINDS)) {
+    const sub = path.join(dir, k.folder);
+    if (!fs.existsSync(sub)) continue;
+    for (const f of fs.readdirSync(sub)) if (isBackupName(f)) add(`${k.folder}/${f}`, k.label);
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /** Vérifie qu'un fichier est bien une sauvegarde BCD ; renvoie quelques chiffres. */
 export function inspectBackup(file) {
-  const head = Buffer.alloc(16);
-  const fd = fs.openSync(file, 'r');
-  fs.readSync(fd, head, 0, 16, 0);
-  fs.closeSync(fd);
-  if (head.toString('latin1') !== 'SQLite format 3\0') throw new HttpError(400, 'Ce fichier n\'est pas une sauvegarde BCD');
+  if (!fileKind(file)) throw new HttpError(400, 'Ce fichier n\'est pas une sauvegarde BCD');
+  return withSqlite(file, inspectSqlite);
+}
+
+function inspectSqlite(file) {
+  if (fileKind(file) !== 'sqlite') throw new HttpError(400, 'Ce fichier n\'est pas une sauvegarde BCD');
   let bk;
   try {
     bk = new DatabaseSync(file, { readOnly: true });
@@ -96,25 +270,32 @@ export function contentsOf(db) {
 export function checkBackup(file) {
   const st = fs.statSync(file);
   const out = { ok: false, file: path.basename(file), date: st.mtime.toISOString(), size: st.size };
-  let bk;
   try {
-    inspectBackup(file);
-    bk = new DatabaseSync(file, { readOnly: true });
-    const problems = bk.prepare('PRAGMA integrity_check').all().map((r) => r.integrity_check).filter((m) => m !== 'ok');
-    if (problems.length) throw new Error('Sauvegarde endommagée');
-    out.contents = contentsOf(bk);
+    if (!fileKind(file)) throw new Error('Ce fichier n\'est pas une sauvegarde BCD');
+    withSqlite(file, (f) => {
+      inspectSqlite(f);
+      const bk = new DatabaseSync(f, { readOnly: true });
+      try {
+        const problems = bk.prepare('PRAGMA integrity_check').all().map((r) => r.integrity_check).filter((m) => m !== 'ok');
+        if (problems.length) throw new Error('Sauvegarde endommagée');
+        out.contents = contentsOf(bk);
+      } finally {
+        bk.close();
+      }
+    });
     out.ok = true;
   } catch (e) {
     out.error = e.message;
-  } finally {
-    bk?.close();
   }
   return out;
 }
 
 /** Sauvegarde la plus récente d'un dossier (clé USB…), ou null. */
 export function latestBackupIn(dir) {
-  return listBackups(dir).find((b) => b.name.startsWith('bcd-')) ?? null;
+  if (!dir || !fs.existsSync(dir)) return null;
+  const f = fs.readdirSync(dir).filter(isOurs)
+    .map((name) => ({ name, t: fs.statSync(path.join(dir, name)).mtimeMs })).sort((a, b) => b.t - a.t)[0];
+  return f ? { name: f.name, date: new Date(f.t).toISOString() } : null;
 }
 
 /**
@@ -124,7 +305,11 @@ export function latestBackupIn(dir) {
 export function restoreFrom(db, file, { safetyDir } = {}) {
   const info = inspectBackup(file);
   if (safetyDir) autoBackup(db, safetyDir, { keep: 5, prefix: 'bcd-avant-restauration' });
+  withSqlite(file, (plain) => attachAndCopy(db, plain));
+  return info;
+}
 
+function attachAndCopy(db, file) {
   db.exec('PRAGMA foreign_keys = OFF');
   db.prepare('ATTACH DATABASE ? AS bk').run(file);
   try {
@@ -149,7 +334,6 @@ export function restoreFrom(db, file, { safetyDir } = {}) {
     db.exec('DETACH DATABASE bk');
     db.exec('PRAGMA foreign_keys = ON');
   }
-  return info;
 }
 
 /**
@@ -173,7 +357,7 @@ export function resolveExtraDir(dir) {
 export function copyToExtraDir(db, dir) {
   const target = resolveExtraDir(dir);
   if (!target) return null;
-  const file = autoBackup(db, target, { keep: 10, prefix: 'bcd-auto' });
+  const file = autoBackup(db, target, { keep: 10, flat: true });
   db.prepare(`INSERT INTO settings (key, value) VALUES ('extra_backup_last', ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(new Date().toISOString());
   return file;

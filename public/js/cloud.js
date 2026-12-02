@@ -79,7 +79,7 @@ export async function renderCloudCard(box) {
   const [st, info] = await Promise.all([api.get('/admin/cloud'), api.get('/app/info').catch(() => ({}))]);
   if (!box.isConnected) return;
   // Interrupteur : désactivée, rien ne part (les réglages sont gardés pour la réactiver plus tard)
-  const head = `<div class="cloud-head"><h2>☁️ Sauvegarde en ligne</h2>
+  const head = `<div class="cloud-head"><h2>☁️ Sauvegarde en ligne <span class="exp-tag">Expérimental</span></h2>
     <label class="switch"><input type="checkbox" id="cloud-on" role="switch" ${st.active ? 'checked' : ''}>
       <span class="slider" aria-hidden="true"></span><span class="switch-text">${st.active ? 'Activée' : 'Désactivée'}</span></label></div>`;
   box.onchange = async (e) => {

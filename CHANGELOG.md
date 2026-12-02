@@ -5,6 +5,7 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
 ## [1.9.0] — 2026-12-01 · Sauvegarde en ligne chiffrée
 
 ### Sauvegarde en ligne
+- Fonction **expérimentale** (signalée comme telle dans les Paramètres).
 - **Option à activer avec un interrupteur** (Paramètres → Sauvegarde en ligne), désactivée par défaut. Désactivée, rien
   ne quitte l'ordinateur ; les réglages (phrase, Nuage, dossier) sont gardés pour la réactiver plus tard.
 - **Une copie de la BCD part en ligne** chaque jour d'utilisation : à la fermeture de l'application s'il y a eu des
@@ -19,6 +20,9 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
 - La phrase et le mot de passe du Nuage sont gardés dans un **coffre protégé par Windows**, jamais dans la base :
   ils ne se retrouvent donc dans aucune sauvegarde ni sur aucune clé USB.
 - **Rappel sur l'accueil** si aucune copie n'a réussi depuis 7 jours, ou si la phrase doit être retapée sur cet ordinateur.
+
+### Sauvegardes sur l'ordinateur
+- Le tableau des sauvegardes n'affiche plus que **la plus récente** : « Voir plus » montre toutes les autres, « Voir moins » les replie.
 
 ### Récupérer la BCD
 - **Ordinateur neuf** : bouton « ♻️ Récupérer une BCD sauvegardée » dès l'écran de bienvenue. Nuage, dossier ou fichier,

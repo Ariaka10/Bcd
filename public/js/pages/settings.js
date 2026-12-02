@@ -248,6 +248,9 @@ function restored(r) {
   location.reload();
 }
 
+// Tableau des sauvegardes locales : seulement la plus récente, sauf si on demande à tout voir.
+let backupsExpanded = false;
+
 async function renderBackups() {
   const box = $('#backups');
   if (!box) return; // page quittée entre-temps
@@ -263,12 +266,16 @@ async function renderBackups() {
     ${dir ? `<h3>Sauvegardes enregistrées sur cet ordinateur</h3>
       <p class="small muted">Sauvegardes automatiques : toutes les 30 minutes pendant l'utilisation s'il y a eu des changements (les 12 dernières), et à chaque fermeture (les 15 dernières). Chaque modification est en plus enregistrée immédiatement : une coupure de courant ne fait pas perdre le travail de la journée.<br>
         Dossier : <code>${esc(dir)}</code></p>
-      ${items.length ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th class="num">Taille</th><th></th></tr></thead>
-        <tbody>${items.map((b) => `<tr><td>${fmtDate(b.date)} ${new Date(b.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</td>
+      ${items.length ? `<div class="table-wrap"><table ${backupsExpanded ? '' : 'data-no-tools'}><thead><tr><th>Date</th><th>Type</th><th class="num">Taille</th><th></th></tr></thead>
+        <tbody>${items.slice(0, backupsExpanded ? items.length : 1).map((b) => `<tr><td>${fmtDate(b.date)} ${new Date(b.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</td>
           <td>${kindOf(b.name)}</td><td class="num">${(b.size / 1024 / 1024).toFixed(1).replace('.', ',')} Mo</td>
           <td class="num"><div class="row-actions"><button class="btn btn-sm check" data-name="${esc(b.name)}">🔍 Vérifier</button>
-            <button class="btn btn-sm restore" data-name="${esc(b.name)}">↩️ Restaurer</button></div></td></tr>`).join('')}</tbody></table></div>`
+            <button class="btn btn-sm restore" data-name="${esc(b.name)}">↩️ Restaurer</button></div></td></tr>`).join('')}</tbody></table></div>
+        ${items.length > 1 ? `<button class="btn btn-sm btn-ghost" id="backups-more">${backupsExpanded ? '▲ Voir moins'
+          : `▼ Voir plus <span class="muted">(${items.length - 1} autre${items.length > 2 ? 's' : ''})</span>`}</button>` : ''}`
         : '<p class="muted">Aucune pour le moment.</p>'}` : ''}`;
+  const more = $('#backups-more', box);
+  if (more) more.onclick = () => { backupsExpanded = !backupsExpanded; renderBackups(); };
 
   $('#restore-file', box).onchange = async (e) => {
     const file = e.target.files[0];

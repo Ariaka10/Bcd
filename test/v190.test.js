@@ -149,27 +149,66 @@ test('Sauvegarde en ligne : phrase, Nuage, dossier, envoi et rotation', async ()
   assert.equal(files.get(sent[0]).data.includes(Buffer.from('Gruffalo')), false, 'envoyé chiffré');
   assert.equal(fs.readdirSync(sync).filter((f) => f.endsWith('.bcdx')).length, 1);
 
-  // Rotation : une copie par jour, les 10 derniers jours d'utilisation par défaut
+  // Anciennes copies : une copie par jour pour les 10 derniers jours d'utilisation ; par défaut BCD DEMANDE avant de supprimer
   assert.equal(r.data.keep_days, KEEP_DEFAULT);
+  assert.equal(r.data.auto_prune, false);
   for (let i = 0; i < KEEP_DEFAULT + 2; i++) {
     files.set(`/remote.php/dav/files/${USER}/BCD-sauvegardes/bcd-enligne_2020-01-${String(i + 1).padStart(2, '0')}_10h0000.bcdx`, { data: Buffer.from('x'), date: new Date(2020, 0, i + 1) });
   }
-  await adm.post('/api/admin/cloud/run');
-  const left = [...files.keys()].filter((f) => f.endsWith('.bcdx'));
-  assert.equal(left.length, KEEP_DEFAULT);
-  assert.ok(!left.some((f) => f.includes('2020-01-01_')), 'les plus anciennes sont supprimées');
-  // Réglable : 5 jours
+  const count = () => [...files.keys()].filter((f) => f.endsWith('.bcdx')).length;
+  r = await adm.post('/api/admin/cloud/run');
+  assert.equal(count(), KEEP_DEFAULT + 3, 'rien supprimé sans accord');
+  assert.equal(r.data.prune_pending, 3);
+  let rem = await adm.get('/api/admin/reminders');
+  assert.deepEqual(rem.data.cloud_prune, { count: 3, keep_days: KEEP_DEFAULT });
+  // « Plus tard » : plus de question pendant 7 jours
+  await adm.post('/api/admin/cloud/prune/later');
+  rem = await adm.get('/api/admin/reminders');
+  assert.equal(rem.data.cloud_prune, null);
+  // Liste puis suppression acceptée
+  r = await adm.get('/api/admin/cloud/prune');
+  assert.equal(r.data.items.length, 3);
+  assert.ok(r.data.items.every((f) => f.source === 'webdav' && f.name.includes('2020-01-0')));
+  r = await adm.post('/api/admin/cloud/prune');
+  assert.equal(r.data.deleted, 3);
+  assert.equal(count(), KEEP_DEFAULT);
+  assert.ok(![...files.keys()].some((f) => f.includes('2020-01-01_')), 'les plus anciennes sont supprimées');
+  // Réglable : 5 jours, et « toujours supprimer sans demander »
   r = await adm.put('/api/admin/cloud/keep', { days: 5 });
   assert.equal(r.data.keep_days, 5);
   assert.equal((await adm.put('/api/admin/cloud/keep', { days: 7 })).status, 400);
+  r = await adm.post('/api/admin/cloud/prune', { auto: true });
+  assert.equal(r.data.auto_prune, true);
+  assert.equal(count(), 5);
   await adm.post('/api/admin/cloud/run');
-  assert.equal([...files.keys()].filter((f) => f.endsWith('.bcdx')).length, 5);
+  assert.equal(count(), 5, 'mode automatique : le ménage se fait à chaque envoi');
   await adm.put('/api/admin/cloud/keep', { days: 10 });
+  await adm.put('/api/admin/cloud/prune-mode', { mode: 'ask' });
+
   // Plusieurs fermetures le même jour : seule la dernière de la journée est gardée, les jours précédents restent
-  const n = (d, h) => ({ name: `bcd-enligne_2026-12-0${d}_${String(h).padStart(2, "0")}h000000.bcdx` });
-  const del = toPrune([n(1, 10), n(1, 16), n(2, 9), n(2, 12), n(2, 17), n(3, 8)], 2).map((f) => f.name).sort();
+  const n = (d, h) => ({ name: `bcd-enligne_2026-12-0${d}_${String(h).padStart(2, '0')}h000000.bcdx` });
+  const now = new Date('2026-12-03T18:00:00');
+  const del = toPrune([n(1, 10), n(1, 16), n(2, 9), n(2, 12), n(2, 17), n(3, 8)], 2, new Date('2027-12-01')).map((f) => f.name).sort();
   assert.deepEqual(del, ['bcd-enligne_2026-12-01_10h000000.bcdx', 'bcd-enligne_2026-12-01_16h000000.bcdx',
     'bcd-enligne_2026-12-02_09h000000.bcdx', 'bcd-enligne_2026-12-02_12h000000.bcdx']);
+  // Filet de sécurité : au-delà des jours gardés, une copie toutes les deux semaines sur 6 mois
+  const daily = [];
+  for (let i = 0; i < 300; i++) {
+    const d = new Date(now.getTime() - i * 86400000);
+    daily.push({ name: `bcd-enligne_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_16h000000.bcdx` });
+  }
+  const gone = new Set(toPrune(daily, 10, now).map((f) => f.name));
+  const kept = daily.filter((f) => !gone.has(f.name)).map((f) => f.name.slice(12, 22));
+  assert.deepEqual(kept.slice(0, 10), daily.slice(0, 10).map((f) => f.name.slice(12, 22)), 'les 10 derniers jours');
+  const older = kept.slice(10);
+  assert.ok(older.length >= 11 && older.length <= 14, `une toutes les deux semaines sur 6 mois (${older.length})`);
+  // La première période peut chevaucher les jours gardés ; ensuite, exactement deux semaines d'écart
+  for (let i = 1; i < older.length; i++) {
+    const gap = (Date.parse(older[i - 1]) - Date.parse(older[i])) / 86400000;
+    if (i === 1) assert.ok(gap >= 1 && gap <= 14, `premier écart ${gap}`);
+    else assert.equal(gap, 14, 'écart de deux semaines');
+  }
+  assert.ok(Date.parse(older.at(-1)) >= Date.parse('2026-06-03'), 'pas plus vieux que 6 mois');
 
   // Interrupteur : désactivée, plus d'envoi (réglages gardés), puis réactivée
   r = await adm.put('/api/admin/cloud/active', { active: false });

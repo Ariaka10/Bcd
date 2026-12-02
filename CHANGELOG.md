@@ -2,14 +2,17 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
-## [1.9.1] — 2026-12-02 · Moins de copies gardées en ligne
+## [1.9.1] — 2026-12-02 · Anciennes copies en ligne
 
 ### Sauvegarde en ligne (expérimental)
-- **Les plus anciennes copies sont supprimées plus tôt** : BCD garde maintenant **une copie par jour** (la dernière de la
-  journée) pour les **10 derniers jours d'utilisation**, au lieu des 30 dernières copies. Fermer BCD plusieurs fois dans
-  la même journée ne fait plus disparaître les jours précédents.
-- **Réglable** dans Paramètres → Sauvegarde en ligne : 5, 10, 20 ou 30 jours. Le ménage se fait au prochain envoi,
-  dans le Nuage comme dans le dossier synchronisé.
+- **Anciennes copies : BCD demande avant de supprimer.** Une fenêtre sur l'accueil propose de supprimer les anciennes
+  copies (« Plus tard » : BCD redemande une semaine après). Case « Ne plus me demander » pour que le ménage se fasse
+  tout seul à chaque envoi ; le choix se change dans Paramètres → Sauvegarde en ligne.
+- **Ce qui est toujours gardé** :
+  - une copie par jour (la dernière de la journée) pour les **10 derniers jours d'utilisation**, réglable (5, 10, 20 ou 30) :
+    fermer BCD plusieurs fois dans la même journée ne fait plus disparaître les jours précédents ;
+  - **une copie toutes les deux semaines sur les 6 derniers mois**, au cas où une erreur serait remarquée tard.
+- Avant, BCD gardait les 30 dernières copies et supprimait les autres sans demander.
 
 ## [1.9.0] — 2026-12-01 · Sauvegarde en ligne chiffrée
 

@@ -1,6 +1,7 @@
 import { api } from '../api.js';
 import { esc, cover, fmtDate, plural, $ } from '../ui.js';
 import { state, navigate, typeLabel } from '../state.js';
+import { askPrune } from '../cloud.js';
 
 export async function render(app) {
   if (state.user.role === 'catalogueur') return renderCataloguer(app);
@@ -8,6 +9,15 @@ export async function render(app) {
     api.get('/stats'),
     state.user.role === 'admin' ? api.get('/admin/reminders').catch(() => ({})) : {},
   ]);
+  // Anciennes copies en ligne : on demande une fois par ouverture de BCD (« Plus tard » : dans une semaine)
+  if (rem.cloud_prune) {
+    let asked = false;
+    try {
+      asked = sessionStorage.getItem('bcd-prune-asked') === '1';
+      sessionStorage.setItem('bcd-prune-asked', '1');
+    } catch { /* sans stockage : on demande */ }
+    if (!asked) setTimeout(() => askPrune(rem.cloud_prune), 700);
+  }
   const max = Math.max(1, ...s.by_class.map((c) => c.n));
   const maxType = Math.max(1, ...s.by_type.map((t) => t.n));
   app.innerHTML = `

@@ -5,7 +5,7 @@ BCD enregistre ses sauvegardes dans deux formats :
 | Extension | Quoi | Où | Chiffré |
 |---|---|---|---|
 | `.bcdl` | Sauvegarde **locale** (l pour local) | `Documents\BCD\Sauvegardes`, clés USB, fichier enregistré à la main | Non |
-| `.bcdx` | Copie **en ligne** (x pour chiffrée) | Nuage d'apps.education.fr, dossier synchronisé | Oui, AES-256-GCM |
+| `.bcdx` | Copie **en ligne** (x pour chiffrée) | Nuage d'apps.education.fr | Oui, AES-256-GCM |
 
 Les deux contiennent la base SQLite complète de BCD, compressée en gzip. Ce document permet de vérifier comment les données
 sont protégées et de relire une sauvegarde **sans BCD**, par exemple dans vingt ans, avec n'importe quel langage disposant de
@@ -145,8 +145,8 @@ nouvel ordinateur, mais pas de retrouver la phrase ni la clé.
 
 - Nom : `bcd-enligne_AAAA-MM-JJ_HHhMMSS.bcdx`, en heure locale de l'ordinateur, par exemple
   `bcd-enligne_2026-12-02_11h4045.bcdx`. L'ordre alphabétique est donc l'ordre chronologique.
-- Nuage (WebDAV, Nextcloud) : dossier `BCD-sauvegardes/` à la racine des fichiers de l'utilisateur.
-- Dossier synchronisé : à la racine du dossier choisi.
+- Nuage d'apps.education.fr (WebDAV) : dossier `BCD-sauvegardes/` à la racine des fichiers de l'utilisateur.
+  Avant la version 1.9.5, BCD pouvait aussi copier ces fichiers dans un dossier synchronisé ; le format est le même.
 - BCD garde une copie par jour pour les 10 derniers jours d'utilisation (réglable de 5 à 30), plus une copie toutes les deux
   semaines sur 6 mois. Il demande avant de supprimer les plus anciennes, sauf si l'école a choisi la suppression automatique.
 

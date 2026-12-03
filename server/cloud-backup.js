@@ -185,6 +185,24 @@ export function davBase(input, user) {
   return u.toString();
 }
 
+/**
+ * Seul le Nuage d'apps.education.fr (Éducation nationale, hébergé en France) est accepté : https, adresse en
+ * « …apps.education.fr », port habituel. `allowLocal` : faux Nuage des tests automatiques, sur cet ordinateur.
+ */
+export function isNuageUrl(url, { allowLocal = false } = {}) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
+  if (u.username || u.password) return false;
+  if (allowLocal && ['localhost', '127.0.0.1'].includes(u.hostname)) return true;
+  return u.protocol === 'https:' && !u.port && (u.hostname === 'apps.education.fr' || u.hostname.endsWith('.apps.education.fr'));
+}
+
+export const NOT_NUAGE = 'Seul le Nuage d\'apps.education.fr est accepté (adresse en « …apps.education.fr »)';
+
 function davError(status, what) {
   if (status === 401 || status === 403) {
     return new HttpError(400, 'Le Nuage refuse l\'identifiant ou le mot de passe d\'application', 'cloud_auth');
@@ -194,13 +212,15 @@ function davError(status, what) {
   return new HttpError(400, `Le Nuage a répondu ${status} (${what})`, 'cloud_http');
 }
 
-export function createDavClient({ url, user, password, fetchImpl = fetch, timeoutMs = 120000 }) {
+export function createDavClient({ url, user, password, fetchImpl = fetch, timeoutMs = 120000, allowLocal = false }) {
+  if (!isNuageUrl(url, { allowLocal })) throw new HttpError(400, NOT_NUAGE, 'cloud_not_nuage');
   const auth = 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64');
   const folder = new URL(FOLDER + '/', url).toString();
   const call = async (method, target, { body, headers = {}, ok = [200, 201, 204, 207] } = {}) => {
     let res;
     try {
-      res = await fetchImpl(target, { method, body, headers: { Authorization: auth, ...headers }, signal: AbortSignal.timeout(timeoutMs) });
+      // redirect: 'error' : le mot de passe n'est jamais envoyé ailleurs que sur le Nuage, même s'il redirige
+      res = await fetchImpl(target, { method, body, redirect: 'error', headers: { Authorization: auth, ...headers }, signal: AbortSignal.timeout(timeoutMs) });
     } catch (e) {
       throw new HttpError(400, `Pas de connexion au Nuage (${e.cause?.code ?? e.name ?? e.message})`, 'cloud_offline');
     }
@@ -271,7 +291,7 @@ export function memorySecrets() {
  * @param secrets coffre { get, set } pour la clé et le mot de passe du Nuage (jamais dans la base, donc jamais dans les sauvegardes)
  * @param fetchImpl fetch (celui d'Electron dans l'application, pour passer par le proxy de l'école)
  */
-export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (...a) => fetch(...a), tmpDir = os.tmpdir(), now = () => new Date() } = {}) {
+export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (...a) => fetch(...a), tmpDir = os.tmpdir(), now = () => new Date(), allowLocal = false } = {}) {
   const get = (k) => db.prepare('SELECT value FROM settings WHERE key = ?').get(k)?.value ?? '';
   const set = (k, v) => db.prepare(`INSERT INTO settings (key, value) VALUES (?, ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(k, v == null ? '' : String(v));
@@ -287,7 +307,7 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
   const dav = () => {
     const url = get('cloud_webdav_url');
     const password = secrets.get('cloud_webdav_password');
-    return url && password ? createDavClient({ url, user: get('cloud_webdav_user'), password, fetchImpl }) : null;
+    return url && password ? createDavClient({ url, user: get('cloud_webdav_user'), password, fetchImpl, allowLocal }) : null;
   };
   // Par défaut, BCD demande avant de supprimer les anciennes copies
   const autoPrune = () => get('cloud_prune_mode') === 'auto';
@@ -297,13 +317,12 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
   function status() {
     const k = key();
     const webdavUrl = get('cloud_webdav_url');
-    const folder = get('cloud_folder');
-    const lastOk = [get('cloud_webdav_last_ok'), get('cloud_folder_last_ok')].filter(Boolean).sort().pop() || null;
+    const lastOk = get('cloud_webdav_last_ok') || null;
     const active = get('cloud_active') === '1';
     return {
       // Interrupteur : désactivée, rien n'est envoyé ni rappelé, mais les réglages sont gardés
       active,
-      configured: Boolean(webdavUrl || folder),
+      configured: Boolean(webdavUrl),
       key_set: Boolean(get('cloud_key_check')),
       key_ok: Boolean(k),
       key_set_at: get('cloud_key_set_at') || null,
@@ -314,20 +333,16 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
         last_ok: get('cloud_webdav_last_ok') || null,
         last_error: get('cloud_webdav_last_error') || null,
         last_try: get('cloud_webdav_last_try') || null,
+        // Adresse enregistrée avant la 1.9.5 (autre Nextcloud) : plus utilisée
+        allowed: isNuageUrl(webdavUrl, { allowLocal }),
       } : null,
-      folder: folder ? {
-        dir: folder,
-        available: fs.existsSync(folder),
-        last_ok: get('cloud_folder_last_ok') || null,
-        last_error: get('cloud_folder_last_error') || null,
-      } : null,
-      enabled: active && Boolean(webdavUrl || folder),
+      enabled: active && Boolean(webdavUrl),
       last_ok: lastOk,
       days_since: daysSince(lastOk),
       keep_days: keepDays(),
       auto_prune: autoPrune(),
       // Anciennes copies en attente de l'accord de l'administrateur (mode « me demander »)
-      prune_pending: autoPrune() ? 0 : Number(get('cloud_prune_webdav') || 0) * Boolean(webdavUrl) + Number(get('cloud_prune_folder') || 0) * Boolean(folder),
+      prune_pending: autoPrune() ? 0 : Number(get('cloud_prune_webdav') || 0) * Boolean(webdavUrl),
       prune_snoozed_until: get('cloud_prune_snooze') || null,
       running: Boolean(running),
     };
@@ -349,7 +364,6 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
       const c = dav();
       if (c) for (const f of toPrune(await c.list(), keepDays(), now())) out.push({ source: 'webdav', ...f });
     }
-    if (st.folder) for (const f of toPrune(folderList(st.folder.dir), keepDays(), now())) out.push({ source: 'folder', ...f });
     return out;
   }
 
@@ -357,12 +371,8 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
   async function prune({ auto = false } = {}) {
     const items = await pruneCandidates();
     const c = dav();
-    for (const f of items) {
-      if (f.source === 'webdav') await c.remove(f.name);
-      else fs.rmSync(path.join(get('cloud_folder'), f.name), { force: true });
-    }
+    for (const f of items) await c.remove(f.name);
     set('cloud_prune_webdav', 0);
-    set('cloud_prune_folder', 0);
     set('cloud_prune_snooze', '');
     if (auto) set('cloud_prune_mode', 'auto');
     return { deleted: items.length, ...status() };
@@ -420,7 +430,7 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
     const full = davBase(url, user);
     const pwd = String(password ?? '') || (full === get('cloud_webdav_url') ? secrets.get('cloud_webdav_password') : '');
     if (!pwd) throw new HttpError(400, 'Mot de passe d\'application manquant');
-    await createDavClient({ url: full, user, password: pwd, fetchImpl }).ensureFolder();
+    await createDavClient({ url: full, user, password: pwd, fetchImpl, allowLocal }).ensureFolder();
     set('cloud_webdav_url', full);
     set('cloud_webdav_user', user);
     set('cloud_webdav_last_error', '');
@@ -428,28 +438,10 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
     return status();
   }
 
-  function configureFolder(dir) {
-    dir = String(dir ?? '').trim();
-    if (dir) {
-      if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new HttpError(400, 'Dossier introuvable');
-      try {
-        const probe = path.join(dir, `.bcd-test-${randomToken().slice(0, 6)}`);
-        fs.writeFileSync(probe, 'ok');
-        fs.rmSync(probe);
-      } catch {
-        throw new HttpError(400, 'Impossible d\'écrire dans ce dossier');
-      }
-    }
-    set('cloud_folder', dir);
-    set('cloud_folder_last_ok', '');
-    set('cloud_folder_last_error', '');
-    return status();
-  }
-
   const hasData = () => db.prepare('SELECT (SELECT COUNT(*) FROM documents) + (SELECT COUNT(*) FROM users) AS n').get().n > 0;
 
   /**
-   * Envoie une copie chiffrée vers chaque destination choisie. Les erreurs sont notées (statut), jamais levées,
+   * Envoie une copie chiffrée vers le Nuage. Les erreurs sont notées (statut), jamais levées,
    * sauf si `strict` (bouton « Envoyer maintenant »).
    */
   async function run({ strict = false } = {}) {
@@ -458,7 +450,7 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
       const k = key();
       const st = status();
       if (!st.enabled) {
-        if (strict) throw new HttpError(400, st.active ? 'Aucune destination choisie' : 'Sauvegarde en ligne désactivée');
+        if (strict) throw new HttpError(400, st.active ? 'Nuage pas encore connecté' : 'Sauvegarde en ligne désactivée');
         return st;
       }
       if (!k) {
@@ -491,22 +483,6 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
             errors.push('Nuage : ' + e.message);
           }
         }
-        if (st.folder) {
-          try {
-            if (!fs.existsSync(st.folder.dir)) throw new HttpError(400, 'Dossier introuvable');
-            const dest = path.join(st.folder.dir, name);
-            fs.copyFileSync(enc, dest + '.part');
-            fs.renameSync(dest + '.part', dest);
-            const old = toPrune(folderList(st.folder.dir), keepDays(), now());
-            if (autoPrune()) for (const f of old) fs.rmSync(path.join(st.folder.dir, f.name), { force: true });
-            set('cloud_prune_folder', autoPrune() ? 0 : old.length);
-            set('cloud_folder_last_ok', now().toISOString());
-            set('cloud_folder_last_error', '');
-          } catch (e) {
-            set('cloud_folder_last_error', e.message);
-            errors.push('Dossier : ' + e.message);
-          }
-        }
       } finally {
         fs.rmSync(raw, { force: true });
         fs.rmSync(enc, { force: true });
@@ -521,21 +497,12 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
     }
   }
 
-  function folderList(dir) {
-    if (!dir || !fs.existsSync(dir)) return [];
-    return fs.readdirSync(dir)
-      .filter((f) => f.startsWith(PREFIX + '_') && f.endsWith('.bcdx'))
-      .map((name) => ({ name, size: fs.statSync(path.join(dir, name)).size, date: fs.statSync(path.join(dir, name)).mtime.toISOString() }))
-      .sort((a, b) => b.name.localeCompare(a.name));
-  }
-
   /**
    * Liste des copies en ligne. `access` permet de lister un Nuage pas encore enregistré (restauration sur un PC neuf).
    */
   async function list(source, access) {
-    if (source === 'folder') return folderList(access?.dir ?? get('cloud_folder'));
     if (source !== 'webdav') throw new HttpError(400, 'Source inconnue');
-    const c = access?.url ? createDavClient({ url: davBase(access.url, access.user), user: access.user, password: access.password, fetchImpl }) : dav();
+    const c = access?.url ? createDavClient({ url: davBase(access.url, access.user), user: access.user, password: access.password, fetchImpl, allowLocal }) : dav();
     if (!c) throw new HttpError(400, 'Nuage non configuré');
     return c.list();
   }
@@ -546,15 +513,10 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
     if (!name.startsWith(PREFIX + '_') || !name.endsWith('.bcdx')) throw new HttpError(400, 'Nom de sauvegarde invalide');
     const enc = tmp('.bcdx');
     try {
-      if (source === 'folder') {
-        const file = path.join(access?.dir ?? get('cloud_folder'), name);
-        if (!fs.existsSync(file)) throw new HttpError(404, 'Sauvegarde introuvable');
-        fs.copyFileSync(file, enc);
-      } else {
-        const c = access?.url ? createDavClient({ url: davBase(access.url, access.user), user: access.user, password: access.password, fetchImpl }) : dav();
-        if (!c) throw new HttpError(400, 'Nuage non configuré');
-        fs.writeFileSync(enc, await c.get(name));
-      }
+      if (source !== 'webdav') throw new HttpError(400, 'Source inconnue');
+      const c = access?.url ? createDavClient({ url: davBase(access.url, access.user), user: access.user, password: access.password, fetchImpl, allowLocal }) : dav();
+      if (!c) throw new HttpError(400, 'Nuage non configuré');
+      fs.writeFileSync(enc, await c.get(name));
       return await openEncrypted(enc, passphrase);
     } finally {
       fs.rmSync(enc, { force: true });
@@ -597,7 +559,7 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
         unlock(passphrase);
       } catch { /* sauvegarde faite avec une autre phrase : elle sera redemandée */ }
     }
-    if (access?.url && access.password) {
+    if (access?.url && access.password && isNuageUrl(davBase(access.url, access.user), { allowLocal })) {
       set('cloud_webdav_url', davBase(access.url, access.user));
       set('cloud_webdav_user', access.user);
       secrets.set('cloud_webdav_password', access.password);
@@ -610,7 +572,7 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
       try {
         const st = status();
         if (!st.enabled || !st.key_ok) return;
-        const last = [st.webdav?.last_ok, st.folder?.last_ok].filter(Boolean).sort()[0];
+        const last = st.webdav?.last_ok;
         const lastTry = st.webdav?.last_try;
         // Pas plus d'un essai par heure en cas d'échec (Nuage injoignable…)
         if (lastTry && now() - Date.parse(lastTry) < 55 * 60000 && st.webdav?.last_error) return;
@@ -626,5 +588,5 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
     return () => { clearTimeout(first); clearInterval(timer); };
   }
 
-  return { status, setKeep, pruneCandidates, prune, snoozePrune, setPruneMode, setActive, setPassphrase, unlock, configureWebdav, configureFolder, run, list, fetchCopy, openEncrypted, check, adoptAfterRestore, startSchedule };
+  return { status, setKeep, pruneCandidates, prune, snoozePrune, setPruneMode, setActive, setPassphrase, unlock, configureWebdav, run, list, fetchCopy, openEncrypted, check, adoptAfterRestore, startSchedule };
 }

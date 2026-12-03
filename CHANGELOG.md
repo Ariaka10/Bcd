@@ -2,6 +2,24 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.9.5] — 2026-12-03 · Sauvegarde en ligne : le Nuage d'apps.education.fr uniquement
+
+### Sauvegarde en ligne
+- **Par sécurité, seul le Nuage d'apps.education.fr est accepté** (service de l'Éducation nationale, hébergé en France) :
+  BCD refuse toute autre adresse (autre Nextcloud, `http://`, autre port…) **avant** d'envoyer quoi que ce soit, mot de passe
+  compris. Même chose pour la récupération sur un nouvel ordinateur.
+- Le Nuage ne peut plus rediriger BCD vers un autre serveur : une redirection est refusée.
+- **La destination « dossier synchronisé » (OneDrive, Google Drive…) est retirée.** Une adresse enregistrée avant cette version
+  qui n'est pas celle du Nuage est signalée dans Paramètres et n'est plus utilisée.
+- Restauration : onglets « Nuage » et « Fichier » (un `.bcdx` téléchargé depuis le Nuage se restaure toujours).
+
+### Documentation
+- **Nouveau : Guide du Nuage** (PDF, 10 pages), pas à pas et illustré : trouver l'adresse WebDAV, créer un mot de passe
+  d'application, la phrase secrète et la fiche de secours, connecter BCD, récupérer la BCD sur un nouvel ordinateur, et que
+  faire pour chaque message d'erreur. Dans Paramètres → Aide et documents et dans `Documents\BCD\Documentation`.
+- Guide d'utilisation, dossier RGPD (PDF et Word), README et `format.md` mis à jour. Le Word déjà complété par l'école
+  n'est pas remplacé : « Obtenir un modèle vierge » donne la nouvelle version.
+
 ## [1.9.4] — 2026-12-02 · Libre-service verrouillé, sécurité renforcée
 
 Suite à une relecture externe du code.

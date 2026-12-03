@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Guide du Nuage — BCD</title>
+<style>
+  /* Guide imprimé en A4 : marges haute et basse données par le générateur de PDF, marges latérales ici */
+  :root {
+    --vert: #2f6f5e; --vert-clair: #e3efe9; --sable: #f6f2ea; --encre: #1f2420; --gris: #5d665f; --ligne: #dcd6c8;
+    --ambre: #f6ead2; --ambre-fort: #8a5a00; --rouge: #a8322d; --rose: #fbe9e8;
+  }
+  * { box-sizing: border-box; }
+  html { font-family: Inter, "Segoe UI", Arial, sans-serif; color: var(--encre); font-size: 10.5pt; line-height: 1.5; }
+  body { margin: 0; }
+  .page { padding: 0 17mm; }
+  h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
+  h1 { font-size: 21pt; margin: 0 0 4mm; color: var(--vert); break-before: page; padding-top: 2mm; }
+  h1 .num { display: inline-block; min-width: 11mm; color: #fff; background: var(--vert); border-radius: 3mm; text-align: center; margin-right: 3mm; font-size: 16pt; padding: 1mm 0; vertical-align: 2pt; }
+  h2 { font-size: 14pt; margin: 5mm 0 2mm; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 5mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: .7mm; }
+  b, strong { font-weight: 650; }
+  .lead { font-size: 11.5pt; color: var(--gris); margin-bottom: 4mm; }
+  figure { margin: 3mm 0 5mm; break-inside: avoid; }
+  figure img { display: block; width: 100%; border: 0.3mm solid var(--ligne); border-radius: 2mm; box-shadow: 0 1mm 3mm rgba(0, 0, 0, .08); }
+  figure.mid img { width: 78%; margin: 0 auto; }
+  figure.small img { width: 58%; margin: 0 auto; }
+  figcaption { font-size: 8.5pt; color: var(--gris); margin-top: 1.5mm; text-align: center; }
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; break-inside: avoid; }
+  .duo figure { margin: 2mm 0 4mm; }
+  .box { border-radius: 3mm; padding: 3mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; }
+  .box > :last-child { margin-bottom: 0; }
+  .astuce { background: var(--vert-clair); }
+  .astuce::before { content: "💡 Astuce"; display: block; font-weight: 700; color: var(--vert); margin-bottom: 1mm; }
+  .attention { background: var(--ambre); }
+  .attention::before { content: "⚠️ Attention"; display: block; font-weight: 700; color: var(--ambre-fort); margin-bottom: 1mm; }
+  .etapes { counter-reset: e; list-style: none; padding-left: 0; }
+  .etapes > li { counter-increment: e; position: relative; padding-left: 9mm; margin-bottom: 2mm; }
+  .etapes > li::before { content: counter(e); position: absolute; left: 0; top: .2mm; width: 6mm; height: 6mm; border-radius: 50%; background: var(--vert); color: #fff;
+    font-weight: 700; font-size: 8.5pt; display: flex; align-items: center; justify-content: center; }
+  kbd, .btn { display: inline-block; border: 0.3mm solid var(--ligne); background: #fff; border-radius: 1.5mm; padding: 0 1.5mm; font-size: 9pt; white-space: nowrap; }
+  .btn { background: var(--sable); }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border-bottom: 0.3mm solid var(--ligne); padding: 1.6mm 2mm; text-align: left; vertical-align: top; }
+  thead th { background: var(--sable); font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em; color: var(--gris); }
+  td.c, th.c { text-align: center; }
+  .oui { color: var(--vert); font-weight: 700; }
+  .non { color: #b9b2a5; }
+  /* Couverture */
+  .cover { height: 262mm; display: flex; flex-direction: column; justify-content: space-between; padding: 14mm 17mm 4mm; background: linear-gradient(160deg, #e3efe9 0%, #f6f2ea 70%); }
+  .cover .logo { font-size: 44pt; }
+  .cover h1 { break-before: auto; font-size: 38pt; color: var(--vert); margin: 0; padding: 0; }
+  .cover .sub { font-size: 15pt; color: var(--encre); margin: 3mm 0 0; }
+  .cover .who { font-size: 11pt; color: var(--gris); }
+  .cover figure { margin: 0; }
+  .cover figure img { border-radius: 3mm; height: 118mm; object-fit: cover; object-position: top; }
+  .cover { overflow: hidden; break-after: page; }
+  .cover .meta { display: flex; justify-content: space-between; font-size: 9pt; color: var(--gris); }
+  /* Sommaire */
+  .toc { columns: 2; column-gap: 10mm; font-size: 10pt; }
+  .toc a { color: inherit; text-decoration: none; }
+  .toc ol { padding-left: 5mm; margin: 0; }
+  .toc > ol > li { break-inside: avoid; margin-bottom: 2.5mm; font-weight: 650; }
+  .toc ol ol { font-weight: 400; padding-left: 4mm; color: var(--gris); }
+  .toc ol ol li { margin: 0; }
+  .profils { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 3mm 0 5mm; }
+  .profil { border: 0.3mm solid var(--ligne); border-radius: 3mm; padding: 3mm; background: #fff; break-inside: avoid; }
+  .profil .ico { font-size: 18pt; }
+  .profil b { display: block; margin: 1mm 0; }
+  .profil p { font-size: 8.8pt; color: var(--gris); margin: 0; }
+  .gloss { columns: 2; column-gap: 8mm; }
+  .gloss dt { font-weight: 700; margin-top: 1.2mm; break-after: avoid; }
+  .gloss dd { break-inside: avoid; }
+  .gloss dd { margin: 0 0 1mm 0; }
+  .fin { text-align: center; color: var(--gris); margin-top: 10mm; }
+  /* Propre au guide du Nuage */
+  .schema { border: 0.3mm solid var(--ligne); border-radius: 2.5mm; overflow: hidden; background: #fff; font-size: 8.8pt; box-shadow: 0 1mm 3mm rgba(0, 0, 0, .08); }
+  .schema .bar { background: #0f4c81; color: #fff; padding: 1.6mm 3mm; font-weight: 650; display: flex; justify-content: space-between; }
+  .schema .bar span:last-child { font-weight: 400; opacity: .85; }
+  .schema .body { display: grid; grid-template-columns: 38mm minmax(0, 1fr); min-height: 52mm; }
+  .schema .side { background: #f3f5f8; border-right: 0.3mm solid #e1e5ea; padding: 2mm 0; display: flex; flex-direction: column; }
+  .schema .side div { padding: 1.1mm 3mm; color: #3b4652; }
+  .schema .side .grow { flex: 1; }
+  .schema .main { padding: 3mm 4mm; position: relative; }
+  .schema .hl { background: #fff3c4; outline: 0.6mm solid #e0a800; border-radius: 1.2mm; font-weight: 650; }
+  .schema .field { border: 0.3mm solid #c9d0d8; border-radius: 1.2mm; padding: 1.2mm 2mm; font-family: Consolas, monospace; font-size: 8pt; background: #fff; }
+  .schema .sbtn { display: inline-block; background: #0f4c81; color: #fff; border-radius: 1.2mm; padding: 1mm 2.5mm; font-weight: 600; }
+  .schema .sbtn.copy { background: #fff3c4; color: #3b2a00; outline: 0.6mm solid #e0a800; }
+  .schema .modal { border: 0.3mm solid #c9d0d8; border-radius: 2mm; padding: 3mm; box-shadow: 0 1.5mm 4mm rgba(0, 0, 0, .15); background: #fff; }
+  .schema h4 { margin: 0 0 1.5mm; font-size: 9.5pt; }
+  .schema .muted { color: #6b7783; font-size: 8pt; }
+  .schema .row { display: flex; gap: 2mm; align-items: center; margin: 1.2mm 0; }
+  .schema .row .field { flex: 1; min-width: 0; word-break: break-all; }
+  .schema .row .sbtn { flex-shrink: 0; }
+  .schema .num { display: inline-flex; width: 5mm; height: 5mm; border-radius: 50%; background: #e0a800; color: #fff; font-weight: 700; font-size: 7.5pt;
+    align-items: center; justify-content: center; margin-right: 1mm; vertical-align: 0.3mm; }
+  .schema-note { font-size: 8pt; color: var(--gris); text-align: center; margin: 1.5mm 0 5mm; }
+  .flux { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 3mm; margin: 4mm 0 5mm; text-align: center; break-inside: avoid; }
+  .flux .etape { border: 0.3mm solid var(--ligne); border-radius: 3mm; padding: 3mm; background: #fff; }
+  .flux .etape .ico { font-size: 22pt; }
+  .flux .etape b { display: block; margin: 1mm 0; }
+  .flux .etape p { font-size: 8.5pt; color: var(--gris); margin: 0; }
+  .flux .fl { font-size: 16pt; color: var(--vert); }
+  .check { list-style: none; padding-left: 0; }
+  .check li { padding-left: 7mm; position: relative; }
+  .check li::before { content: "☐"; position: absolute; left: 0; font-size: 12pt; line-height: 1; top: .3mm; }
+  .tag { display: inline-block; background: var(--vert); color: #fff; border-radius: 1.5mm; padding: 0 2mm; font-size: 8.5pt; font-weight: 700; vertical-align: 1pt; }
+  .tag.bcd { background: #8a5a00; }
+  td code, p code, li code { font-size: 8.5pt; background: var(--sable); padding: 0 1mm; border-radius: 1mm; word-break: break-all; }
+  .err { color: var(--rouge); font-weight: 650; }
+</style>
+</head>
+<body>
+
+<!-- ================= COUVERTURE ================= -->
+<section class="cover">
+  <div>
+    <div class="logo">☁️</div>
+    <h1>Le Nuage</h1>
+    <p class="sub">Sauvegarde en ligne de BCD<br><b>Guide de paramétrage pas à pas</b></p>
+    <p class="who">Pour la direction ou l'administrateur·rice de la BCD. Environ 15 minutes, une seule fois.</p>
+  </div>
+  <figure class="cover-img"><img src="img/bcd-connecte.jpg" alt="La sauvegarde en ligne connectée au Nuage" style="height:auto"></figure>
+  <div class="meta"><span>BCD version 1.9.5 · décembre 2026</span><span>Logiciel libre et gratuit · licence EUPL 1.2</span></div>
+</section>
+
+<div class="page">
+
+<!-- ================= 1. EN BREF ================= -->
+<h1 id="bref" style="break-before: page"><span class="num">1</span>En bref</h1>
+<p class="lead">Les sauvegardes habituelles de BCD restent sur l'ordinateur et sur la clé USB. Si l'ordinateur est volé, brûle ou
+  tombe en panne avec la clé à côté, tout est perdu. La sauvegarde en ligne envoie en plus, chaque jour, une copie
+  <b>chiffrée</b> dans le Nuage de l'Éducation nationale.</p>
+
+<div class="flux">
+  <div class="etape"><div class="ico">💻</div><b>L'ordinateur de la BCD</b><p>Une copie de la BCD est faite chaque jour d'utilisation et à la fermeture.</p></div>
+  <div class="fl">➜</div>
+  <div class="etape"><div class="ico">🔐</div><b>Chiffrée sur place</b><p>Avec la phrase secrète de l'école, avant de quitter l'ordinateur.</p></div>
+  <div class="fl">➜</div>
+  <div class="etape"><div class="ico">☁️</div><b>Le Nuage d'apps.education.fr</b><p>Dossier <i>BCD-sauvegardes</i>, illisible sans la phrase.</p></div>
+</div>
+
+<h2>Pourquoi seulement le Nuage d'apps.education.fr ?</h2>
+<ul>
+  <li>C'est le service de stockage <b>de l'Éducation nationale</b>, <b>hébergé en France</b>, gratuit pour tous les personnels.</li>
+  <li>Il convient pour des données d'élèves, ce qui n'est pas le cas des services grand public (Google Drive, OneDrive, Dropbox…).</li>
+  <li>Par sécurité, BCD <b>refuse toute autre adresse</b>. Même si quelqu'un modifiait les réglages, la copie et le mot de
+    passe ne pourraient partir que vers une adresse en <code>…apps.education.fr</code>.</li>
+</ul>
+
+<h2>Ce qu'il vous faut</h2>
+<ul class="check">
+  <li>Un <b>compte apps.education.fr</b> : celui de tout personnel de l'Éducation nationale (identifiant académique).</li>
+  <li>Être <b>administrateur·rice de BCD</b> (les réglages sont dans Paramètres).</li>
+  <li>Une <b>imprimante</b>, pour la fiche de secours.</li>
+  <li><b>Internet</b> sur l'ordinateur de la BCD.</li>
+  <li>Une quinzaine de minutes. Ensuite, tout se fait seul.</li>
+</ul>
+
+<div class="box astuce"><p><b>Quel compte utiliser ?</b> De préférence celui de la <b>direction</b>, qui reste dans l'école d'une année
+  sur l'autre. Si la personne dont le compte est utilisé quitte l'école, il suffit de connecter un autre compte (voir partie 6) :
+  la BCD n'est pas perdue, elle reste sur l'ordinateur.</p></div>
+
+<h2>Les 4 étapes</h2>
+<table>
+  <thead><tr><th style="width:12mm">Étape</th><th>Où</th><th>Quoi</th></tr></thead>
+  <tbody>
+    <tr><td class="c"><b>1</b></td><td><span class="tag">Nuage</span></td><td>Copier l'<b>adresse WebDAV</b></td></tr>
+    <tr><td class="c"><b>2</b></td><td><span class="tag">Nuage</span></td><td>Créer un <b>mot de passe d'application</b> pour BCD</td></tr>
+    <tr><td class="c"><b>3</b></td><td><span class="tag bcd">BCD</span></td><td>Activer la sauvegarde en ligne, choisir la <b>phrase secrète</b>, imprimer la fiche de secours</td></tr>
+    <tr><td class="c"><b>4</b></td><td><span class="tag bcd">BCD</span></td><td>Coller l'adresse, l'identifiant et le mot de passe d'application, puis <b>tester</b></td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 2. ÉTAPE 1 ================= -->
+<h1 id="adresse"><span class="num">2</span>Étape 1 · L'adresse WebDAV du Nuage</h1>
+<p class="lead">WebDAV est la « porte » par laquelle un logiciel dépose des fichiers dans le Nuage. Son adresse est propre à chaque personne.
+  Le plus simple : faire les étapes 1 et 2 <b>sur l'ordinateur de la BCD</b>, pour copier-coller directement dans BCD.</p>
+<ol class="etapes">
+  <li>Dans le navigateur, allez sur <b>apps.education.fr</b> et connectez-vous avec votre <b>identifiant académique</b>.</li>
+  <li>Ouvrez le service <b>Nuage</b>. Vous arrivez dans <i>Fichiers</i>.</li>
+  <li>En bas à gauche, cliquez sur <b>⚙️ Paramètres de fichiers</b>.</li>
+  <li>Dans la fenêtre qui s'ouvre, rubrique <b>WebDAV</b>, cliquez sur <b>Copier</b> à côté de l'adresse.</li>
+</ol>
+
+<div class="schema">
+  <div class="bar"><span>☁️ Nuage · Fichiers</span><span>apps.education.fr</span></div>
+  <div class="body">
+    <div class="side">
+      <div>📁 Tous les fichiers</div><div>🕘 Récents</div><div>⭐ Favoris</div><div>🔗 Partages</div><div class="grow"></div>
+      <div class="muted">12 Mo utilisés</div>
+      <div class="hl"><span class="num">3</span>⚙️ Paramètres de fichiers</div>
+    </div>
+    <div class="main">
+      <div class="modal">
+        <h4>Paramètres de fichiers</h4>
+        <div class="muted" style="margin-bottom:2mm">Afficher les fichiers cachés · Trier les dossiers avant les fichiers</div>
+        <h4>WebDAV</h4>
+        <div class="row"><span class="num">4</span><span class="field">https://nuage03.apps.education.fr/remote.php/dav/files/c4f2a9e1-7b3d/</span>
+          <span class="sbtn copy">Copier</span></div>
+        <div class="muted">Utilisez cette adresse pour accéder à vos fichiers via WebDAV.</div>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="schema-note">Schéma simplifié : l'écran réel du Nuage peut être un peu différent selon sa version.</p>
+
+<div class="box attention"><p><b>Copiez l'adresse, ne la retapez pas.</b> Le numéro du serveur (<code>nuage01</code>, <code>nuage03</code>…)
+  dépend de votre académie, et la fin de l'adresse est votre identifiant, une suite de lettres et de chiffres.</p></div>
+<p>Gardez cette adresse à portée de main (collez-la dans un document, ou passez directement à l'étape 2 dans un autre onglet).</p>
+
+<!-- ================= 3. ÉTAPE 2 ================= -->
+<h1 id="mot-de-passe"><span class="num">3</span>Étape 2 · Le mot de passe d'application</h1>
+<p class="lead">BCD ne reçoit <b>jamais</b> le mot de passe de votre compte académique. Le Nuage lui en donne un à part, qui ne sert
+  qu'aux fichiers et que vous pouvez supprimer à tout moment.</p>
+<ol class="etapes">
+  <li>Dans le Nuage, cliquez sur votre <b>avatar</b> (rond en haut à droite), puis <b>Paramètres personnels</b>.</li>
+  <li>Dans la colonne de gauche, choisissez <b>Sécurité</b>.</li>
+  <li>Descendez jusqu'à <b>Appareils et sessions</b>. Dans <i>Nom de l'application</i>, tapez <b>BCD</b>, puis cliquez sur
+    <b>Créer un nouveau mot de passe d'application</b>.</li>
+  <li>Le Nuage affiche un <b>identifiant</b> et un <b>mot de passe</b>. Copiez les deux, <b>tout de suite</b> : le mot de passe ne
+    sera plus jamais montré.</li>
+</ol>
+
+<div class="schema">
+  <div class="bar"><span>☁️ Nuage · Paramètres personnels</span><span>apps.education.fr</span></div>
+  <div class="body">
+    <div class="side">
+      <div>👤 Informations personnelles</div><div class="hl"><span class="num">2</span>🔒 Sécurité</div><div>🔔 Notifications</div><div>🎨 Accessibilité</div>
+    </div>
+    <div class="main">
+      <h4>Appareils et sessions</h4>
+      <div class="muted" style="margin-bottom:2mm">Navigateur web · cet appareil · maintenant</div>
+      <div class="row"><span class="num">3</span><span class="field" style="font-family:inherit">BCD</span>
+        <span class="sbtn">Créer un nouveau mot de passe d'application</span></div>
+      <div class="modal" style="margin-top:3mm">
+        <h4><span class="num">4</span>Nouveau mot de passe d'application</h4>
+        <div class="muted" style="margin-bottom:1.5mm">Utilisez ces informations dans le logiciel. Par sécurité, le mot de passe ne sera plus affiché.</div>
+        <div class="row"><span style="width:24mm">Identifiant</span><span class="field">c4f2a9e1-7b3d</span><span class="sbtn copy">Copier</span></div>
+        <div class="row"><span style="width:24mm">Mot de passe</span><span class="field">Xk7pQ-2mTzR-8vNwL-4hJcB-9sYdF</span><span class="sbtn copy">Copier</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="schema-note">Schéma simplifié : l'écran réel du Nuage peut être un peu différent selon sa version.</p>
+
+<div class="box astuce"><p>L'<b>identifiant</b> n'est pas forcément votre adresse mail : prenez celui que le Nuage affiche (c'est souvent
+  la même suite de lettres et de chiffres qu'à la fin de l'adresse WebDAV).</p></div>
+<div class="box attention"><p>Ne notez pas ce mot de passe sur la fiche de secours ni à côté de l'ordinateur. S'il est perdu, ce n'est pas
+  grave : supprimez-le dans la même page et créez-en un nouveau.</p></div>
+
+<!-- ================= 4. ÉTAPE 3 ================= -->
+<h1 id="phrase"><span class="num">4</span>Étape 3 · Activer et choisir la phrase secrète</h1>
+<p class="lead">Dans BCD : <b>Paramètres → 💾 Sauvegardes</b>, carte <b>☁️ Sauvegarde en ligne</b>, en bas de la page.</p>
+<figure><img src="img/bcd-desactivee.jpg" alt="Sauvegarde en ligne désactivée"><figcaption>Au départ, la sauvegarde en ligne est désactivée</figcaption></figure>
+<ol class="etapes">
+  <li>Cliquez sur l'<b>interrupteur</b> en haut à droite de la carte : il passe à <i>Activée</i>.</li>
+  <li>BCD propose une <b>phrase secrète</b> (5 groupes de 4 caractères). Gardez-la, ou cliquez sur <span class="btn">🎲 Une autre</span>,
+    ou tapez la vôtre (12 caractères au moins).</li>
+  <li>Cliquez sur <span class="btn">🖨️ Imprimer la fiche de secours et continuer</span>.</li>
+</ol>
+<figure><img src="img/bcd-phrase.jpg" alt="Choix de la phrase secrète"><figcaption>La phrase secrète proposée par BCD</figcaption></figure>
+
+<h2>La phrase secrète, c'est la clé du coffre</h2>
+<ul>
+  <li>Chaque copie est <b>chiffrée avec cette phrase</b> avant d'être envoyée. Sans elle, personne ne peut la lire : ni le Nuage, ni
+    quelqu'un qui volerait votre mot de passe, ni même le développeur de BCD.</li>
+  <li>Les majuscules, les espaces et les tirets ne comptent pas : <code>k7mp qr4t w9xz 3hjn b6cd</code> marche aussi.</li>
+  <li>BCD la garde sur l'ordinateur, dans le coffre protégé de Windows, pour envoyer les copies sans la redemander.</li>
+</ul>
+<div class="box attention"><p><b>Si la phrase est perdue, les copies en ligne sont perdues aussi.</b> Personne ne peut la retrouver.
+  C'est le prix d'un vrai chiffrement. D'où la fiche de secours.</p></div>
+
+<!-- ================= 5. ÉTAPE 4 ================= -->
+<h1 id="connecter"><span class="num">5</span>Étape 4 · Connecter le Nuage</h1>
+<figure class="small"><img src="img/bcd-a-connecter.jpg" alt="Nuage à connecter"><figcaption>La phrase est choisie : il reste à connecter le Nuage</figcaption></figure>
+<ol class="etapes">
+  <li>Cliquez sur <span class="btn">➕ Connecter le Nuage</span>.</li>
+  <li><b>Adresse WebDAV du Nuage</b> : collez l'adresse copiée à l'étape 1.</li>
+  <li><b>Identifiant</b> et <b>Mot de passe d'application</b> : collez ceux de l'étape 2.</li>
+  <li>Cliquez sur <span class="btn">🔌 Tester et enregistrer</span>. BCD se connecte, crée le dossier <i>BCD-sauvegardes</i> dans
+    le Nuage et envoie aussitôt une première copie.</li>
+</ol>
+<figure class="mid"><img src="img/bcd-formulaire.jpg" alt="Formulaire de connexion au Nuage"><figcaption>Les trois informations à coller ; l'aide « Où trouver ces informations ? » rappelle les étapes 1 et 2</figcaption></figure>
+
+<h2>C'est connecté</h2>
+<figure class="mid"><img src="img/bcd-connecte.jpg" alt="Sauvegarde en ligne connectée"><figcaption>« ✅ à jour » : la première copie est dans le Nuage</figcaption></figure>
+<ol class="etapes" start="5">
+  <li><b>Réimprimez la fiche de secours</b> (<span class="btn">🖨️ Réimprimer la fiche de secours</span>, BCD redemande la phrase) :
+    elle indique maintenant l'adresse du Nuage et l'identifiant. Jetez la première.</li>
+  <li>Vérifiez dans le Nuage : un dossier <b>BCD-sauvegardes</b> est apparu, avec un fichier <code>bcd-enligne_….bcdx</code>.</li>
+</ol>
+
+<h2>La fiche de secours</h2>
+<div class="duo">
+  <figure><img src="img/fiche-secours.jpg" alt="Fiche de secours"><figcaption>La fiche de secours (exemple fictif)</figcaption></figure>
+  <div>
+    <p>C'est le seul papier qui permet de récupérer la BCD si l'ordinateur disparaît. Elle contient la phrase secrète, l'adresse
+      du Nuage, l'identifiant et la marche à suivre.</p>
+    <ul>
+      <li>Rangez-la avec les <b>papiers importants de l'école</b> (coffre, armoire fermée du bureau de direction),
+        <b>pas à côté de l'ordinateur</b> de la BCD.</li>
+      <li>Une deuxième copie peut être confiée à l'IEN ou gardée par la direction.</li>
+      <li>Le mot de passe d'application n'y figure pas : on en crée un nouveau au moment de récupérer la BCD.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ================= 6. AU QUOTIDIEN ================= -->
+<h1 id="quotidien"><span class="num">6</span>Au quotidien</h1>
+<p class="lead">Il n'y a plus rien à faire. Voici ce que fait BCD tout seul.</p>
+<table>
+  <thead><tr><th>Quand</th><th>Ce que fait BCD</th></tr></thead>
+  <tbody>
+    <tr><td>À la fermeture de BCD</td><td>Envoie une copie si quelque chose a changé (message « ☁️ Sauvegarde en ligne… », deux minutes au plus).</td></tr>
+    <tr><td>Si BCD reste ouvert</td><td>Envoie une copie si la dernière a plus de 24 heures.</td></tr>
+    <tr><td>Après chaque envoi</td><td>Garde une copie par jour pour les <b>10 derniers jours d'utilisation</b> (réglable : 5, 10, 20 ou 30),
+      plus <b>une copie toutes les deux semaines sur 6 mois</b>, au cas où.</td></tr>
+    <tr><td>Copies plus anciennes</td><td>Par défaut, BCD <b>demande</b> avant de les supprimer (fenêtre sur l'accueil, « Plus tard » possible).
+      On peut choisir « les supprimer automatiquement ».</td></tr>
+    <tr><td>Pas de copie depuis 7 jours</td><td>Un rappel s'affiche sur l'accueil de l'administrateur·rice.</td></tr>
+  </tbody>
+</table>
+<p>Le bouton <span class="btn">☁️ Envoyer maintenant</span> fait une copie tout de suite, par exemple après une grosse séance de
+  catalogage. <span class="btn">📋 Copies en ligne…</span> montre les copies présentes dans le Nuage.</p>
+<figure class="mid"><img src="img/bcd-copies.jpg" alt="Copies en ligne"><figcaption>Les copies en ligne : « Vérifier » ouvre la copie et compte les livres, élèves et prêts, sans rien changer</figcaption></figure>
+
+<h2>Changer de compte Nuage</h2>
+<p>Changement de direction, départ de la personne dont le compte est utilisé : refaites les étapes 1 et 2 avec le nouveau compte,
+  puis <span class="btn">✏️ Modifier</span> dans BCD. Les anciennes copies restent dans l'ancien Nuage : la personne qui part peut
+  supprimer le dossier <i>BCD-sauvegardes</i> et le mot de passe d'application « BCD ».</p>
+
+<h2>Arrêter la sauvegarde en ligne</h2>
+<p>Remettez l'interrupteur sur <i>Désactivée</i> : plus rien n'est envoyé, les réglages sont gardés. Pour tout effacer, supprimez
+  aussi le dossier <i>BCD-sauvegardes</i> dans le Nuage et le mot de passe d'application « BCD ».</p>
+
+<!-- ================= 7. RÉCUPÉRER ================= -->
+<h1 id="recuperer"><span class="num">7</span>Récupérer la BCD sur un nouvel ordinateur</h1>
+<p class="lead">L'ordinateur a été volé, ou remplacé ? Avec la fiche de secours, la BCD revient en quelques minutes, telle qu'à la dernière copie.</p>
+<ol class="etapes">
+  <li><b>Installez BCD</b> sur le nouvel ordinateur (github.com/Ariaka10/Bcd, onglet <i>Releases</i>).</li>
+  <li>Dans le Nuage, <b>créez un nouveau mot de passe d'application</b> (étape 2). Profitez-en pour supprimer l'ancien, celui de
+    l'ordinateur disparu.</li>
+  <li>Sur l'écran <b>Bienvenue</b> de BCD, cliquez sur <span class="btn">♻️ Récupérer une BCD sauvegardée</span>.</li>
+  <li>Onglet <b>☁️ Nuage</b> : collez l'adresse (sur la fiche de secours ou dans le Nuage), l'identifiant et le nouveau mot de passe
+    d'application, puis <span class="btn">Voir les copies</span>. (Sans Internet sur cet ordinateur : téléchargez la dernière copie
+    <code>.bcdx</code> depuis le Nuage sur un autre poste, et utilisez l'onglet <b>📄 Fichier</b>.)</li>
+</ol>
+<figure class="small"><img src="img/recuperer-acces.jpg" alt="Récupérer une BCD : accès au Nuage"><figcaption>Nouvel ordinateur : l'accès au Nuage</figcaption></figure>
+<ol class="etapes" start="5">
+  <li>Tapez la <b>phrase secrète</b> de la fiche de secours.</li>
+  <li>Sur la copie <b>la plus récente</b>, cliquez sur <span class="btn">🔍 Vérifier</span> (facultatif), puis
+    <span class="btn">↩️ Restaurer</span>.</li>
+  <li>Connectez-vous avec les comptes habituels : livres, élèves, prêts et réglages sont revenus. La sauvegarde en ligne
+    reprend toute seule.</li>
+</ol>
+<figure class="small"><img src="img/recuperer-liste.jpg" alt="Récupérer une BCD : liste des copies"><figcaption>Les copies trouvées dans le Nuage</figcaption></figure>
+
+<!-- ================= 8. PROBLÈMES ================= -->
+<h1 id="problemes"><span class="num">8</span>En cas de problème</h1>
+<p class="lead">Les messages que BCD peut afficher, et quoi faire.</p>
+<table>
+  <thead><tr><th style="width:42%">Message</th><th>Que faire</th></tr></thead>
+  <tbody>
+    <tr><td class="err">Le Nuage refuse l'identifiant ou le mot de passe d'application</td><td>Recopiez l'identifiant affiché par le Nuage
+      (pas votre adresse mail). Le mot de passe d'application a peut-être été supprimé : créez-en un nouveau (étape 2), puis
+      <span class="btn">✏️ Modifier</span>.</td></tr>
+    <tr><td class="err">Adresse du Nuage introuvable : vérifiez l'adresse WebDAV</td><td>Recopiez l'adresse complète depuis
+      <i>Paramètres de fichiers → WebDAV</i> (étape 1), sans la retaper.</td></tr>
+    <tr><td class="err">Seul le Nuage d'apps.education.fr est accepté</td><td>L'adresse n'est pas celle du Nuage de l'Éducation nationale
+      (autre service, faute de frappe, ou <code>http://</code> au lieu de <code>https://</code>). Copiez celle de l'étape 1.</td></tr>
+    <tr><td class="err">Pas de connexion au Nuage</td><td>Vérifiez qu'Internet fonctionne sur l'ordinateur. Sur un ordinateur géré par
+      la mairie, le filtrage peut bloquer le Nuage : demandez au service informatique d'autoriser <code>apps.education.fr</code>
+      et ses sous-domaines (<code>nuage03.apps.education.fr</code>…), en https.</td></tr>
+    <tr><td class="err">Le Nuage est plein : libérez de la place</td><td>Supprimez des fichiers dans le Nuage, ou acceptez la suppression des
+      anciennes copies proposée par BCD. Réduire le nombre de jours gardés (5 au lieu de 10) aide aussi.</td></tr>
+    <tr><td class="err">Phrase secrète à saisir sur cet ordinateur</td><td>Après une restauration ou sur un autre ordinateur : tapez la phrase
+      de la fiche de secours dans la carte « Sauvegarde en ligne ».</td></tr>
+    <tr><td class="err">Mot de passe d'application à saisir sur cet ordinateur</td><td><span class="btn">✏️ Modifier</span>, puis collez
+      un mot de passe d'application (au besoin, créez-en un nouveau).</td></tr>
+    <tr><td class="err">Phrase secrète incorrecte</td><td>Vérifiez la fiche de secours (les majuscules, espaces et tirets ne comptent pas).
+      Si la phrase a été changée depuis, les anciennes copies gardent l'ancienne phrase.</td></tr>
+    <tr><td class="err">⚠️ plus de 7 jours</td><td>Aucune copie n'est partie depuis une semaine : regardez le message affiché sous
+      « Nuage d'apps.education.fr », puis <span class="btn">☁️ Envoyer maintenant</span>.</td></tr>
+  </tbody>
+</table>
+
+<h2>Ce qu'il faut retenir</h2>
+<ul>
+  <li>La <b>phrase secrète</b> protège les copies : gardez la fiche de secours en lieu sûr, loin de l'ordinateur.</li>
+  <li>Le <b>mot de passe d'application</b> n'ouvre que les fichiers du Nuage, et se supprime en un clic si l'ordinateur est perdu ou volé.</li>
+  <li>Les sauvegardes sur l'ordinateur et sur la clé USB continuent comme avant : le Nuage s'ajoute à elles, il ne les remplace pas.</li>
+  <li>La sauvegarde en ligne est encore <b>expérimentale</b> : de temps en temps, vérifiez qu'elle est « ✅ à jour ».</li>
+</ul>
+
+</div>
+</body>
+</html>

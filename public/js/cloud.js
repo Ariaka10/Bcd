@@ -21,11 +21,12 @@ const HELP = `<details class="cloud-help"><summary>Où trouver ces informations 
       et le mot de passe affichés : ils ne seront plus montrés ensuite.</li>
   </ol>
   <p class="small muted">Le mot de passe d'application ne donne accès qu'aux fichiers, pas à la messagerie ni au reste de votre compte,
-    et peut être supprimé à tout moment depuis la même page. Fonctionne aussi avec un autre Nextcloud (mairie, circonscription…).</p></details>`;
+    et peut être supprimé à tout moment depuis la même page. Par sécurité, seul le Nuage d'apps.education.fr est accepté.
+    Pas à pas, avec des images : Paramètres → Aide et documents → <i>Guide du Nuage</i>.</p></details>`;
 
 /* ---------- Fiche de secours ---------- */
 
-export function printRescueSheet({ passphrase, webdav, folder, keep = 10 }) {
+export function printRescueSheet({ passphrase, webdav, keep = 10 }) {
   const school = state.info?.school_name ?? state.settings?.school_name ?? '';
   const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ');
   const html = `<section class="rescue">
@@ -38,15 +39,14 @@ export function printRescueSheet({ passphrase, webdav, folder, keep = 10 }) {
     <ul>
       ${webdav ? `<li>Nuage : <b>${esc(host(webdav.url))}</b>, identifiant <b>${esc(webdav.user)}</b>,
         dossier <b>BCD-sauvegardes</b> (le mot de passe d'application n'est pas noté ici : on peut en créer un nouveau).</li>` : ''}
-      ${folder ? `<li>Dossier : <b>${esc(folder)}</b></li>` : ''}
-      ${!webdav && !folder ? '<li>(destination à choisir dans Paramètres → Sauvegarde en ligne)</li>' : ''}
+      ${!webdav ? '<li>(Nuage à connecter dans Paramètres → Sauvegardes → Sauvegarde en ligne)</li>' : ''}
       <li>Une copie par jour d'utilisation, celles des ${keep} derniers jours d'utilisation sont gardées.</li>
     </ul>
     <h2>Récupérer la BCD sur un nouvel ordinateur</h2>
     <ol>
       <li>Installer BCD (github.com/Ariaka10/Bcd, onglet Releases).</li>
       <li>Sur l'écran « Bienvenue », cliquer sur <b>« Récupérer une BCD sauvegardée »</b>.</li>
-      <li>Choisir le Nuage (adresse, identifiant, mot de passe d'application) ou le dossier, puis la copie la plus récente.</li>
+      <li>Onglet « Nuage » : adresse, identifiant et mot de passe d'application (en créer un nouveau dans le Nuage au besoin), puis la copie la plus récente.</li>
       <li>Taper la phrase secrète. Les comptes, les livres et les prêts reviennent tels qu'ils étaient.</li>
     </ol>
     <p class="rescue-keep">📁 À ranger avec les papiers importants de l'école (pas à côté de l'ordinateur de la BCD).</p>
@@ -67,7 +67,7 @@ function reprintDialog(st) {
     try {
       await api.post('/admin/cloud/unlock', { passphrase: p });
       dlg.close();
-      printRescueSheet({ passphrase: p.trim(), webdav: st.webdav, folder: st.folder?.dir, keep: st.keep_days });
+      printRescueSheet({ passphrase: p.trim(), webdav: st.webdav, keep: st.keep_days });
     } catch (err) { toast(err.message, 'error'); }
   };
 }
@@ -76,7 +76,7 @@ function reprintDialog(st) {
 
 export async function renderCloudCard(box) {
   if (!box) return;
-  const [st, info] = await Promise.all([api.get('/admin/cloud'), api.get('/app/info').catch(() => ({}))]);
+  const st = await api.get('/admin/cloud');
   if (!box.isConnected) return;
   // Interrupteur : désactivée, rien ne part (les réglages sont gardés pour la réactiver plus tard)
   const head = `<div class="cloud-head"><h2>☁️ Sauvegarde en ligne <span class="exp-tag">Expérimental</span></h2>
@@ -91,18 +91,18 @@ export async function renderCloudCard(box) {
     renderCloudCard(box);
   };
   if (!st.active) {
-    const kept = [st.webdav && `Nuage (${esc(host(st.webdav.url))})`, st.folder && `dossier <code>${esc(st.folder.dir)}</code>`].filter(Boolean);
+    const kept = [st.webdav && `Nuage (${esc(host(st.webdav.url))})`].filter(Boolean);
     box.innerHTML = `${head}
       <p class="muted">Désactivée : la BCD reste uniquement sur cet ordinateur (et sur la clé USB). Activez-la pour envoyer
-        chaque jour une copie <b>chiffrée</b> vers le Nuage d'apps.education.fr ou un dossier OneDrive / Google Drive.</p>
+        chaque jour une copie <b>chiffrée</b> vers le Nuage d'apps.education.fr.</p>
       ${kept.length ? `<p class="small muted">Réglages gardés : ${kept.join(', ')}${st.last_ok ? ` · dernière copie le ${when(st.last_ok)}` : ''}.
         Les copies déjà en ligne n'ont pas été supprimées.</p>` : ''}`;
     return;
   }
   const intro = `${head}
     <p class="muted">Pour ne rien perdre si l'ordinateur est volé ou tombe en panne : une copie de la BCD part chaque jour
-      d'utilisation (et à la fermeture) vers le <b>Nuage d'apps.education.fr</b> et/ou un <b>dossier synchronisé</b>
-      (OneDrive, Google Drive…). Elle est <b>chiffrée avant de quitter l'ordinateur</b> : sans la phrase secrète de l'école,
+      d'utilisation (et à la fermeture) vers le <b>Nuage d'apps.education.fr</b>, le service de l'Éducation nationale
+      hébergé en France. Elle est <b>chiffrée avant de quitter l'ordinateur</b> : sans la phrase secrète de l'école,
       personne ne peut la lire, pas même l'hébergeur.</p>`;
 
   // Étape 1 : la phrase secrète
@@ -149,7 +149,6 @@ export async function renderCloudCard(box) {
   }
 
   const d = st.webdav;
-  const f = st.folder;
   const badge = (x) => (x?.last_error ? `<span class="badge badge-late">⚠️ ${esc(x.last_error)}</span>`
     : x?.last_ok ? '<span class="badge badge-ok">✅ à jour</span>' : '<span class="badge">pas encore d\'envoi</span>');
   box.innerHTML = `${intro}
@@ -168,6 +167,7 @@ export async function renderCloudCard(box) {
       <h3>☁️ Nuage d'apps.education.fr ${d ? badge(d) : ''}</h3>
       ${d ? `<p>${esc(host(d.url))} · identifiant <b>${esc(d.user)}</b> · dossier <b>BCD-sauvegardes</b><br>
           <span class="small muted">Dernier envoi réussi : ${when(d.last_ok)}</span></p>
+        ${d.allowed ? '' : '<p class="badge badge-late">⚠️ Cette adresse n\'est pas celle du Nuage d\'apps.education.fr : plus aucune copie n\'y est envoyée. Connectez le Nuage.</p>'}
         <div class="row"><button class="btn btn-sm" id="dav-edit">✏️ Modifier</button>
           <button class="btn btn-sm btn-ghost" id="dav-off">Ne plus envoyer au Nuage</button></div>`
         : `<button class="btn" id="dav-edit">➕ Connecter le Nuage</button>`}
@@ -180,15 +180,6 @@ export async function renderCloudCard(box) {
         ${HELP}
         <div class="actions"><button type="button" class="btn btn-ghost" id="dav-cancel">Annuler</button>
           <button class="btn btn-primary">🔌 Tester et enregistrer</button></div></form>
-    </div>
-    <div class="cloud-dest">
-      <h3>📁 Dossier synchronisé ${f ? badge(f) : ''}</h3>
-      ${f ? `<p><code>${esc(f.dir)}</code>${f.available ? '' : ' <span class="badge badge-late">introuvable</span>'}<br>
-          <span class="small muted">Dernière copie : ${when(f.last_ok)}</span></p>` : '<p class="small muted">Un dossier OneDrive, Google Drive ou Nextcloud déjà synchronisé sur cet ordinateur.</p>'}
-      <div class="row">
-        ${info.desktop ? `<button class="btn btn-sm" id="dir-choose">📁 ${f ? 'Changer de dossier…' : 'Choisir le dossier…'}</button>`
-          : `<input id="dir-input" placeholder="Chemin du dossier" value="${esc(f?.dir ?? '')}" style="max-width:22rem"><button class="btn btn-sm" id="dir-save">Enregistrer</button>`}
-        ${f ? '<button class="btn btn-sm btn-ghost" id="dir-off">Ne plus copier dans ce dossier</button>' : ''}</div>
     </div>
     <div class="row" style="margin-top:.8rem">
       ${st.enabled ? `<button class="btn btn-primary" id="send">☁️ Envoyer maintenant</button>
@@ -222,25 +213,6 @@ export async function renderCloudCard(box) {
     await api.put('/admin/cloud/webdav', { url: '' });
     renderCloudCard(box);
   };
-  const saveDir = async (dir) => {
-    try {
-      await api.put('/admin/cloud/folder', { dir });
-      if (dir) {
-        toast('Dossier enregistré — copie en cours…');
-        await api.post('/admin/cloud/run').then(() => toast('Copie déposée dans le dossier ✅')).catch((err) => toast(err.message, 'error'));
-      }
-      renderCloudCard(box);
-    } catch (err) { toast(err.message, 'error'); }
-  };
-  const choose = $('#dir-choose', box);
-  if (choose) choose.onclick = async () => {
-    const { dir } = await api.post('/app/choose-folder');
-    if (dir) saveDir(dir);
-  };
-  const dirSave = $('#dir-save', box);
-  if (dirSave) dirSave.onclick = () => saveDir($('#dir-input', box).value.trim());
-  const dirOff = $('#dir-off', box);
-  if (dirOff) dirOff.onclick = () => saveDir('');
   for (const r of $$('input[name=prune-mode]', box)) {
     r.onchange = async (e) => {
       e.stopPropagation();
@@ -285,7 +257,7 @@ function newPassphrase(box, st) {
     try {
       await api.put('/admin/cloud/passphrase', { passphrase: p });
       dlg.close();
-      await printRescueSheet({ passphrase: p, webdav: st?.webdav, folder: st?.folder?.dir, keep: st?.keep_days });
+      await printRescueSheet({ passphrase: p, webdav: st?.webdav, keep: st?.keep_days });
       toast('Nouvelle phrase enregistrée 🔐');
       renderCloudCard(box);
     } catch (err) { toast(err.message, 'error'); }
@@ -340,11 +312,11 @@ export function askPrune({ count, keep_days: keep }, onDone = () => {}) {
 export function openRestoreWizard({ saved = null, fresh = false } = {}) {
   const dlg = modal(fresh ? '♻️ Récupérer une BCD sauvegardée' : '📋 Copies en ligne', '<div id="wz"></div>', { wide: true });
   const wz = $('#wz', dlg);
-  let source = saved?.webdav ? 'webdav' : saved?.folder ? 'folder' : 'webdav';
+  let source = 'webdav';
   let access; // accès saisi (ordinateur neuf)
 
   const pickSource = () => {
-    const tabs = `<div class="tabs">${[['webdav', '☁️ Nuage'], ['folder', '📁 Dossier'], ['file', '📄 Fichier']]
+    const tabs = `<div class="tabs">${[['webdav', '☁️ Nuage'], ['file', '📄 Fichier']]
       .filter(([k]) => !saved || k === 'file' || saved[k])
       .map(([k, l]) => `<button type="button" class="tab ${k === source ? 'active' : ''}" data-src="${k}">${l}</button>`).join('')}</div>`;
     let body = '';
@@ -355,10 +327,6 @@ export function openRestoreWizard({ saved = null, fresh = false } = {}) {
           <label>Mot de passe d'application <input name="password" type="password" required autocomplete="off"></label></div>
         ${HELP}
         <div class="actions"><button class="btn btn-primary">Voir les copies</button></div></form>`;
-    } else if (source === 'folder' && !saved?.folder) {
-      body = `<p>Choisissez le dossier synchronisé qui contient les fichiers <code>bcd-enligne_….bcdx</code>.</p>
-        <div class="row"><input id="fdir" placeholder="Chemin du dossier" style="flex:1"><button class="btn" id="fpick">📁 Parcourir…</button>
-        <button class="btn btn-primary" id="fgo">Voir les copies</button></div>`;
     } else if (source === 'file') {
       body = `<form id="ff" class="grid">
         <p>Un fichier <code>.bcdx</code> (copie chiffrée, téléchargée depuis le Nuage ou trouvée sur une clé USB)
@@ -375,12 +343,6 @@ export function openRestoreWizard({ saved = null, fresh = false } = {}) {
       access = { url: acc.url.value, user: acc.user.value, password: acc.password.value };
       showList();
     };
-    const fpick = $('#fpick', wz);
-    if (fpick) fpick.onclick = async () => {
-      try { const { dir } = await api.post('/app/choose-folder'); if (dir) $('#fdir', wz).value = dir; } catch (err) { toast(err.message, 'error'); }
-    };
-    const fgo = $('#fgo', wz);
-    if (fgo) fgo.onclick = () => { access = { dir: $('#fdir', wz).value.trim() }; showList(); };
     const ff = $('#ff', wz);
     if (ff) ff.onsubmit = async (e) => {
       e.preventDefault();
@@ -398,7 +360,7 @@ export function openRestoreWizard({ saved = null, fresh = false } = {}) {
         done(data);
       } catch (err) { toast(err.message, 'error'); }
     };
-    if ((source === 'webdav' && saved?.webdav) || (source === 'folder' && saved?.folder)) showList();
+    if (source === 'webdav' && saved?.webdav) showList();
   };
 
   const showList = async () => {

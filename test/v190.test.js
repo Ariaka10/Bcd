@@ -8,7 +8,7 @@ import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
 import { snapshot } from '../server/backup.js';
 import {
-  encryptFile, decryptFile, deriveKey, davBase, parsePropfind, suggestPassphrase, isEncrypted, memorySecrets, KEEP_DEFAULT, toPrune,
+  encryptFile, decryptFile, deriveKey, davBase, parsePropfind, suggestPassphrase, isEncrypted, memorySecrets, KEEP_DEFAULT, toPrune, isNuageUrl,
 } from '../server/cloud-backup.js';
 
 /* ---------- Faux Nuage (WebDAV minimal, comme Nextcloud) ---------- */
@@ -77,7 +77,7 @@ before(async () => {
   await new Promise((r) => dav.listen(0, '127.0.0.1', r));
   davUrl = `http://127.0.0.1:${dav.address().port}/remote.php/dav/files/${USER}/`;
   db = openDb(':memory:');
-  server = http.createServer(createApp(db, { lookupIsbn: async () => ({ found: false, errors: [] }), backupDir: path.join(tmp, 'local') }));
+  server = http.createServer(createApp(db, { lookupIsbn: async () => ({ found: false, errors: [] }), backupDir: path.join(tmp, 'local'), cloudAllowLocal: true }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
   await adm.post('/api/setup', { username: 'admin', password: 'secret123', first_name: 'Claire', last_name: 'Martin' });
@@ -114,7 +114,7 @@ test('Adresse du Nuage et réponse WebDAV', () => {
   assert.match(suggestPassphrase(), /^[A-Z2-9]{4}(-[A-Z2-9]{4}){4}$/);
 });
 
-test('Sauvegarde en ligne : phrase, Nuage, dossier, envoi et rotation', async () => {
+test('Sauvegarde en ligne : phrase, Nuage, envoi et rotation', async () => {
   let r = await adm.get('/api/admin/cloud');
   assert.equal(r.data.enabled, false);
   assert.equal(r.data.active, false, 'désactivée par défaut');
@@ -132,22 +132,21 @@ test('Sauvegarde en ligne : phrase, Nuage, dossier, envoi et rotation', async ()
   r = await adm.put('/api/admin/cloud/webdav', { url: davUrl, user: USER, password: PASSWORD });
   assert.equal(r.status, 200, r.data.error);
   assert.ok(folders.has(`/remote.php/dav/files/${USER}/BCD-sauvegardes/`), 'dossier créé dans le Nuage');
-  const sync = path.join(tmp, 'OneDrive');
-  fs.mkdirSync(sync);
-  r = await adm.put('/api/admin/cloud/folder', { dir: sync });
-  assert.equal(r.status, 200, r.data.error);
+  assert.equal(r.data.webdav.allowed, true);
+  // Plus de « dossier synchronisé » (1.9.5) : seul le Nuage
+  assert.equal((await adm.put('/api/admin/cloud/folder', { dir: tmp })).status, 404);
   // Le mot de passe et la clé ne sont jamais dans la base (donc jamais dans les sauvegardes)
   const settings = JSON.stringify(db.prepare('SELECT * FROM settings').all());
   assert.equal(settings.includes(PASSWORD), false);
 
   r = await adm.post('/api/admin/cloud/run');
   assert.equal(r.status, 200, r.data.error);
-  assert.ok(r.data.webdav.last_ok && r.data.folder.last_ok);
+  assert.ok(r.data.webdav.last_ok);
+  assert.equal(r.data.folder, undefined);
   assert.equal(r.data.days_since, 0);
   const sent = [...files.keys()].filter((f) => f.endsWith('.bcdx'));
   assert.equal(sent.length, 1);
   assert.equal(files.get(sent[0]).data.includes(Buffer.from('Gruffalo')), false, 'envoyé chiffré');
-  assert.equal(fs.readdirSync(sync).filter((f) => f.endsWith('.bcdx')).length, 1);
 
   // Anciennes copies : une copie par jour pour les 10 derniers jours d'utilisation ; par défaut BCD DEMANDE avant de supprimer
   assert.equal(r.data.keep_days, KEEP_DEFAULT);
@@ -213,7 +212,7 @@ test('Sauvegarde en ligne : phrase, Nuage, dossier, envoi et rotation', async ()
   // Interrupteur : désactivée, plus d'envoi (réglages gardés), puis réactivée
   r = await adm.put('/api/admin/cloud/active', { active: false });
   assert.equal(r.data.enabled, false);
-  assert.ok(r.data.webdav.url && r.data.folder.dir, 'réglages gardés');
+  assert.ok(r.data.webdav.url, 'réglages gardés');
   const before = files.size;
   r = await adm.post('/api/admin/cloud/run');
   assert.equal(r.status, 400);
@@ -237,7 +236,7 @@ test('Sauvegarde en ligne : phrase, Nuage, dossier, envoi et rotation', async ()
 test('PC neuf : récupérer la BCD depuis le Nuage avec la phrase secrète', async () => {
   // Nouvel ordinateur : base vide, coffre vide
   const db2 = openDb(':memory:');
-  const s2 = http.createServer(createApp(db2, { lookupIsbn: async () => ({ found: false, errors: [] }), secrets: memorySecrets() }));
+  const s2 = http.createServer(createApp(db2, { lookupIsbn: async () => ({ found: false, errors: [] }), secrets: memorySecrets(), cloudAllowLocal: true }));
   await new Promise((r) => s2.listen(0, '127.0.0.1', r));
   const b2 = `http://127.0.0.1:${s2.address().port}`;
   const post = async (p, body) => {
@@ -268,9 +267,9 @@ test('PC neuf : récupérer la BCD depuis le Nuage avec la phrase secrète', asy
 });
 
 test('Restauration d\'un fichier .bcdx choisi sur l\'ordinateur', async () => {
-  const sync = path.join(tmp, 'OneDrive');
-  const f = fs.readdirSync(sync).find((x) => x.endsWith('.bcdx'));
-  const data = fs.readFileSync(path.join(sync, f));
+  // Copie téléchargée depuis le Nuage (la plus récente)
+  const f = [...files.keys()].filter((x) => x.endsWith('.bcdx') && !x.includes('2020-')).sort().pop();
+  const data = files.get(f).data;
   let r = await adm.post('/api/admin/cloud/restore-file', data, { 'X-Bcd-Passphrase': encodeURIComponent('mauvaise phrase !!') });
   assert.equal(r.status, 400);
   r = await adm.post('/api/admin/cloud/restore-file', data, { 'X-Bcd-Passphrase': encodeURIComponent('ABCD-EFGH-JKMN-PQRS-TUVW') });
@@ -288,4 +287,49 @@ test('Rappel sur l\'accueil si la phrase manque sur ce PC', async () => {
   rem = await (await fetch(base + '/api/admin/reminders', { headers: { cookie } })).json();
   assert.equal(rem.cloud.key_ok, false);
   void davCalls;
+});
+
+test('Seul le Nuage d\'apps.education.fr est accepté', async () => {
+  assert.ok(isNuageUrl('https://nuage03.apps.education.fr/remote.php/dav/files/jdupont/'));
+  assert.ok(isNuageUrl('https://apps.education.fr/remote.php/dav/files/x/'));
+  for (const bad of [
+    'https://nuage.example.fr/remote.php/dav/files/x/', // autre Nextcloud
+    'https://apps.education.fr.pirate.example/remote.php/dav/files/x/', // faux nom
+    'https://pirateapps.education.fr/remote.php/dav/files/x/',
+    'http://nuage03.apps.education.fr/remote.php/dav/files/x/', // sans https
+    'https://nuage03.apps.education.fr:8443/remote.php/dav/files/x/', // autre port
+    'https://moi:secret@nuage03.apps.education.fr/remote.php/dav/files/x/',
+    'http://127.0.0.1:8080/remote.php/dav/files/x/', // sur cet ordinateur : tests seulement
+    'pas une adresse',
+  ]) assert.equal(isNuageUrl(bad), false, bad);
+  assert.ok(isNuageUrl('http://127.0.0.1:8080/remote.php/dav/files/x/', { allowLocal: true }));
+
+  // Dans BCD (sans l'autorisation des tests) : refusé avant toute connexion, mot de passe jamais envoyé
+  const db3 = openDb(':memory:');
+  let called = 0;
+  const s3 = http.createServer(createApp(db3, { lookupIsbn: async () => ({ found: false, errors: [] }), cloudFetch: async () => { called++; return new Response('', { status: 207 }); } }));
+  await new Promise((ok) => s3.listen(0, '127.0.0.1', ok));
+  const b3 = `http://127.0.0.1:${s3.address().port}`;
+  const post = (method, p, body) => fetch(b3 + p, { method, headers: { 'Content-Type': 'application/json', cookie: c3 }, body: JSON.stringify(body) });
+  let c3 = '';
+  const res = await post('POST', '/api/setup', { username: 'admin', password: 'secret123', first_name: 'A', last_name: 'B' });
+  c3 = res.headers.get('set-cookie').split(';')[0];
+  try {
+    for (const url of ['https://nuage.example.fr', davUrl]) {
+      const r = await post('PUT', '/api/admin/cloud/webdav', { url, user: 'u', password: 'p' });
+      assert.equal(r.status, 400);
+      assert.match((await r.json()).error, /apps\.education\.fr/);
+    }
+    // Restauration sur un PC neuf vers un autre serveur : refusée aussi
+    const r = await post('POST', '/api/admin/cloud/list', { source: 'webdav', access: { url: 'https://nuage.example.fr', user: 'u', password: 'p' } });
+    assert.equal(r.status, 400);
+    assert.equal(called, 0, 'aucune requête envoyée');
+    // Ancienne adresse enregistrée (autre Nextcloud) : signalée et plus utilisée
+    db3.prepare(`INSERT INTO settings (key, value) VALUES ('cloud_webdav_url', 'https://nuage.example.fr/remote.php/dav/files/u/')`).run();
+    const st = await (await fetch(b3 + '/api/admin/cloud', { headers: { cookie: c3 } })).json();
+    assert.equal(st.webdav.allowed, false);
+  } finally {
+    s3.close();
+    db3.close();
+  }
 });

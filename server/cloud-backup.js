@@ -1,9 +1,9 @@
 /**
  * Sauvegarde en ligne, toujours chiffrée : le fichier quitte l'ordinateur illisible sans la phrase secrète de l'école.
  *
- * Deux destinations, indépendantes :
- *  - le « Nuage » d'apps.education.fr (ou tout autre Nextcloud) : envoi direct en WebDAV avec un mot de passe d'application ;
- *  - un dossier synchronisé (OneDrive, Google Drive, Nextcloud…) : BCD y dépose le fichier, le logiciel de synchronisation fait le reste.
+ * Destination : le « Nuage » d'apps.education.fr, en WebDAV avec un mot de passe d'application.
+ * Les images des couvertures (réserve chiffrée, voir cover-store.js) sont copiées dans le sous-dossier « Couvertures » :
+ * seules les nouvelles partent à chaque envoi.
  *
  * Format .bcdx : « BCDX » + version (1 octet) + sel scrypt (16) + nonce (12) + base compressée (gzip) chiffrée en AES-256-GCM + étiquette (16).
  * L'en-tête est authentifié. La clé est tirée de la phrase secrète par scrypt, avec un sel propre à l'école.
@@ -16,7 +16,8 @@ import zlib from 'node:zlib';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import { HttpError, randomToken } from './util.js';
-import { snapshot, inspectBackup, checkBackup, contentsOf } from './backup.js';
+import { lightSnapshot, inspectBackup, checkBackup, contentsOf } from './backup.js';
+import { STORE_FOLDER, packFiles, isPackFor } from './cover-store.js';
 
 const MAGIC = Buffer.from('BCDX');
 const VERSION = 1;
@@ -215,7 +216,10 @@ function davError(status, what) {
 export function createDavClient({ url, user, password, fetchImpl = fetch, timeoutMs = 120000, allowLocal = false }) {
   if (!isNuageUrl(url, { allowLocal })) throw new HttpError(400, NOT_NUAGE, 'cloud_not_nuage');
   const auth = 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64');
-  const folder = new URL(FOLDER + '/', url).toString();
+  return davFolder(new URL(FOLDER + '/', url).toString(), { url, auth, fetchImpl, timeoutMs });
+}
+
+function davFolder(folder, { url, auth, fetchImpl, timeoutMs }) {
   const call = async (method, target, { body, headers = {}, ok = [200, 201, 204, 207] } = {}) => {
     let res;
     try {
@@ -233,18 +237,26 @@ export function createDavClient({ url, user, password, fetchImpl = fetch, timeou
   const fileUrl = (name) => folder + encodeURIComponent(name);
   return {
     folder,
+    /** Sous-dossier (« Couvertures ») : mêmes opérations. */
+    child(name) {
+      return davFolder(folder + encodeURIComponent(name) + '/', { url, auth, fetchImpl, timeoutMs });
+    },
+    /** Crée ce dossier s'il n'existe pas (le dossier parent doit exister). */
+    async ensureSelf() {
+      await (await call('MKCOL', folder, { ok: [201, 405] })).arrayBuffer();
+    },
     /** Vérifie l'accès et crée le dossier BCD-sauvegardes s'il n'existe pas. */
     async ensureFolder() {
       await (await call('PROPFIND', url, { headers: { Depth: '0' } })).arrayBuffer();
       // 405 : le dossier existe déjà
       await (await call('MKCOL', folder, { ok: [201, 405] })).arrayBuffer();
     },
-    async list() {
+    async list(accept = isCopyName) {
       const res = await call('PROPFIND', folder, {
         headers: { Depth: '1', 'Content-Type': 'application/xml' },
         body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getlastmodified/><d:getcontentlength/></d:prop></d:propfind>',
       });
-      return parsePropfind(await res.text());
+      return parsePropfind(await res.text(), accept);
     },
     async put(name, data) {
       await (await call('PUT', fileUrl(name), { body: data, headers: { 'Content-Type': 'application/octet-stream' } })).arrayBuffer();
@@ -252,21 +264,28 @@ export function createDavClient({ url, user, password, fetchImpl = fetch, timeou
     async get(name) {
       return Buffer.from(await (await call('GET', fileUrl(name))).arrayBuffer());
     },
+    /** Téléchargement écrit directement dans un fichier (lots de couvertures de plusieurs Mo). */
+    async download(name, file) {
+      const res = await call('GET', fileUrl(name));
+      await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(file));
+    },
     async remove(name) {
       await (await call('DELETE', fileUrl(name), { ok: [200, 204, 404] })).arrayBuffer();
     },
   };
 }
 
-/** Réponse PROPFIND → [{ name, size, date }] des sauvegardes BCD (préfixes d'espace de noms quelconques). */
-export function parsePropfind(xml) {
+const isCopyName = (name) => name.startsWith(PREFIX + '_') && name.endsWith('.bcdx');
+
+/** Réponse PROPFIND → [{ name, size, date }] des fichiers retenus par `accept` (préfixes d'espace de noms quelconques). */
+export function parsePropfind(xml, accept = isCopyName) {
   const out = [];
   for (const block of xml.split(/<(?:[\w-]+:)?response[\s>]/).slice(1)) {
     const tag = (t) => block.match(new RegExp(`<(?:[\\w-]+:)?${t}[^>]*>([^<]*)<`))?.[1];
     const href = tag('href');
     if (!href) continue;
     const name = decodeURIComponent(href.replace(/\/$/, '').split('/').pop());
-    if (!name.startsWith(PREFIX + '_') || !name.endsWith('.bcdx')) continue;
+    if (!accept(name)) continue;
     const date = tag('getlastmodified');
     out.push({ name, size: Number(tag('getcontentlength') ?? 0), date: date ? new Date(date).toISOString() : null });
   }
@@ -291,7 +310,7 @@ export function memorySecrets() {
  * @param secrets coffre { get, set } pour la clé et le mot de passe du Nuage (jamais dans la base, donc jamais dans les sauvegardes)
  * @param fetchImpl fetch (celui d'Electron dans l'application, pour passer par le proxy de l'école)
  */
-export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (...a) => fetch(...a), tmpDir = os.tmpdir(), now = () => new Date(), allowLocal = false } = {}) {
+export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (...a) => fetch(...a), tmpDir = os.tmpdir(), now = () => new Date(), allowLocal = false, coverStore = null } = {}) {
   const get = (k) => db.prepare('SELECT value FROM settings WHERE key = ?').get(k)?.value ?? '';
   const set = (k, v) => db.prepare(`INSERT INTO settings (key, value) VALUES (?, ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(k, v == null ? '' : String(v));
@@ -458,7 +477,8 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
         return st;
       }
       if (!hasData()) return st;
-      const raw = snapshot(db, tmp('.sqlite'));
+      // Copie sans les images des couvertures si la réserve existe : elles partent à part (seulement les nouvelles)
+      const raw = lightSnapshot(db, tmp('.sqlite'), { coverStore });
       const name = `${PREFIX}_${stamp(now())}.bcdx`;
       const enc = tmp('.bcdx');
       const errors = [];
@@ -470,10 +490,24 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
             const c = dav();
             if (!c) throw new HttpError(400, 'Mot de passe d\'application à saisir sur cet ordinateur', 'cloud_auth');
             await c.ensureFolder();
+            // Les lots de couvertures d'abord : la copie envoyée ensuite ne fait référence qu'à des images déjà en ligne
+            const store = coverStore ? c.child(STORE_FOLDER) : null;
+            let stale = [];
+            if (store) {
+              await store.ensureSelf();
+              const local = packFiles(db, coverStore);
+              const remote = await store.list(isPackFor(db));
+              const have = new Set(remote.map((f) => f.name));
+              for (const p of local) if (!have.has(p.name)) await store.put(p.name, await fs.openAsBlob(p.file));
+              const mine = new Set(local.map((p) => p.name));
+              stale = remote.filter((f) => !mine.has(f.name));
+            }
             // Envoyé depuis le fichier, sans le charger en mémoire
             await c.put(name, await fs.openAsBlob(enc));
             const all = await c.list();
             if (!all.some((f) => f.name === name)) throw new HttpError(400, 'Le fichier envoyé n\'apparaît pas dans le Nuage');
+            // Lots réécrits sur l'ordinateur (ménage de la réserve) : leurs images utiles sont dans les nouveaux
+            for (const f of stale) await store.remove(f.name);
             const old = toPrune(all, keepDays(), now());
             if (autoPrune()) for (const f of old) await c.remove(f.name);
             set('cloud_prune_webdav', autoPrune() ? 0 : old.length);
@@ -541,10 +575,36 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
     return out;
   }
 
-  async function check(source, name, passphrase, access) {
+  /**
+   * Lots de couvertures du Nuage pour la clé de la base actuelle (après une restauration), téléchargés dans un dossier
+   * temporaire (à supprimer par l'appelant). null si le Nuage n'est pas accessible ou n'en a pas.
+   */
+  async function fetchCoverStore(access) {
+    const c = access?.url ? createDavClient({ url: davBase(access.url, access.user), user: access.user, password: access.password, fetchImpl, allowLocal }) : dav();
+    if (!c) return null;
+    const store = c.child(STORE_FOLDER);
+    let names;
+    try {
+      names = await store.list(isPackFor(db));
+    } catch (e) {
+      if (e.code === 'cloud_url') return null; // pas de dossier Couvertures
+      throw e;
+    }
+    if (!names.length) return null;
+    const dir = fs.mkdtempSync(path.join(tmpDir, 'bcd-couvertures-'));
+    try {
+      for (const f of names) await store.download(f.name, path.join(dir, f.name));
+    } catch (e) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      throw e;
+    }
+    return dir;
+  }
+
+  async function check(source, name, passphrase, access, coverStores = []) {
     const file = await fetchCopy(source, name, passphrase, access);
     try {
-      return { ...checkBackup(file), name, current: contentsOf(db) };
+      return { ...checkBackup(file, { coverStores }), name, current: contentsOf(db) };
     } finally {
       fs.rmSync(file, { force: true });
     }
@@ -589,5 +649,5 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
     return () => { clearTimeout(first); clearInterval(timer); };
   }
 
-  return { status, setKeep, pruneCandidates, prune, snoozePrune, setPruneMode, setActive, setPassphrase, unlock, configureWebdav, run, list, fetchCopy, openEncrypted, check, adoptAfterRestore, startSchedule };
+  return { status, setKeep, pruneCandidates, prune, snoozePrune, setPruneMode, setActive, setPassphrase, unlock, configureWebdav, run, list, fetchCopy, openEncrypted, check, fetchCoverStore, adoptAfterRestore, startSchedule };
 }

@@ -1,13 +1,16 @@
 # Formats des fichiers de sauvegarde BCD
 
-BCD enregistre ses sauvegardes dans deux formats :
+BCD enregistre ses sauvegardes dans deux formats, plus une réserve pour les images des couvertures :
 
 | Extension | Quoi | Où | Chiffré |
 |---|---|---|---|
 | `.bcdl` | Sauvegarde **locale** (l pour local) | `Documents\BCD\Sauvegardes`, clés USB, fichier enregistré à la main | Non |
 | `.bcdx` | Copie **en ligne** (x pour chiffrée) | Nuage d'apps.education.fr | Oui, AES-256-GCM |
+| `.bcdc` | **Lot de couvertures** de la réserve (depuis 1.10) | dossier `Couvertures` à côté des sauvegardes, sur la clé USB et dans le Nuage | Oui, AES-256-GCM |
 
-Les deux contiennent la base SQLite complète de BCD, compressée en gzip. Ce document permet de vérifier comment les données
+Les deux premiers contiennent la base SQLite complète de BCD, compressée en gzip. Depuis la version 1.10, les images des
+couvertures n'y sont plus (sauf exceptions, voir [Réserve de couvertures](#réserve-de-couvertures-bcdc)) : elles sont
+rangées une seule fois dans la réserve. Ce document permet de vérifier comment les données
 sont protégées et de relire une sauvegarde **sans BCD**, par exemple dans vingt ans, avec n'importe quel langage disposant de
 gzip (et, pour `.bcdx`, de scrypt et d'AES-GCM).
 
@@ -213,3 +216,98 @@ Une version future changera l'octet de version. BCD refuse un fichier d'une vers
   qu'à la fin. BCD écrit donc dans un fichier temporaire, qu'il ne garde que si l'étiquette est valide.
 - **Si la phrase est perdue, la copie est perdue.** Il n'existe ni porte dérobée ni clé de secours : c'est ce qui garantit que
   l'hébergeur ne peut pas lire les données des élèves.
+
+## Réserve de couvertures (`.bcdc`)
+
+Depuis BCD 1.10. Implémentation de référence : [`server/cover-store.js`](server/cover-store.js).
+
+### Principe
+
+Les images des couvertures faisaient l'essentiel du poids de chaque sauvegarde alors qu'elles ne changent presque jamais.
+Elles sont maintenant rangées **une seule fois** dans un dossier `Couvertures`, à côté des sauvegardes :
+
+- `Documents\BCD\Sauvegardes\Couvertures` sur l'ordinateur ;
+- `BCD-sauvegardes\Couvertures` sur une clé USB (copie de celle de l'ordinateur) ;
+- `BCD-sauvegardes/Couvertures/` dans le Nuage (copie aussi).
+
+Dans les sauvegardes `.bcdl` et `.bcdx`, la table `covers` garde chaque ligne (livre, type d'image, source, empreinte
+`hash` = SHA-1 de l'image en hexadécimal), mais la colonne `data` est vide (`X''`). À la restauration, BCD reprend chaque
+image dans la réserve d'après son empreinte.
+
+Restent **complètes** (images comprises) : les sauvegardes faites avant la 1.10, la sauvegarde faite avant une mise à jour,
+le fichier « Enregistrer une sauvegarde » et la version sans dossier de sauvegardes (navigateur).
+
+### Clé
+
+La clé de la réserve (32 octets, AES-256) est tirée au hasard par BCD et gardée dans la base, table
+`cover_key (id = 1, key BLOB)`. Elle part donc avec chaque sauvegarde : pour relire la réserve, il faut une sauvegarde de
+cette BCD (et, pour une copie `.bcdx`, sa phrase secrète). Les fichiers de la réserve seuls ne révèlent rien : ni les
+images, ni leurs empreintes, ni quels livres ont une couverture.
+
+L'**identifiant de clé** (8 octets) sert à reconnaître les lots d'une même BCD sans révéler la clé :
+`HMAC-SHA256(clé, "bcd-reserve-couvertures")`, 8 premiers octets.
+
+Une restauration reprend la clé de la sauvegarde : un ordinateur neuf continue donc à utiliser la même réserve.
+
+### Lot (`lot-<identifiant de clé en hexadécimal>-<date>-<aléa>.bcdc`)
+
+Un lot n'est jamais modifié après son écriture (nom temporaire `.part`, puis renommé). Chaque sauvegarde ajoute au besoin
+un lot avec les seules images nouvelles ; un lot fait au plus 16 Mo environ.
+
+| Position | Taille | Contenu |
+|---|---|---|
+| 0 | 4 | Signature ASCII `BCDC` |
+| 4 | 1 | Version du format : `0x01` |
+| 5 | 8 | Identifiant de la clé |
+| 13 | 16 | Identifiant du lot, tiré au hasard |
+| 29 | … | Images : pour chacune, longueur *L* (4 octets, gros-boutiste) puis *L* octets chiffrés |
+| *x* | … | Index chiffré |
+| fin − 8 | 4 | Position *x* de l'index (gros-boutiste) |
+| fin − 4 | 4 | ASCII `FIN!` |
+
+Chaque partie chiffrée (image ou index) est : nonce (12 octets, aléatoire) + données chiffrées en AES-256-GCM + étiquette (16).
+Les **données authentifiées associées** sont l'identifiant du lot suivi du numéro de l'image (4 octets, gros-boutiste,
+à partir de 0), ou de `FF FF FF FF` pour l'index : une image ne peut être ni modifiée, ni déplacée, ni recopiée dans un autre lot
+sans que BCD s'en aperçoive.
+
+- **Image déchiffrée** : empreinte SHA-1 (20 octets) + longueur du type (1 octet) + type MIME en ASCII (`image/jpeg`…) +
+  l'image. BCD vérifie en plus que le SHA-1 de l'image est bien l'empreinte annoncée.
+- **Index déchiffré** : nombre d'images (4 octets), puis pour chacune : empreinte (20), position de l'image dans le lot (4),
+  taille de l'image (4).
+
+### Ménage
+
+- Une image qui n'est plus utilisée (livre supprimé, couverture changée) est notée dans la table
+  `cover_history (hash, gone_at)` et reste dans la réserve **6 mois**, pour les anciennes sauvegardes.
+- Un lot dont plus de 30 % du contenu ne sert plus, ou de petits lots trop nombreux (plus de 12), sont réécrits en un lot
+  neuf avec les seules images utiles, puis supprimés. Le Nuage et la clé USB suivent : le nouveau lot y est envoyé, l'ancien
+  supprimé.
+- Les lots d'une autre clé (BCD remplacée par une restauration) sont supprimés après 6 mois.
+
+### Image introuvable
+
+Si une sauvegarde est restaurée sans sa réserve (dossier supprimé, clé USB absente), tout le reste est restauré. Les
+couvertures venues d'Internet sont retirées puis cherchées à nouveau ; les photos prises à la main sont perdues. BCD
+cherche dans l'ordre : la réserve de l'ordinateur, celle du dossier supplémentaire ou des clés USB mémorisées branchées,
+puis celle du Nuage. Le bouton « 🔍 Vérifier » indique avant la restauration combien d'images manquent.
+
+### Relire la réserve sans BCD (Python)
+
+```python
+import hashlib, hmac, sqlite3, struct
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+cle = sqlite3.connect('bcd.sqlite').execute('SELECT key FROM cover_key').fetchone()[0]  # base restaurée ou décompressée
+def images(chemin):
+    d = open(chemin, 'rb').read()
+    assert d[:4] == b'BCDC' and d[4] == 1 and d[-4:] == b'FIN!'
+    lot, aes = d[13:29], AESGCM(cle)
+    ouvrir = lambda boite, n: aes.decrypt(boite[:12], boite[12:], lot + struct.pack('>I', n))
+    index = ouvrir(d[struct.unpack('>I', d[-8:-4])[0]:-8], 0xFFFFFFFF)
+    for i in range(struct.unpack('>I', index[:4])[0]):
+        pos = struct.unpack('>I', index[24 + i * 28:28 + i * 28])[0]
+        n = struct.unpack('>I', d[pos:pos + 4])[0]
+        clair = ouvrir(d[pos + 4:pos + 4 + n], i)
+        empreinte, t = clair[:20].hex(), clair[20]
+        yield empreinte, clair[21:21 + t].decode(), clair[21 + t:]
+```

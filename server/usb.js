@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { autoBackup } from './backup.js';
+import { STORE_FOLDER } from './cover-store.js';
 import { getSettings } from './db.js';
 
 export const USB_FOLDER = 'BCD-sauvegardes';
@@ -29,11 +30,14 @@ export const ignoredKeys = (db) => readJson(getSettings(db).usb_ignored, []);
 const saveKeys = (db, keys) => setSetting(db, 'usb_keys', JSON.stringify(keys));
 const saveIgnored = (db, list) => setSetting(db, 'usb_ignored', JSON.stringify(list));
 
-/** Copie une sauvegarde sur la clé (dossier BCD-sauvegardes, 10 gardées). */
-export function copyToKey(db, drive) {
+/**
+ * Copie une sauvegarde sur la clé (dossier BCD-sauvegardes, 10 gardées). Avec `backupDir`, la réserve de couvertures
+ * de l'ordinateur est recopiée sur la clé et la sauvegarde ne contient pas les images.
+ */
+export function copyToKey(db, drive, { backupDir } = {}) {
   const dir = path.join(drive.root, USB_FOLDER);
   fs.mkdirSync(dir, { recursive: true });
-  const file = autoBackup(db, dir, { keep: 10, flat: true });
+  const file = autoBackup(db, dir, { keep: 10, flat: true, coverStore: backupDir ? path.join(backupDir, STORE_FOLDER) : null });
   const now = new Date().toISOString();
   // Compte aussi pour le rappel « pas de copie depuis 7 jours ».
   setSetting(db, 'extra_backup_last', now);
@@ -51,7 +55,7 @@ export function copyToKey(db, drive) {
  * Surveillance des clés. `listDrives` est appelée toutes les `intervalMs` ;
  * une clé n'est traitée qu'à son arrivée (pas à chaque passage).
  */
-export function createUsbWatcher(db, { listDrives, intervalMs = 3000, onError = console.error } = {}) {
+export function createUsbWatcher(db, { listDrives, intervalMs = 3000, onError = console.error, backupDir } = {}) {
   let present = new Map(); // numéro de série → lecteur
   let pending = null; // clé inconnue en attente de réponse
   let events = []; // dernières copies (pour les messages à l'écran)
@@ -63,7 +67,7 @@ export function createUsbWatcher(db, { listDrives, intervalMs = 3000, onError = 
 
   function copy(drive, reason) {
     try {
-      copyToKey(db, drive);
+      copyToKey(db, drive, { backupDir });
       events.push({ id: nextId++, type: 'copied', label: label(drive), letter: drive.letter ?? null, reason, at: new Date().toISOString() });
     } catch (e) {
       events.push({ id: nextId++, type: 'error', label: label(drive), letter: drive.letter ?? null, error: e.message, at: new Date().toISOString() });
@@ -134,6 +138,11 @@ export function createUsbWatcher(db, { listDrives, intervalMs = 3000, onError = 
       copy(drive, choice === 'always' ? 'mémorisée' : 'une fois');
       const ev = events.at(-1);
       return ev.type === 'copied' ? { ok: true } : { ok: false, error: ev.error };
+    },
+    /** Réserves de couvertures des clés mémorisées branchées (pour une restauration). */
+    coverStores() {
+      const serials = new Set(knownKeys(db).map((k) => k.serial));
+      return [...present.values()].filter((d) => serials.has(d.serial)).map((d) => path.join(d.root, USB_FOLDER, STORE_FOLDER));
     },
     /** Dossier des sauvegardes sur cette clé, si elle est branchée. */
     folderOf(serial) {

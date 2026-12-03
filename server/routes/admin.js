@@ -7,13 +7,16 @@ import { staff, admin, anyUser } from '../guards.js';
 import { fixMojibake, hasMojibake } from '../text.js';
 import { detailedStats } from '../stats.js';
 import { knownKeys } from '../usb.js';
+import { coverStoresFor, completeRestore } from '../restore.js';
+import { STORE_FOLDER } from '../cover-store.js';
 import { writeBackup, backupFileName, autoBackup, listBackups, restoreFrom, resolveExtraDir, copyToExtraDir, checkBackup, contentsOf, latestBackupIn, resolveBackup } from '../backup.js';
 
 function tempFile() {
   return path.join(os.tmpdir(), `bcd-${randomToken().slice(0, 12)}.sqlite`);
 }
 
-export default function (r, { backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, covers, cloud } = {}) {
+export default function (r, deps = {}) {
+  const { backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, covers, cloud } = deps;
   // Ordinateur neuf (aucun compte) : on peut récupérer une BCD sauvegardée avant de créer quoi que ce soit.
   const adminOrNew = (ctx) => {
     if (ctx.db.prepare(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin'`).get().n === 0) return;
@@ -36,14 +39,14 @@ export default function (r, { backupDir, appInfo, installUpdate, updateProgress,
   });
 
   // Restauration depuis un fichier envoyé par le navigateur.
-  r.post('/api/admin/restore', adminOrNew, ({ db, raw }) => {
+  r.post('/api/admin/restore', adminOrNew, async ({ db, raw }) => {
     if (!raw?.length) throw new HttpError(400, 'Aucun fichier reçu');
     const tmp = tempFile();
     fs.writeFileSync(tmp, raw);
     try {
-      const info = restoreFrom(db, tmp, { safetyDir: backupDir });
+      const info = restoreFrom(db, tmp, { safetyDir: backupDir, keepMissing: true });
       ensureDefaults(db);
-      return { ok: true, ...info };
+      return { ok: true, ...(await completeRestore(db, info, deps)) };
     } finally {
       fs.rmSync(tmp, { force: true });
     }
@@ -62,10 +65,10 @@ export default function (r, { backupDir, appInfo, installUpdate, updateProgress,
     if (!backupDir) throw new HttpError(400, 'Dossier de sauvegarde non configuré');
     const file = resolveBackup(backupDir, params.name);
     if (!file) throw new HttpError(404, 'Sauvegarde introuvable');
-    return { ...checkBackup(file), current: contentsOf(db) };
+    return { ...checkBackup(file, { coverStores: coverStoresFor(db, deps) }), current: contentsOf(db) };
   });
 
-  r.post('/api/admin/backups/:name/restore', admin, ({ db, params }) => {
+  r.post('/api/admin/backups/:name/restore', admin, async ({ db, params }) => {
     if (!backupDir) throw new HttpError(400, 'Dossier de sauvegarde non configuré');
     const file = resolveBackup(backupDir, params.name);
     if (!file) throw new HttpError(404, 'Sauvegarde introuvable');
@@ -73,9 +76,9 @@ export default function (r, { backupDir, appInfo, installUpdate, updateProgress,
     const tmp = tempFile();
     fs.copyFileSync(file, tmp);
     try {
-      const info = restoreFrom(db, tmp, { safetyDir: backupDir });
+      const info = restoreFrom(db, tmp, { safetyDir: backupDir, keepMissing: true });
       ensureDefaults(db);
-      return { ok: true, ...info };
+      return { ok: true, ...(await completeRestore(db, info, deps)) };
     } finally {
       fs.rmSync(tmp, { force: true });
     }
@@ -153,14 +156,14 @@ export default function (r, { backupDir, appInfo, installUpdate, updateProgress,
       }
     }
     db.prepare(`UPDATE settings SET value = ? WHERE key = 'extra_backup_dir'`).run(dir);
-    if (dir) copyToExtraDir(db, dir);
+    if (dir) copyToExtraDir(db, dir, { backupDir });
     return extraInfo(db);
   });
 
   r.post('/api/admin/extra-backup/run', admin, ({ db }) => {
     const s = getSettings(db);
     if (!s.extra_backup_dir) throw new HttpError(400, 'Aucun dossier choisi');
-    if (!copyToExtraDir(db, s.extra_backup_dir)) throw new HttpError(409, 'Clé USB / dossier introuvable : est-elle branchée ?');
+    if (!copyToExtraDir(db, s.extra_backup_dir, { backupDir })) throw new HttpError(409, 'Clé USB / dossier introuvable : est-elle branchée ?');
     return extraInfo(db);
   });
 
@@ -189,7 +192,7 @@ export default function (r, { backupDir, appInfo, installUpdate, updateProgress,
     if (!dir) throw new HttpError(409, 'Clé non branchée');
     const last = latestBackupIn(dir);
     if (!last) throw new HttpError(404, 'Aucune sauvegarde BCD sur cette clé');
-    return { ...checkBackup(path.join(dir, last.name)), current: contentsOf(db) };
+    return { ...checkBackup(path.join(dir, last.name), { coverStores: [path.join(dir, STORE_FOLDER), ...coverStoresFor(db, deps)] }), current: contentsOf(db) };
   });
 
   r.post('/api/app/usb/reset-ignored', admin, () => {

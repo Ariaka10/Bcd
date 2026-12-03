@@ -3,6 +3,9 @@
  *
  * Fichier de sauvegarde locale (.bcdl) : « BCDL » + version (1 octet) + base SQLite compressée en gzip (voir format.md).
  * Les anciennes sauvegardes .sqlite (avant la 1.9.3) restent lisibles et restaurables.
+ *
+ * Depuis la 1.10, les images des couvertures ne sont plus recopiées dans chaque sauvegarde : elles sont rangées
+ * une seule fois dans la réserve chiffrée « Couvertures » à côté des sauvegardes (voir cover-store.js).
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,6 +14,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { HttpError } from './util.js';
+import { STORE_FOLDER, syncStore, mirrorStore, stripCovers, fillFromStores, dropMissingCovers, missingCount, storeHashes } from './cover-store.js';
 
 const BCDL = Buffer.from('BCDL');
 const BCDL_VERSION = 1;
@@ -95,7 +99,10 @@ export function withSqlite(file, fn) {
 
 // Ordre sans importance : les clés étrangères sont désactivées pendant la restauration.
 const TABLES = ['settings', 'classes', 'class_teachers', 'users', 'documents', 'copies', 'loans', 'lists', 'list_items',
-  'themes', 'document_themes', 'reviews', 'reservations', 'covers', 'cover_rejects'];
+  'themes', 'document_themes', 'reviews', 'reservations', 'covers', 'cover_rejects', 'cover_key', 'cover_history'];
+// Tables complétées par la sauvegarde au lieu d'être remplacées : les images de l'état d'avant la restauration
+// restent ainsi gardées 6 mois dans la réserve (la sauvegarde « avant restauration » en a besoin).
+const MERGED = new Set(['cover_history']);
 
 function stamp(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
@@ -154,6 +161,10 @@ const LISEZ_MOI = `Sauvegardes de la BCD
 Chaque fichier .bcdl est une copie complète de la BCD (livres, élèves, prêts, réglages) à la date indiquée.
 BCD les fait tout seul ; les plus anciennes sont supprimées au fur et à mesure.
 
+Les images des couvertures sont rangées une seule fois dans le dossier « Couvertures » (chiffré, lisible
+seulement par BCD) au lieu d'être recopiées dans chaque sauvegarde. Ne le supprimez pas : sans lui, une
+restauration retrouve tout sauf les images (BCD retélécharge celles venues d'Internet, les photos sont perdues).
+
 1 - À la fermeture          une à chaque fermeture de BCD (les 15 dernières) : en général, c'est celle qu'on restaure
 2 - Pendant l'utilisation   toutes les 30 minutes s'il y a eu des changements (les 12 dernières)
 3 - Manuelles               « Sauvegarder maintenant » dans Paramètres (les 30 dernières)
@@ -199,12 +210,27 @@ export function resolveBackup(dir, name) {
   return file;
 }
 
-/** Sauvegarde compressée (.bcdl) de la base, même pendant son utilisation. */
-export function writeBackup(db, dest) {
+/**
+ * Copie de la base sans les images des couvertures, prête à être chiffrée ou compressée (`file` : fichier temporaire).
+ * Sans `coverStore`, la copie est complète (images comprises). Avec, la réserve est d'abord mise à jour
+ * (et recopiée dans `mirror`, sur une clé USB) : toute image retirée de la copie s'y trouve.
+ */
+export function lightSnapshot(db, file, { coverStore = null, mirror = null } = {}) {
+  if (coverStore) {
+    syncStore(db, coverStore);
+    if (mirror) mirrorStore(db, coverStore, mirror);
+  }
+  snapshot(db, file);
+  if (coverStore) stripCovers(file);
+  return file;
+}
+
+/** Sauvegarde compressée (.bcdl) de la base, même pendant son utilisation. Options : voir lightSnapshot. */
+export function writeBackup(db, dest, options = {}) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const tmp = path.join(os.tmpdir(), `bcd-${crypto.randomBytes(6).toString('hex')}.sqlite`);
   try {
-    snapshot(db, tmp);
+    lightSnapshot(db, tmp, options);
     return packFile(tmp, dest);
   } finally {
     fs.rmSync(tmp, { force: true });
@@ -215,10 +241,13 @@ export function writeBackup(db, dest) {
  * Sauvegarde automatique : garde les `keep` plus récentes de ce type.
  * Sur l'ordinateur, dans le sous-dossier du type ; `flat` (clé USB, dossier choisi) : directement dans `dir`.
  */
-export function autoBackup(db, dir, { keep = 10, prefix = 'bcd-auto', flat = false, suffix = '' } = {}) {
+export function autoBackup(db, dir, { keep = 10, prefix = 'bcd-auto', flat = false, suffix = '', coverStore } = {}) {
   const target = flat ? dir : kindDir(dir, prefix);
   removeLeftovers(target);
-  const file = writeBackup(db, path.join(target, datedName(new Date(), suffix)));
+  // Sur l'ordinateur : réserve « Couvertures » du dossier des sauvegardes. Sur une clé : copie de celle de l'ordinateur.
+  const store = coverStore !== undefined ? coverStore : flat ? null : path.join(dir, STORE_FOLDER);
+  const mirror = flat && store ? path.join(dir, STORE_FOLDER) : null;
+  const file = writeBackup(db, path.join(target, datedName(new Date(), suffix)), { coverStore: store, mirror });
   pruneDir(target, keep);
   return file;
 }
@@ -304,7 +333,7 @@ export function contentsOf(db) {
  * Vérification complète d'une sauvegarde, sans rien restaurer : fichier lisible, intact (contrôle d'intégrité
  * de toute la base) et contenu. Résultat : { ok, error?, contents, date, size }.
  */
-export function checkBackup(file) {
+export function checkBackup(file, { coverStores = [] } = {}) {
   const st = fs.statSync(file);
   const out = { ok: false, file: path.basename(file), date: st.mtime.toISOString(), size: st.size };
   try {
@@ -316,6 +345,7 @@ export function checkBackup(file) {
         const problems = bk.prepare('PRAGMA integrity_check').all().map((r) => r.integrity_check).filter((m) => m !== 'ok');
         if (problems.length) throw new Error('Sauvegarde endommagée');
         out.contents = contentsOf(bk);
+        out.covers = coversOf(bk, coverStores);
       } finally {
         bk.close();
       }
@@ -325,6 +355,24 @@ export function checkBackup(file) {
     out.error = e.message;
   }
   return out;
+}
+
+/**
+ * Couvertures d'une sauvegarde : { total, light, missing }. `light` : images rangées dans une réserve (sauvegarde 1.10) ;
+ * `missing` : parmi elles, celles qu'aucune des réserves disponibles ne contient.
+ */
+function coversOf(bk, coverStores) {
+  try {
+    const total = bk.prepare('SELECT COUNT(*) AS n FROM covers').get().n;
+    const light = bk.prepare('SELECT hash FROM covers WHERE length(data) = 0').all().map((r) => r.hash);
+    if (!light.length) return { total, light: 0, missing: 0 };
+    const key = bk.prepare('SELECT key FROM cover_key WHERE id = 1').get()?.key;
+    const have = new Set();
+    if (key) for (const d of coverStores.filter(Boolean)) for (const h of storeHashes(d, Buffer.from(key))) have.add(h);
+    return { total, light: light.length, missing: light.filter((h) => !have.has(h)).length };
+  } catch {
+    return null; // très vieille sauvegarde
+  }
 }
 
 /** Sauvegarde la plus récente d'un dossier (clé USB…), ou null. */
@@ -339,10 +387,16 @@ export function latestBackupIn(dir) {
  * Remplace le contenu de la base par celui d'une sauvegarde.
  * Une copie de sécurité de l'état actuel est faite avant, dans `safetyDir`.
  */
-export function restoreFrom(db, file, { safetyDir } = {}) {
+export function restoreFrom(db, file, { safetyDir, coverStores, keepMissing = false } = {}) {
   const info = inspectBackup(file);
   if (safetyDir) autoBackup(db, safetyDir, { keep: 5, prefix: 'bcd-avant-restauration' });
   withSqlite(file, (plain) => attachAndCopy(db, plain));
+  // Sauvegarde sans images (1.10) : les images sont reprises dans la réserve de l'ordinateur, puis dans les autres
+  const stores = [safetyDir && path.join(safetyDir, STORE_FOLDER), ...(coverStores ?? [])];
+  const light = missingCount(db);
+  const restored = fillFromStores(db, stores);
+  info.covers = { light, restored, refetch: 0, lost: 0 };
+  if (!keepMissing) Object.assign(info.covers, dropMissingCovers(db));
   return info;
 }
 
@@ -355,10 +409,10 @@ function attachAndCopy(db, file) {
       for (const t of TABLES) {
         const cols = (schema) => db.prepare(`PRAGMA ${schema}.table_info(${t})`).all().map((c) => c.name);
         const backupCols = new Set(cols('bk'));
-        db.exec(`DELETE FROM main.${t}`);
+        if (!MERGED.has(t)) db.exec(`DELETE FROM main.${t}`);
         if (!backupCols.size) continue;
         const common = cols('main').filter((c) => backupCols.has(c)).map((c) => `"${c}"`).join(', ');
-        db.exec(`INSERT INTO main.${t} (${common}) SELECT ${common} FROM bk.${t}`);
+        db.exec(`INSERT ${MERGED.has(t) ? 'OR REPLACE ' : ''}INTO main.${t} (${common}) SELECT ${common} FROM bk.${t}`);
       }
       // Les sessions ouvertes ne correspondent plus : tout le monde se reconnecte.
       db.exec('DELETE FROM main.sessions');
@@ -391,10 +445,10 @@ export function resolveExtraDir(dir) {
 }
 
 /** Copie une sauvegarde dans le dossier supplémentaire (10 gardées). Renvoie le fichier, ou null si absent. */
-export function copyToExtraDir(db, dir) {
+export function copyToExtraDir(db, dir, { backupDir } = {}) {
   const target = resolveExtraDir(dir);
   if (!target) return null;
-  const file = autoBackup(db, target, { keep: 10, flat: true });
+  const file = autoBackup(db, target, { keep: 10, flat: true, coverStore: backupDir ? path.join(backupDir, STORE_FOLDER) : null });
   db.prepare(`INSERT INTO settings (key, value) VALUES ('extra_backup_last', ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(new Date().toISOString());
   return file;

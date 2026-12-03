@@ -119,7 +119,7 @@ async function start() {
 
   setFetch((url, opts) => net.fetch(url, opts));
   // Clés USB : repérées dès qu'elles sont branchées (sauvegarde proposée, ou faite si la clé est mémorisée).
-  usb = createUsbWatcher(db, { listDrives, onError: (e) => console.error('Clés USB :', e) }).start();
+  usb = createUsbWatcher(db, { listDrives, backupDir, onError: (e) => console.error('Clés USB :', e) }).start();
   // Guide, dossier RGPD et licence : copiés dans Documents\BCD\Documentation (le Word de l'école n'est jamais remplacé)
   const docsDir = path.join(dataDir, 'Documentation');
   try {
@@ -362,7 +362,7 @@ app.on('before-quit', () => {
   // Copie sur la clé USB (ou autre dossier choisi), si elle est branchée.
   try {
     const dir = db.prepare(`SELECT value FROM settings WHERE key = 'extra_backup_dir'`).get()?.value;
-    if (dir && hasData()) copyToExtraDir(db, dir);
+    if (dir && hasData()) copyToExtraDir(db, dir, { backupDir });
   } catch (e) {
     console.error('Copie sur la clé impossible :', e);
   }

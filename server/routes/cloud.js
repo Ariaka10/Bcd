@@ -6,6 +6,7 @@ import { HttpError } from '../util.js';
 import { ensureDefaults } from '../db.js';
 import { admin } from '../guards.js';
 import { restoreFrom } from '../backup.js';
+import { coverStoresFor, completeRestore } from '../restore.js';
 import { suggestPassphrase } from '../cloud-backup.js';
 
 const noAdmin = (db) => db.prepare(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin'`).get().n === 0;
@@ -21,7 +22,8 @@ const accessOf = (b) => (b?.access?.url ? {
   url: String(b.access.url), user: String(b.access.user ?? '').trim(), password: String(b.access.password ?? ''),
 } : undefined);
 
-export default function (r, { cloud, backupDir }) {
+export default function (r, deps) {
+  const { cloud, backupDir } = deps;
   r.get('/api/admin/cloud', admin, () => cloud.status());
   r.get('/api/admin/cloud/prune', admin, async () => ({ items: await cloud.pruneCandidates() }));
   r.post('/api/admin/cloud/prune', admin, ({ body }) => cloud.prune({ auto: Boolean(body?.auto) }));
@@ -37,16 +39,16 @@ export default function (r, { cloud, backupDir }) {
 
   r.post('/api/admin/cloud/list', adminOrNew, async ({ body }) => ({ items: await cloud.list(body?.source, accessOf(body)) }));
 
-  r.post('/api/admin/cloud/check', adminOrNew, ({ body }) => cloud.check(body?.source, body?.name, body?.passphrase, accessOf(body)));
+  r.post('/api/admin/cloud/check', adminOrNew, ({ db, body }) => cloud.check(body?.source, body?.name, body?.passphrase, accessOf(body), coverStoresFor(db, deps)));
 
   r.post('/api/admin/cloud/restore', adminOrNew, async ({ db, body }) => {
     const access = accessOf(body);
     const file = await cloud.fetchCopy(body?.source, body?.name, body?.passphrase, access);
     try {
-      const info = restoreFrom(db, file, { safetyDir: backupDir });
+      const info = restoreFrom(db, file, { safetyDir: backupDir, keepMissing: true });
       ensureDefaults(db);
       cloud.adoptAfterRestore(body?.passphrase, access);
-      return { ok: true, ...info };
+      return { ok: true, ...(await completeRestore(db, info, deps, { access })) };
     } finally {
       fs.rmSync(file, { force: true });
     }
@@ -61,10 +63,10 @@ export default function (r, { cloud, backupDir }) {
     let file;
     try {
       file = await cloud.openEncrypted(enc, passphrase || undefined);
-      const info = restoreFrom(db, file, { safetyDir: backupDir });
+      const info = restoreFrom(db, file, { safetyDir: backupDir, keepMissing: true });
       ensureDefaults(db);
       cloud.adoptAfterRestore(passphrase);
-      return { ok: true, ...info };
+      return { ok: true, ...(await completeRestore(db, info, deps)) };
     } finally {
       fs.rmSync(enc, { force: true });
       if (file) fs.rmSync(file, { force: true });

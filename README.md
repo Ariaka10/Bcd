@@ -27,8 +27,8 @@ Gratuite, en français, sans abonnement, et les données restent sur l'ordinateu
   pas à pas (adresse WebDAV, mot de passe d'application, phrase secrète, restauration, messages d'erreur).
 - **Protection des données : [PDF](docs/BCD-RGPD.pdf) ou [Word à compléter](docs/BCD-RGPD.docx)** : fiche de registre des activités de traitement, inventaire des données,
   durées de conservation, flux réseau, sécurité et modèle d'information des familles, à compléter par l'école.
-- **[Formats des sauvegardes (`.bcdl`, `.bcdx`)](format.md)** : structure des fichiers, chiffrement des copies en ligne, et comment les
-  relire sans BCD.
+- **[Formats des sauvegardes (`.bcdl`, `.bcdx`, `.bcdc`)](format.md)** : structure des fichiers, chiffrement des copies en ligne et de la
+  réserve de couvertures, et comment les relire sans BCD.
 
 Pour les refaire après une évolution : `node --disable-warning=ExperimentalWarning docs/guide/build.mjs`, `node docs/nuage/build.mjs`, `node docs/rgpd/build.mjs`
 et `NODE_PATH=$(npm root -g) node docs/rgpd/build-docx.cjs` (paquet npm `docx`)
@@ -188,6 +188,8 @@ server/              API HTTP (Node.js)
   catalog-import.js  import Hibouthèque / CSV / XML
   cote.js            calcul des cotes
   backup.js          sauvegardes, clé USB, restauration
+  cover-store.js     réserve chiffrée des couvertures (rangées une fois, hors des sauvegardes)
+  restore.js         fin des restaurations : images reprises dans les réserves (PC, clé USB, Nuage)
   cloud-backup.js    sauvegarde en ligne chiffrée (Nuage d'apps.education.fr, WebDAV)
   usb.js             clés USB repérées au branchement
 public/              interface (HTML, CSS, JavaScript)

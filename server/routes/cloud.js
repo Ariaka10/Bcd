@@ -17,8 +17,8 @@ const adminOrNew = (ctx) => {
 };
 
 /** Accès au Nuage saisi pour une restauration (pas encore enregistré sur ce PC). */
-const accessOf = (b) => (b?.access && (b.access.url || b.access.dir) ? {
-  url: String(b.access.url ?? ''), user: String(b.access.user ?? '').trim(), password: String(b.access.password ?? ''), dir: b.access.dir,
+const accessOf = (b) => (b?.access?.url ? {
+  url: String(b.access.url), user: String(b.access.user ?? '').trim(), password: String(b.access.password ?? ''),
 } : undefined);
 
 export default function (r, { cloud, backupDir }) {
@@ -33,7 +33,6 @@ export default function (r, { cloud, backupDir }) {
   r.put('/api/admin/cloud/passphrase', admin, ({ body }) => cloud.setPassphrase(body?.passphrase));
   r.post('/api/admin/cloud/unlock', admin, ({ body }) => cloud.unlock(body?.passphrase));
   r.put('/api/admin/cloud/webdav', admin, ({ body }) => cloud.configureWebdav(body ?? {}));
-  r.put('/api/admin/cloud/folder', admin, ({ body }) => cloud.configureFolder(body?.dir));
   r.post('/api/admin/cloud/run', admin, () => cloud.run({ strict: true }));
 
   r.post('/api/admin/cloud/list', adminOrNew, async ({ body }) => ({ items: await cloud.list(body?.source, accessOf(body)) }));
@@ -46,7 +45,7 @@ export default function (r, { cloud, backupDir }) {
     try {
       const info = restoreFrom(db, file, { safetyDir: backupDir });
       ensureDefaults(db);
-      cloud.adoptAfterRestore(body?.passphrase, body?.source === 'webdav' ? access : undefined);
+      cloud.adoptAfterRestore(body?.passphrase, access);
       return { ok: true, ...info };
     } finally {
       fs.rmSync(file, { force: true });

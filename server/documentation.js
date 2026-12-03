@@ -10,6 +10,7 @@ import { HttpError } from './util.js';
 
 export const DOCS = [
   { id: 'guide', src: 'docs/Guide-BCD.pdf', file: 'Guide d\'utilisation de BCD.pdf', type: 'application/pdf', replace: true },
+  { id: 'nuage', src: 'docs/Guide-Nuage-BCD.pdf', file: 'Guide du Nuage (sauvegarde en ligne).pdf', type: 'application/pdf', replace: true },
   { id: 'rgpd', src: 'docs/BCD-RGPD.pdf', file: 'Protection des données - BCD.pdf', type: 'application/pdf', replace: true },
   { id: 'rgpd-word', src: 'docs/BCD-RGPD.docx', file: 'Protection des données - BCD (à compléter).docx',
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', replace: false },

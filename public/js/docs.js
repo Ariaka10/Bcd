@@ -1,5 +1,5 @@
 /**
- * Aide et documents : guide d'utilisation, dossier RGPD (PDF à lire, Word à compléter), licence et crédits.
+ * Aide et documents : guide d'utilisation, guide du Nuage, dossier RGPD (PDF à lire, Word à compléter), licence et crédits.
  * Dans l'application Windows, « Ouvrir » lance le lecteur PDF ou le traitement de texte de l'ordinateur ;
  * en version web, le document s'ouvre dans un nouvel onglet.
  */
@@ -53,6 +53,16 @@ export async function renderDocsTab(box) {
         <p>Toutes les fonctions de BCD pas à pas, avec des captures d'écran : connexion, ajout des livres, prêts, libre-service,
           élèves et classes, sauvegardes, rentrée, et ce que chaque profil peut faire. À donner à une collègue qui découvre BCD.</p>
         <div class="row">${button(st, 'guide', '📄 Ouvrir le guide', { primary: true })}</div>
+      </div>
+    </div>
+    <div class="card doc-card">
+      <div class="doc-ico">☁️</div>
+      <div class="doc-body">
+        <h2>Guide du Nuage (sauvegarde en ligne)</h2>
+        <p>Pour la direction : brancher la sauvegarde en ligne sur le <b>Nuage d'apps.education.fr</b>, en 15 minutes.
+          Où trouver l'adresse WebDAV, comment créer un mot de passe d'application, la phrase secrète et la fiche de secours,
+          récupérer la BCD sur un nouvel ordinateur, et que faire en cas de message d'erreur.</p>
+        <div class="row">${button(st, 'nuage', '📄 Ouvrir le guide du Nuage', { primary: true })}</div>
       </div>
     </div>
     <div class="card doc-card">

@@ -52,7 +52,7 @@ export function renderSetup(app) {
       <button class="btn btn-primary btn-lg">Créer la BCD</button>
     </form>
     <div class="card" style="text-align:center"><p class="muted" style="margin-top:0">Nouvel ordinateur ? La BCD de l'école est sauvegardée
-      dans le Nuage, un dossier ou sur une clé :</p>
+      dans le Nuage d'apps.education.fr ou sur une clé USB :</p>
       <button class="btn" id="recover">♻️ Récupérer une BCD sauvegardée</button></div></div>`;
   $('#recover').onclick = () => openRestoreWizard({ fresh: true });
   $('#setup').onsubmit = async (e) => {

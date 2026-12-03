@@ -1,7 +1,7 @@
 {
   "name": "bcd",
   "productName": "BCD",
-  "version": "1.9.4",
+  "version": "1.9.5",
   "description": "Gestion de BCD (bibliothèque centre documentaire) pour l'école maternelle et élémentaire : catalogue, notices BnF par ISBN, prêts, élèves (import ONDE), thèmes, réservations, sauvegardes.",
   "author": "BCD",
   "type": "module",
@@ -37,6 +37,7 @@
       "package.json",
       "LICENSE",
       "docs/Guide-BCD.pdf",
+      "docs/Guide-Nuage-BCD.pdf",
       "docs/BCD-RGPD.pdf",
       "docs/BCD-RGPD.docx"
     ],

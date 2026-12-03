@@ -115,20 +115,36 @@ export function updateInfo() {
 export const updateProgress = () => progress;
 
 /** Téléchargement avec suivi de la progression. */
-async function download(url, expectedSize) {
+/**
+ * Téléchargement écrit directement dans `file`, morceau par morceau (l'installateur fait près de 100 Mo :
+ * il n'est jamais entièrement en mémoire). Renvoie la taille, l'empreinte SHA-256 et les premiers octets.
+ */
+async function download(url, file, expectedSize) {
   const res = await net.fetch(url, { headers: UA });
   if (!res.ok) throw new Error(`Téléchargement impossible (erreur ${res.status})`);
   const total = Number(res.headers.get('content-length')) || expectedSize || 0;
   progress = { ...progress, phase: 'download', received: 0, total };
-  const chunks = [];
-  const reader = res.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(Buffer.from(value));
-    progress.received += value.length;
+  const hash = crypto.createHash('sha256');
+  let head = Buffer.alloc(0);
+  let size = 0;
+  const fd = fs.openSync(file, 'w');
+  try {
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+      fs.writeSync(fd, chunk);
+      hash.update(chunk);
+      if (head.length < 2) head = Buffer.concat([head, chunk.subarray(0, 2)]);
+      size += chunk.length;
+      progress.received = size;
+    }
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
   }
-  return Buffer.concat(chunks);
+  return { size, sha256: hash.digest('hex'), head };
 }
 
 /**
@@ -191,11 +207,13 @@ export function installUpdate() {
 
 async function run(u, mode) {
   if (mode === 'installer') {
-    const buf = await download(u.installer_url, u.download_size);
-    if (buf.length < 1_000_000 || buf.subarray(0, 2).toString('latin1') !== 'MZ') throw new Error('Fichier téléchargé invalide');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcd-maj-'));
     const file = path.join(dir, `Installer-BCD-${u.version}.exe`);
-    fs.writeFileSync(file, buf);
+    const got = await download(u.installer_url, file, u.download_size);
+    if (got.size < 1_000_000 || got.head.subarray(0, 2).toString('latin1') !== 'MZ') {
+      fs.rmSync(dir, { recursive: true, force: true });
+      throw new Error('Fichier téléchargé invalide');
+    }
     progress = { ...progress, phase: 'restart' };
     // /S : installation silencieuse ; --force-run : relancer BCD une fois installé.
     spawn(file, ['/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
@@ -203,12 +221,16 @@ async function run(u, mode) {
     return;
   }
   // Version zip : seule la partie « application » change.
-  const buf = await download(u.patch.url, u.patch.size);
-  const sha = crypto.createHash('sha256').update(buf).digest('hex');
-  if (sha !== u.patch.sha256) throw new Error('Fichier téléchargé abîmé (empreinte différente) : réessayez');
+  const tmp = path.join(os.tmpdir(), `bcd-maj-${process.pid}.bin`);
+  const got = await download(u.patch.url, tmp, u.patch.size);
+  if (got.sha256 !== u.patch.sha256) {
+    fs.rmSync(tmp, { force: true });
+    throw new Error('Fichier téléchargé abîmé (empreinte différente) : réessayez');
+  }
   const resources = resourcesDir();
   // Nom sans « .asar » : Electron traite ces fichiers à part.
-  fs.writeFileSync(path.join(resources, 'app-maj.bin'), buf);
+  fs.copyFileSync(tmp, path.join(resources, 'app-maj.bin'));
+  fs.rmSync(tmp, { force: true });
   const script = path.join(os.tmpdir(), `bcd-maj-${process.pid}.cmd`);
   const launcher = path.join(os.tmpdir(), `bcd-maj-${process.pid}.vbs`);
   fs.writeFileSync(script, swapScript({ pid: process.pid, resources, exe: process.execPath, launcher }), 'utf8');

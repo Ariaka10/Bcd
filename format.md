@@ -24,7 +24,13 @@ vérifie et les restaure toujours.
 |---|---|---|
 | 0 | 4 | Signature ASCII `BCDL` (`42 43 44 4C`) |
 | 4 | 1 | Version du format : `0x01` |
-| 5 | reste | Base SQLite 3 compressée en **gzip** (RFC 1952, niveau 4) |
+| 5 | reste | Base SQLite 3 compressée en **gzip** (RFC 1952, niveau 4), voir ci-dessous |
+
+Depuis la version 1.9.6, la base est compressée **par morceaux de 4 Mo** : la partie gzip est une suite de « membres » gzip
+mis bout à bout, ce que prévoit la norme (RFC 1952, § 2.2). Tous les décompresseurs gzip standard (`gunzip`, le module
+`gzip` de Python, `zlib.gunzipSync` de Node.js…) les relisent d'un seul coup, comme un gzip ordinaire : rien ne change pour
+relire une sauvegarde. Les fichiers des versions précédentes (un seul membre) restent valides. L'intérêt : une sauvegarde
+utilise quelques dizaines de Mo de mémoire au plus, quelle que soit la taille de la base.
 
 - Pas de chiffrement : une sauvegarde locale doit rester lisible même si la phrase secrète de la sauvegarde en ligne est
   perdue. Protégez les clés USB comme les dossiers papier des élèves.

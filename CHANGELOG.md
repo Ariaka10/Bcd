@@ -2,6 +2,28 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.10.0] — 2026-12-03 · Couvertures rangées à part, sauvegardes 100 fois plus légères
+
+Les images des couvertures faisaient l'essentiel de chaque sauvegarde (environ 60 Mo pour 2 000 livres), recopiées à
+chaque fois alors qu'elles ne changent presque jamais.
+
+- **Réserve de couvertures** : les images sont rangées **une seule fois** dans le dossier `Couvertures`, à côté des
+  sauvegardes. Chaque sauvegarde n'ajoute que les nouvelles images. Mesuré pour 2 000 livres : une sauvegarde passe de
+  **59 Mo à 0,2 Mo** (plus les données : élèves, prêts…), et elle se fait trois fois plus vite.
+- **Chiffrée, lisible seulement par BCD** : AES-256-GCM, avec une clé tirée au hasard et gardée dans la base (donc dans
+  chaque sauvegarde). Sans une sauvegarde de cette BCD, les fichiers de la réserve sont illisibles ; une image modifiée ou
+  abîmée est repérée et ignorée.
+- **Clé USB** : la réserve y est recopiée (seulement les nouveaux fichiers). **Nuage** : envoyée dans
+  `BCD-sauvegardes/Couvertures`, seulement les nouveaux fichiers ; la copie chiffrée quotidienne ne pèse plus que
+  quelques centaines de Ko.
+- **Restauration** : les images sont reprises dans la réserve de l'ordinateur, puis de la clé USB, puis du Nuage. Si
+  aucune ne les a, tout le reste est restauré ; les couvertures venues d'Internet sont retéléchargées, seules les photos
+  faites à la main seraient perdues. « 🔍 Vérifier » indique avant si des images manquent.
+- **Ménage** : une image plus utilisée (livre supprimé, couverture changée) reste 6 mois dans la réserve, pour les
+  anciennes sauvegardes, puis disparaît ; les petits fichiers sont regroupés.
+- Les sauvegardes d'avant la 1.10, la sauvegarde avant une mise à jour et « Enregistrer une sauvegarde » (fichier à
+  télécharger) restent **complètes**, images comprises.
+
 ## [1.9.6] — 2026-12-03 · Moins de mémoire
 
 Mesuré avec une BCD de 2 000 livres et leurs couvertures.

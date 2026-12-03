@@ -215,6 +215,21 @@ CREATE INDEX IF NOT EXISTS covers_hash ON covers(hash);
 
 -- Images « pas de couverture » renvoyées par certains sites : jamais retenues.
 CREATE TABLE IF NOT EXISTS cover_rejects (hash TEXT PRIMARY KEY);
+
+-- Réserve de couvertures (1.10) : clé de chiffrement, tirée au hasard, et images retirées de la base
+-- (gardées 6 mois dans la réserve pour les anciennes sauvegardes). Voir cover-store.js.
+CREATE TABLE IF NOT EXISTS cover_key (id INTEGER PRIMARY KEY CHECK (id = 1), key BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS cover_history (hash TEXT PRIMARY KEY, gone_at TEXT NOT NULL);
+CREATE TRIGGER IF NOT EXISTS covers_gone AFTER DELETE ON covers WHEN OLD.hash IS NOT NULL
+BEGIN
+  INSERT INTO cover_history (hash, gone_at) VALUES (OLD.hash, datetime('now'))
+    ON CONFLICT(hash) DO UPDATE SET gone_at = excluded.gone_at;
+END;
+CREATE TRIGGER IF NOT EXISTS covers_replaced AFTER UPDATE OF hash ON covers WHEN OLD.hash IS NOT NULL AND OLD.hash IS NOT NEW.hash
+BEGIN
+  INSERT INTO cover_history (hash, gone_at) VALUES (OLD.hash, datetime('now'))
+    ON CONFLICT(hash) DO UPDATE SET gone_at = excluded.gone_at;
+END;
 `;
 
 export const DEFAULT_SETTINGS = {

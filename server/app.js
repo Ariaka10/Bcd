@@ -16,6 +16,7 @@ import diplomaRoutes from './routes/diploma.js';
 import labelRoutes from './routes/labels.js';
 import cloudRoutes from './routes/cloud.js';
 import { createCloudBackup } from './cloud-backup.js';
+import { STORE_FOLDER } from './cover-store.js';
 import docRoutes from './routes/docs.js';
 import { createDocs } from './documentation.js';
 
@@ -41,7 +42,8 @@ function loadUser(db, token) {
 export function createApp(db, { lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, autoCovers = false, coverPauseMs, secrets, cloudFetch, cloudAllowLocal, docs, onKiosk } = {}) {
   const router = new Router();
   const covers = createCoverService(db, { pauseMs: coverPauseMs ?? 1000 });
-  const cloud = createCloudBackup(db, { secrets, fetchImpl: cloudFetch, allowLocal: cloudAllowLocal });
+  // Avec un dossier de sauvegardes, les images des couvertures partent à part (réserve chiffrée « Couvertures »)
+  const cloud = createCloudBackup(db, { secrets, fetchImpl: cloudFetch, allowLocal: cloudAllowLocal, coverStore: backupDir ? path.join(backupDir, STORE_FOLDER) : null });
   const documentation = createDocs({ sourceDir: ROOT_DIR, ...docs });
   const deps = { docs: documentation, lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, covers, autoCovers, cloud, onKiosk };
   authRoutes(router, deps);

@@ -3,7 +3,7 @@
  * (y compris sur un ordinateur neuf, depuis l'écran de bienvenue).
  */
 import { api } from './api.js';
-import { esc, toast, fmtDate, modal, confirmBox, printSheets, $, $$ } from './ui.js';
+import { esc, toast, fmtDate, modal, confirmBox, printSheets, restoredCoversText, $, $$ } from './ui.js';
 import { state } from './state.js';
 
 const when = (d) => (d ? `${fmtDate(d)} à ${new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'jamais');
@@ -407,7 +407,7 @@ export function openRestoreWizard({ saved = null, fresh = false } = {}) {
 
   const done = (r) => {
     dlg.close();
-    alert(`Restauration terminée : ${r.documents} documents, ${r.users} usagers.\nConnectez-vous avec les comptes de la BCD sauvegardée.`);
+    alert(`Restauration terminée : ${r.documents} documents, ${r.users} usagers.${restoredCoversText(r.covers)}\nConnectez-vous avec les comptes de la BCD sauvegardée.`);
     location.hash = '#/connexion';
     location.reload();
   };

@@ -243,3 +243,24 @@ export async function printPreview() {
   dlg.querySelector('#do-print-2').onclick = go;
   return dlg;
 }
+
+/**
+ * Couvertures après une restauration (sauvegarde 1.10, images rangées à part) : phrase à ajouter au message, ou ''.
+ * c = { light, restored, refetch, lost }
+ */
+export function restoredCoversText(c) {
+  if (!c?.light) return '';
+  let s = `\nCouvertures : ${plural(c.restored, 'image reprise', 'images reprises')} dans la réserve « Couvertures ».`;
+  if (c.refetch) s += `\n${plural(c.refetch, 'couverture introuvable', 'couvertures introuvables')} : BCD les retéléchargera depuis Internet.`;
+  if (c.lost) s += `\n${plural(c.lost, 'photo de couverture perdue', 'photos de couverture perdues')} (réserve indisponible : branchez la clé USB de sauvegarde avant de restaurer).`;
+  return s;
+}
+
+/** Couvertures d'une sauvegarde vérifiée (c = { total, light, missing }) : paragraphe HTML, ou ''. */
+export function checkedCoversHtml(c) {
+  if (!c?.light) return '';
+  if (!c.missing) return `<p class="small">🖼️ Les images des couvertures sont bien dans la réserve « Couvertures ».</p>`;
+  return `<p class="small">⚠️ ${plural(c.missing, 'image', 'images')} de couverture sur ${c.light} ne ${c.missing > 1 ? 'sont' : 'est'} pas dans les réserves
+    disponibles (dossier des sauvegardes, clé USB). À la restauration, BCD les cherchera dans le Nuage s'il est configuré,
+    sinon les retéléchargera depuis Internet ; les photos faites à la main seraient perdues.</p>`;
+}

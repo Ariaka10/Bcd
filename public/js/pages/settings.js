@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { esc, toast, formData, confirmBox, fmtDate, modal, $, $$ } from '../ui.js';
+import { esc, toast, formData, confirmBox, fmtDate, modal, restoredCoversText, checkedCoversHtml, $, $$ } from '../ui.js';
 import { state, navigate } from '../state.js';
 import { runUpdate } from '../update.js';
 import { renderCloudCard } from '../cloud.js';
@@ -260,6 +260,7 @@ function showCheck(r, where) {
     <div class="table-wrap"><table data-no-tools><thead><tr><th></th><th class="num">Dans la sauvegarde</th><th class="num">Aujourd'hui</th></tr></thead>
       <tbody>${rows.map(([label, k]) => `<tr><td>${label}</td><td class="num"><b>${r.contents[k] ?? '—'}</b></td>
         <td class="num muted">${r.current?.[k] ?? '—'}</td></tr>`).join('')}</tbody></table></div>
+    ${checkedCoversHtml(r.covers)}
     <p class="small muted">Les écarts sont normaux s'il y a eu des changements depuis cette sauvegarde. Rien n'a été modifié.</p>
     <div class="actions"><button class="btn btn-primary" data-close>OK</button></div>`);
 }
@@ -276,7 +277,7 @@ function askPassphrase() {
 }
 
 function restored(r) {
-  alert(`Restauration terminée : ${r.documents} documents, ${r.users} usagers.\nVeuillez vous reconnecter.`);
+  alert(`Restauration terminée : ${r.documents} documents, ${r.users} usagers.${restoredCoversText(r.covers)}\nVeuillez vous reconnecter.`);
   location.hash = '#/connexion';
   location.reload();
 }

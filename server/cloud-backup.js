@@ -470,7 +470,8 @@ export function createCloudBackup(db, { secrets = memorySecrets(), fetchImpl = (
             const c = dav();
             if (!c) throw new HttpError(400, 'Mot de passe d\'application à saisir sur cet ordinateur', 'cloud_auth');
             await c.ensureFolder();
-            await c.put(name, fs.readFileSync(enc));
+            // Envoyé depuis le fichier, sans le charger en mémoire
+            await c.put(name, await fs.openAsBlob(enc));
             const all = await c.list();
             if (!all.some((f) => f.name === name)) throw new HttpError(400, 'Le fichier envoyé n\'apparaît pas dans le Nuage');
             const old = toPrune(all, keepDays(), now());

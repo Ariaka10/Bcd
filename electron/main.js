@@ -21,6 +21,11 @@ import { checkForUpdate, updateInfo, installUpdate, updateProgress } from './upd
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SMOKE_TEST = process.env.BCD_SMOKE_TEST; // chemin d'un fichier de résultat : test automatique
 
+// Sans accélération graphique : 60 à 80 Mo de mémoire en moins (pas de processus GPU complet), et pas de fenêtre
+// noire avec les pilotes graphiques anciens des PC d'école. L'interface de BCD n'a pas d'animation lourde.
+// BCD_GPU=1 la réactive.
+if (process.env.BCD_GPU !== '1') app.disableHardwareAcceleration();
+
 let db;
 let server;
 let usb;

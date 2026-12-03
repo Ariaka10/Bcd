@@ -53,7 +53,7 @@ async function fakeNuage(url, opts = {}) {
     return new Response(`<d:multistatus xmlns:d="DAV:"><d:response><d:href>${encodeURI(p)}</d:href></d:response>${items.join('')}</d:multistatus>`, { status: 207 });
   }
   if (m === 'PUT') {
-    files.set(p, { data: Buffer.from(opts.body), date: new Date() });
+    files.set(p, { data: Buffer.from(await new Response(opts.body).arrayBuffer()), date: new Date() });
     return new Response('', { status: 201 });
   }
   if (m === 'GET') {

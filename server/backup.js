@@ -33,16 +33,33 @@ export function fileKind(file) {
   return null;
 }
 
-/** Base SQLite → fichier .bcdl (écrit d'un coup, sans jamais laisser un fichier à moitié écrit). */
+/** Taille des morceaux compressés : la mémoire utilisée par une sauvegarde ne dépend plus de la taille de la base. */
+export const PACK_CHUNK = 4 * 1024 * 1024;
+
+/**
+ * Base SQLite → fichier .bcdl, sans jamais laisser un fichier à moitié écrit.
+ * La base est lue et compressée par morceaux de 4 Mo : chaque morceau donne un « membre » gzip, mis bout à bout.
+ * C'est du gzip standard (RFC 1952) : tout décompresseur gzip relit l'ensemble d'un coup.
+ */
 export function packFile(sqliteFile, dest) {
-  const gz = zlib.gzipSync(fs.readFileSync(sqliteFile), { level: 4 });
-  // Écrit puis forcé sur le disque (fsync) avant d'être renommé : une coupure de courant ne laisse pas un .bcdl vide.
+  const input = fs.openSync(sqliteFile, 'r');
   const fd = fs.openSync(dest + '.part', 'w');
   try {
-    fs.writeSync(fd, Buffer.concat([BCDL, Buffer.from([BCDL_VERSION]), gz]));
+    fs.writeSync(fd, Buffer.concat([BCDL, Buffer.from([BCDL_VERSION])]));
+    const buf = Buffer.allocUnsafe(PACK_CHUNK);
+    let total = 0;
+    for (;;) {
+      const n = fs.readSync(input, buf, 0, PACK_CHUNK, null);
+      if (!n) break;
+      fs.writeSync(fd, zlib.gzipSync(buf.subarray(0, n), { level: 4 }));
+      total += n;
+    }
+    if (!total) fs.writeSync(fd, zlib.gzipSync(Buffer.alloc(0)));
+    // Forcé sur le disque (fsync) avant d'être renommé : une coupure de courant ne laisse pas un .bcdl vide.
     fs.fsyncSync(fd);
   } finally {
     fs.closeSync(fd);
+    fs.closeSync(input);
   }
   fs.renameSync(dest + '.part', dest);
   return dest;

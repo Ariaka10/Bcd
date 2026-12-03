@@ -2,6 +2,22 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.9.6] — 2026-12-03 · Moins de mémoire
+
+Mesuré avec une BCD de 2 000 livres et leurs couvertures.
+
+- **Sauvegardes** (fermeture, toutes les 30 minutes, manuelles, avant une mise à jour) : la base est compressée par
+  morceaux de 4 Mo au lieu d'être chargée en entier. Pour une base de 150 Mo, une sauvegarde demandait **462 Mo** de
+  mémoire en plus ; elle en demande maintenant **34 Mo**, quelle que soit la taille de la base. Le format `.bcdl` reste du
+  gzip standard (voir `format.md`) : les anciennes sauvegardes se relisent comme avant.
+- **Accélération graphique désactivée** : 60 à 80 Mo de moins, et plus de risque de fenêtre noire avec les pilotes
+  graphiques anciens des PC d'école. `BCD_GPU=1` la réactive si besoin.
+- **Sauvegarde en ligne** : la copie chiffrée est envoyée au Nuage directement depuis le fichier, sans être chargée en mémoire.
+- **Mises à jour** : l'installateur (près de 100 Mo) est écrit sur le disque au fil du téléchargement, au lieu d'être gardé
+  deux fois en mémoire.
+- Au total, au repos : environ 440 Mo au lieu de 530 Mo pour l'ensemble des processus de BCD (mesure sous Linux ;
+  Windows compte un peu différemment, mais le gain est du même ordre).
+
 ## [1.9.5] — 2026-12-03 · Sauvegarde en ligne : le Nuage d'apps.education.fr uniquement
 
 ### Sauvegarde en ligne

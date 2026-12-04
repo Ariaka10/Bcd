@@ -147,6 +147,8 @@ test('Sauvegarde en ligne : phrase, Nuage, envoi et rotation', async () => {
   const sent = [...files.keys()].filter((f) => f.endsWith('.bcdx'));
   assert.equal(sent.length, 1);
   assert.equal(files.get(sent[0]).data.includes(Buffer.from('Gruffalo')), false, 'envoyé chiffré');
+  // Retirée : le nom d'une copie est à la seconde près, le compte qui suit ne doit pas dépendre de la durée de l'envoi
+  files.delete(sent[0]);
 
   // Anciennes copies : une copie par jour pour les 10 derniers jours d'utilisation ; par défaut BCD DEMANDE avant de supprimer
   assert.equal(r.data.keep_days, KEEP_DEFAULT);

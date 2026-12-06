@@ -1,5 +1,5 @@
 /**
- * Import d'un catalogue existant (export Hibouthèque, BCDI, PMB, tableur…) au format CSV ou XML « plat ».
+ * Import d'un catalogue existant (export Hibouthèque, tableur…) au format CSV ou XML « plat ».
  * Les colonnes sont reconnues automatiquement d'après leur en-tête ; l'utilisateur peut corriger
  * l'association avant l'import. Une ligne = un exemplaire : les lignes du même livre (même ISBN,
  * ou même titre + auteur) sont regroupées en un seul document avec plusieurs exemplaires.

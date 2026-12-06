@@ -304,7 +304,7 @@ export default function (r, deps) {
     return { ok: true };
   });
 
-  /* ----- Import d'un catalogue existant (Hibouthèque, BCDI, PMB, tableur…) ----- */
+  /* ----- Import d'un catalogue existant (Hibouthèque, tableur…) ----- */
 
   r.post('/api/catalog-import/analyze', admin, ({ body }) => {
     const table = readTable(body.text);

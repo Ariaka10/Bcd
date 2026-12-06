@@ -2,6 +2,12 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.10.1] — 2026-12-06 · Import : mentions corrigées
+
+- **Import d'un catalogue existant** : BCDI et PMB ne sont plus cités. Aucun réglage n'est prévu pour leurs exports ;
+  l'import reste fait pour Hibouthèque et pour tout tableau CSV ou XML (Excel, LibreOffice…). Textes corrigés dans
+  l'application, le README et le guide d'utilisation.
+
 ## [1.10.0] — 2026-12-03 · Couvertures rangées à part, sauvegardes 100 fois plus légères
 
 Les images des couvertures faisaient l'essentiel de chaque sauvegarde (environ 60 Mo pour 2 000 livres), recopiées à

@@ -2,8 +2,19 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
-## [1.10.1] — 2026-12-06 · Import : mentions corrigées
+## [1.10.1] — 2026-12-06 · Retouches de l'interface
 
+- **Taille des sauvegardes** : affichée en Ko sous 1 Mo (« 85 Ko ») ; depuis la 1.10.0, les sauvegardes légères
+  s'affichaient « 0,0 Mo », comme si elles étaient vides.
+- **Espace élève** : le bouton 🔊 est à côté du titre, il ne cache plus la fin du titre imprimé sur la couverture ; les
+  cases de thèmes sont centrées.
+- **Fiche d'un livre** : le bouton **Supprimer** n'est plus collé à **Modifier** ; il est rangé en bas de la fiche
+  (« Supprimer ce livre du catalogue »), toujours avec une confirmation.
+- **Accueil** : « Prêts par classe » et « Fonds par type » l'un sous l'autre (plus de grand vide) ; les dernières
+  acquisitions en une rangée de couvertures au lieu d'une longue colonne.
+- **Petits écrans** (1024 px de large, ou écran 1280 px zoomé à 125 %) : le menu du haut tient sur une ligne
+  (pictogrammes masqués, nom d'école long abrégé avec « … ») ; « Paramètres » sortait de l'écran. Vérifié sur toutes les
+  pages en 1366 et 1024 px de large : plus aucun débordement.
 - **Import d'un catalogue existant** : BCDI et PMB ne sont plus cités. Aucun réglage n'est prévu pour leurs exports ;
   l'import reste fait pour Hibouthèque et pour tout tableau CSV ou XML (Excel, LibreOffice…). Textes corrigés dans
   l'application, le README et le guide d'utilisation.

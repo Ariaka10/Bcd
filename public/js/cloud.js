@@ -3,12 +3,12 @@
  * (y compris sur un ordinateur neuf, depuis l'écran de bienvenue).
  */
 import { api } from './api.js';
-import { esc, toast, fmtDate, modal, confirmBox, printSheets, restoredCoversText, $, $$ } from './ui.js';
+import { esc, toast, fmtDate, fmtSize, modal, confirmBox, printSheets, restoredCoversText, $, $$ } from './ui.js';
 import { state } from './state.js';
 
 const when = (d) => (d ? `${fmtDate(d)} à ${new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'jamais');
 const host = (url) => { try { return new URL(url).host; } catch { return url; } };
-const mo = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} Ko` : `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`);
+const mo = fmtSize;
 const WARN = 'Toutes les données actuelles seront remplacées par celles de la sauvegarde. Une copie de sécurité de l\'état actuel est faite avant.';
 
 const HELP = `<details class="cloud-help"><summary>Où trouver ces informations dans le Nuage ?</summary>

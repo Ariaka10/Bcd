@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { esc, toast, formData, confirmBox, fmtDate, modal, restoredCoversText, checkedCoversHtml, $, $$ } from '../ui.js';
+import { esc, toast, formData, confirmBox, fmtDate, fmtSize, modal, restoredCoversText, checkedCoversHtml, $, $$ } from '../ui.js';
 import { state, navigate } from '../state.js';
 import { runUpdate } from '../update.js';
 import { renderCloudCard } from '../cloud.js';
@@ -303,7 +303,7 @@ async function renderBackups() {
         Dossier : <code>${esc(dir)}</code></p>
       ${items.length ? `<div class="table-wrap"><table ${backupsExpanded ? '' : 'data-no-tools'}><thead><tr><th>Date</th><th>Type</th><th class="num">Taille</th><th></th></tr></thead>
         <tbody>${items.slice(0, backupsExpanded ? items.length : 1).map((b) => `<tr><td>${fmtDate(b.date)} ${new Date(b.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</td>
-          <td>${esc(b.kind)}</td><td class="num">${(b.size / 1024 / 1024).toFixed(1).replace('.', ',')} Mo</td>
+          <td>${esc(b.kind)}</td><td class="num">${fmtSize(b.size)}</td>
           <td class="num"><div class="row-actions"><button class="btn btn-sm check" data-name="${esc(b.name)}">🔍 Vérifier</button>
             <button class="btn btn-sm restore" data-name="${esc(b.name)}">↩️ Restaurer</button></div></td></tr>`).join('')}</tbody></table></div>
         ${items.length > 1 ? `<button class="btn btn-sm btn-ghost" id="backups-more">${backupsExpanded ? '▲ Voir moins'

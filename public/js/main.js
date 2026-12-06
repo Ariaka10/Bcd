@@ -85,6 +85,7 @@ function renderNav() {
   const u = state.user;
   document.body.dataset.role = u?.role ?? 'anon';
   $('#school-name').textContent = state.info?.school_name ?? 'BCD';
+  $('#school-name').title = $('#school-name').textContent;
   if (!u) { nav.innerHTML = ''; $('#user-box').innerHTML = ''; return; }
   let current = '#' + (location.hash.slice(1).split('?')[0] || '/');
   if (['#/inventaire', '#/themes', '#/desherbage', '#/import-livres'].includes(current)) current = '#/catalogue';

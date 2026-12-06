@@ -4,6 +4,11 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
 
 ## [1.10.1] — 2026-12-06 · Retouches de l'interface
 
+- **Onglet Sauvegardes repensé** : un seul gros bouton, « Sauvegarder maintenant » ; trois cases d'état (cet ordinateur,
+  clé USB, Nuage), vertes quand tout va bien, orange quand il y a une chose à faire, avec le lien pour la faire ; une phrase
+  qui résume (« Les données de la BCD sont à l'abri ») ; « Restaurer » devient « Revenir à cette sauvegarde » ; les actions
+  rares (exporter une copie, restaurer depuis un fichier) sous le tableau ; les explications repliées dans « Comment ça
+  marche ? ».
 - **Taille des sauvegardes** : affichée en Ko sous 1 Mo (« 85 Ko ») ; depuis la 1.10.0, les sauvegardes légères
   s'affichaient « 0,0 Mo », comme si elles étaient vides.
 - **Espace élève** : le bouton 🔊 est à côté du titre, il ne cache plus la fin du titre imprimé sur la couverture ; les

@@ -781,3 +781,19 @@ input.guessed { background: var(--primary-soft); }
 .doc-ico { font-size: 2.2rem; line-height: 1; }
 .doc-body h2 { margin: 0 0 .35rem; }
 .doc-body p { margin: 0 0 .6rem; }
+
+/* Paramètres → Sauvegardes : état des trois copies (ordinateur, clé USB, Nuage) */
+.backup-headline { font-size: 1.15rem; font-weight: 700; margin: .8rem 0 .4rem; }
+.backup-status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin: .4rem 0 1rem; }
+.backup-tile { display: flex; flex-direction: column; gap: .15rem; border: 2px solid var(--line); border-radius: 12px; padding: .7rem .9rem; background: var(--surface); }
+.backup-tile b { font-size: 1.05rem; }
+.backup-tile .small { color: var(--muted); }
+.backup-tile.ok { border-color: #9cc9b0; background: #eef7f1; }
+.backup-tile.warn { border-color: #e6c27a; background: #fdf6e6; }
+.backup-tile.off { color: var(--muted); }
+.backup-more-row { margin-top: .6rem; }
+.backup-help { margin-top: .8rem; }
+.backup-help summary { cursor: pointer; color: var(--muted); }
+@media (max-width: 860px) { .backup-status { grid-template-columns: 1fr; } }
+@media (forced-colors: active) { .backup-tile.ok, .backup-tile.warn { border-color: CanvasText; } }
+html.high-contrast .backup-tile.ok, html.high-contrast .backup-tile.warn { background: var(--surface); }

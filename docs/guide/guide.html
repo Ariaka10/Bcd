@@ -624,6 +624,10 @@
 
 <h2>Sur l'ordinateur (automatique)</h2>
 <figure class="mid"><img src="img/parametres-sauvegardes.jpg" alt="Sauvegardes"><figcaption>Paramètres → Sauvegardes</figcaption></figure>
+<p>En haut de l'onglet, <b>trois cases</b> disent d'un coup d'œil où en sont les copies : <b>cet ordinateur</b>, la
+  <b>clé USB</b> et le <b>Nuage</b>. Vert : tout va bien. Orange : une chose à faire, avec le lien pour la faire
+  (brancher la clé, retaper la phrase secrète…). La phrase au-dessus résume : « Les données de la BCD sont à l'abri », ou ce
+  qu'il reste à faire.</p>
 <ul>
   <li>Chaque modification est enregistrée immédiatement : une coupure de courant ne fait pas perdre la journée.</li>
   <li>Une sauvegarde <b>toutes les 30 minutes</b> pendant l'utilisation (s'il y a eu des changements) et <b>à chaque fermeture</b>.</li>
@@ -632,10 +636,15 @@
     <i>3 - Manuelles</i>, <i>4 - Avant une mise à jour</i>, <i>5 - Avant une restauration</i>. Chaque fichier <i>.bcdl</i> porte la date
     et l'heure de la sauvegarde ; un fichier <i>LISEZ-MOI</i> explique lequel choisir.</li>
   <li>Les images des couvertures sont rangées <b>une seule fois</b> dans le dossier <i>Couvertures</i>, chiffré et lisible
-    seulement par BCD, au lieu d'être recopiées dans chaque sauvegarde : une sauvegarde ne pèse que quelques Mo.
+    seulement par BCD, au lieu d'être recopiées dans chaque sauvegarde : une sauvegarde pèse souvent moins d'un Mo.
     <b>Ne supprimez pas ce dossier</b> ; il est recopié sur la clé USB et, si elle est activée, dans le Nuage.</li>
-  <li>Le tableau montre la plus récente ; <b>Voir plus</b> montre les autres. <span class="btn">🔍 Vérifier</span> relit une
-    sauvegarde sans rien changer et montre ce qu'elle contient ; <span class="btn">↩️ Restaurer</span> revient à cet état.</li>
+  <li>Le tableau montre les deux plus récentes ; <b>Voir les autres</b> montre le reste. <span class="btn">🔍 Vérifier</span> relit une
+    sauvegarde sans rien changer et montre ce qu'elle contient ; <span class="btn">↩️ Revenir à cette sauvegarde</span>
+    remet la BCD dans cet état (une copie de l'état actuel est faite avant).</li>
+  <li><span class="btn">💾 Sauvegarder maintenant</span> en fait une tout de suite (avant un gros changement, par exemple).
+    Sous le tableau, <span class="btn">📤 Exporter une copie (fichier)…</span> enregistre un fichier complet où vous voulez, et
+    <span class="btn">📂 Restaurer depuis un fichier…</span> reprend une sauvegarde venue d'ailleurs (clé USB, autre ordinateur).
+    Le détail du fonctionnement est replié dans <b>Comment ça marche ?</b></li>
 </ul>
 
 <h2>Sur une clé USB (fortement conseillé)</h2>

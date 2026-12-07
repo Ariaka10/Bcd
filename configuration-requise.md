@@ -25,6 +25,17 @@ Ce qu'il faut pour faire tourner **BCD** sur le PC de la bibliothèque.
     passe bien sur ce PC.
   - **Windows 10** : BCD y fonctionne, mais Microsoft ne publie plus de mises à jour de sécurité gratuites depuis
     octobre 2025. Windows 11 reste préférable quand c'est possible.
+- **Windows 10 ou 11 en 32 bits : pas pris en charge.** Electron ne fabrique plus de version 32 bits pour Windows.
+  - **Le symptôme** : « Cette application ne peut pas s'exécuter sur votre PC. Pour trouver une version pour votre PC,
+    contactez l'éditeur du logiciel. » Depuis la 1.10.2, l'installateur le dit dès le départ, avec la marche à suivre.
+  - **Pour vérifier** : *Paramètres → Système → Informations système → Type du système*.
+    - « Système d'exploitation 64 bits, processeur x64 » : tout va bien.
+    - « Système d'exploitation **32 bits**, processeur **x64** » : le cas le plus courant sur un PC un peu ancien. Le
+      processeur sait faire du 64 bits ; il suffit de **réinstaller Windows 10 en 64 bits** (outil de création de
+      support de Microsoft, sur une clé USB). La même licence fonctionne, mais la réinstallation efface le disque :
+      sauvegardez d'abord ce qui doit l'être.
+    - « Système d'exploitation 32 bits, processeur **x86** » : le processeur ne sait pas faire de 64 bits. BCD ne
+      pourra pas fonctionner sur ce PC.
 - **Windows 10 en mode S, Windows sur processeur ARM** : non testés.
 - **macOS, Linux** : pas d'application prête à installer. Un développeur peut lancer BCD depuis les sources (voir la partie
   « Pour les développeurs » du [README](README.md)).

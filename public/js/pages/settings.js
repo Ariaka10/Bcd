@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { esc, toast, formData, confirmBox, fmtDate, fmtSize, modal, restoredCoversText, checkedCoversHtml, $, $$ } from '../ui.js';
+import { esc, toast, formData, confirmBox, fmtDate, fmtSize, modal, restoredCoversText, checkedCoversHtml, avatarPickerHtml, $, $$ } from '../ui.js';
 import { state, navigate } from '../state.js';
 import { runUpdate } from '../update.js';
 import { renderCloudCard } from '../cloud.js';
@@ -115,10 +115,11 @@ function bindCatalogue() {
 
 async function renderAccount(app) {
   const u = state.user;
-  const { avatars } = await api.get('/meta/avatars');
+  const meta = await api.get('/meta/avatars');
   app.innerHTML = `<div class="page-head"><h1>Mon compte</h1></div>
     <div class="card"><h2 style="margin-top:0">${u.role === 'eleve' ? 'Choisis ton avatar' : 'Mon avatar'}</h2>
-      <div class="avatar-grid" id="avatars">${avatars.map((a) => `<button type="button" data-a="${a}" class="${a === u.avatar ? 'selected' : ''}">${a}</button>`).join('')}</div></div>
+      ${u.role === 'eleve' && meta.taken?.length ? '<p class="muted small" style="margin-top:0">Les avatars grisés sont déjà pris par un camarade de ta classe.</p>' : ''}
+      <div id="avatars">${avatarPickerHtml(meta, u.avatar, { taken: meta.taken ?? [], lockTaken: u.role === 'eleve' })}</div></div>
     ${u.role !== 'eleve' ? `<form class="card grid" id="pwd" style="max-width:460px">
       <h2 style="margin-top:0">${u.has_password ? '🔒 Mot de passe' : '🔓 Pas de mot de passe'}</h2>
       ${u.has_password ? '' : '<p class="muted" style="margin:0">Votre carte ouvre votre compte d\'un simple clic. Vous pouvez la protéger par un mot de passe.</p>'}

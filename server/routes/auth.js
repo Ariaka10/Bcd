@@ -1,4 +1,4 @@
-import { HttpError, hashPassword, verifyPassword, randomToken, AVATARS, CODE_SYMBOLS } from '../util.js';
+import { HttpError, hashPassword, verifyPassword, randomToken, AVATARS, CODE_SYMBOLS, classAvatars } from '../util.js';
 import { getSettings } from '../db.js';
 import { SESSION_COOKIE, anyUser } from '../guards.js';
 
@@ -125,6 +125,9 @@ export default function (r) {
 
   r.put('/api/me/avatar', anyUser, ({ db, user, body }) => {
     if (!AVATARS.includes(body.avatar)) throw new HttpError(400, 'Avatar inconnu');
+    if (user.role === 'eleve' && body.avatar !== user.avatar && classAvatars(db, user.class_id, user.id).includes(body.avatar)) {
+      throw new HttpError(409, 'Cet avatar est déjà pris par un camarade de ta classe');
+    }
     db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(body.avatar, user.id);
     return { ok: true };
   });

@@ -82,6 +82,11 @@ img { max-width: 100%; }
 .btn-danger-soft:hover { background: var(--danger); border-color: var(--danger); color: #fff; }
 .danger-zone { display: flex; justify-content: flex-end; margin-top: 1.5rem; }
 .btn-sm { padding: .25rem .55rem; font-size: .85rem; }
+/* « Retour » : toujours bien visible (on l'utilise sans cesse), sans rivaliser avec le bouton principal de la page. */
+.btn-back { border: 2px solid var(--primary); color: var(--primary); background: var(--surface); font-weight: 700;
+  padding: .5rem 1rem .5rem .8rem; box-shadow: var(--shadow); }
+.btn-back:hover, .btn-back:focus-visible { background: var(--primary); color: var(--primary-ink); }
+.btn-back .arrow { font-size: 1.2em; line-height: 1; }
 .btn-lg { padding: .8rem 1.3rem; font-size: 1.1rem; }
 .icon-btn { border: 0; background: transparent; font-size: 1.1rem; cursor: pointer; padding: .3rem .5rem; border-radius: 6px; }
 .icon-btn:hover { background: var(--surface-2); }
@@ -218,6 +223,11 @@ td.num, th.num { text-align: right; }
 .avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: .4rem; }
 .avatar-grid button { font-size: 1.8rem; padding: .3rem; border: 2px solid transparent; border-radius: 10px; background: var(--surface-2); cursor: pointer; }
 .avatar-grid button.selected { border-color: var(--primary); background: var(--primary-soft); }
+.avatar-grid button.taken { opacity: .35; filter: grayscale(.6); }
+.avatar-grid button.taken:disabled { cursor: not-allowed; }
+.avatar-group { margin: .7rem 0 .3rem; font-weight: 600; font-size: .9rem; color: var(--muted); }
+.avatar-picker { max-height: 22rem; overflow-y: auto; padding-right: .3rem; }
+.avatar-picker > .avatar-group:first-child { margin-top: 0; }
 .symbols { display: grid; grid-template-columns: repeat(6, 1fr); gap: .5rem; }
 .symbols button { font-size: 2rem; padding: .6rem; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); cursor: pointer; }
 .symbols button:active { transform: scale(.94); }
@@ -560,7 +570,10 @@ html.high-contrast .badge { outline: 1px solid rgba(0, 0, 0, .35); }
 .meta-list dd a:hover { text-decoration: underline; }
 .kw-link { display: inline-block; padding: .05rem .55rem; margin: 0 .3rem .3rem 0; border-radius: 999px; background: var(--primary-soft);
   font-size: .9rem; }
-.doc-nav { display: inline-flex; align-items: center; gap: .4rem; margin-left: .5rem; color: var(--muted); }
+.doc-nav { display: inline-flex; align-items: center; gap: .5rem; margin-left: .8rem; color: var(--text); font-size: 1.05rem; }
+.doc-nav .btn { border: 2px solid var(--primary); color: var(--primary); font-size: 1.1rem; min-width: 2.6rem; height: 2.5rem; padding: 0 .6rem; box-shadow: var(--shadow); }
+.doc-nav .btn:not(:disabled):hover { background: var(--primary); color: var(--primary-ink); }
+.doc-nav .btn:disabled { border-color: var(--line); color: var(--muted); box-shadow: none; }
 .doc-nav b { color: var(--text); }
 
 /* Suggestions pendant la saisie (auteurs, éditeurs, collections) */

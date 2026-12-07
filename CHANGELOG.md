@@ -2,6 +2,25 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.10.2] — 2026-12-07 · Premiers retours du terrain
+
+- **Bouton « Retour » bien visible** : bordure et texte verts, flèche épaisse, sur toutes les pages (fiche d'un livre,
+  d'un élève, listes, étiquettes, diplôme, connexion, libre-service). Sur la fiche d'un livre, les flèches ◀ ▶ sont plus
+  grandes et indiquent « Livre 3 sur 28 ».
+- **Avatars : 135 au lieu de 40**, rangés par familles : animaux (60), monstres et espace, véhicules, nature, fruits et
+  gourmandises, jeux et musique. Seulement des pictogrammes que Windows 10 affiche, sans visage ni personnage, et aucun
+  pictogramme du code secret.
+- **Plus de doublons d'avatar dans une classe** : à la création d'un élève et à l'import ONDE, l'avatar est tiré parmi
+  ceux encore libres dans sa classe (les élèves se reconnaissent à leur avatar sur l'écran de connexion et au comptoir).
+  Dans la fiche d'un élève, les avatars déjà pris dans la classe sont grisés, avec le prénom au survol ; un élève qui
+  change son avatar ne peut pas prendre celui d'un camarade.
+- **Windows 32 bits** : l'installateur s'arrête tout de suite avec un message clair et la marche à suivre, au lieu de
+  laisser Windows afficher « Cette application ne peut pas s'exécuter sur votre PC » au premier lancement. BCD n'existe
+  qu'en 64 bits : Electron ne fabrique plus de version 32 bits pour Windows.
+- **Configuration requise** écrite noir sur blanc : nouveau fichier `configuration-requise.md` (Windows 10 ou 11 64 bits,
+  pas Windows 7, 8 ni 8.1, ni les Windows 32 bits ; matériel, écran, périphériques, droits, adresses Internet à autoriser), rappelée dans le README
+  et dans le guide d'utilisation.
+
 ## [1.10.1] — 2026-12-06 · Retouches de l'interface
 
 - **Onglet Sauvegardes repensé** : un seul gros bouton, « Sauvegarder maintenant » ; trois cases d'état (cet ordinateur,
@@ -20,9 +39,6 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
 - **Petits écrans** (1024 px de large, ou écran 1280 px zoomé à 125 %) : le menu du haut tient sur une ligne
   (pictogrammes masqués, nom d'école long abrégé avec « … ») ; « Paramètres » sortait de l'écran. Vérifié sur toutes les
   pages en 1366 et 1024 px de large : plus aucun débordement.
-- **Configuration requise** écrite noir sur blanc : nouveau fichier `configuration-requise.md` (Windows 10 ou 11 64 bits,
-  pas Windows 7, 8 ni 8.1 ; matériel, écran, périphériques, droits, adresses Internet à autoriser), rappelée dans le README
-  et dans le guide d'utilisation.
 - **Import d'un catalogue existant** : BCDI et PMB ne sont plus cités. Aucun réglage n'est prévu pour leurs exports ;
   l'import reste fait pour Hibouthèque et pour tout tableau CSV ou XML (Excel, LibreOffice…). Textes corrigés dans
   l'application, le README et le guide d'utilisation.

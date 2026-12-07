@@ -93,7 +93,7 @@ async function adult() {
       <span class="avatar">${esc(a.avatar ?? '🙂')}</span><span>${esc(a.first_name)} ${esc(a.initial)}.</span>
       <span class="small muted">${a.role === 'admin' ? '🔑 Administrateur' : a.role === 'catalogueur' ? `${a.needs_password ? '🔒' : '📚'} Ajout de livres`
         : a.needs_password ? '🔒 Enseignant·e' : 'Enseignant·e'}</span></button>`).join('')}</div>
-    <div class="actions" style="justify-content:center"><button class="btn btn-ghost" id="back">← Retour</button>
+    <div class="actions" style="justify-content:center"><button class="btn btn-back" id="back"><span class="arrow">⬅</span> Retour</button>
       <button class="btn btn-ghost small" id="by-id">Se connecter avec un identifiant</button></div>`;
   $('#back').onclick = choose;
   $('#by-id').onclick = adultForm;
@@ -130,7 +130,7 @@ function adultForm() {
     <h2 style="margin-top:0">Connexion enseignant / administrateur</h2>
     <label>Identifiant <input name="username" autocomplete="username" required autofocus></label>
     <label>Mot de passe <input name="password" type="password" autocomplete="current-password" required></label>
-    <div class="row row-end"><button type="button" class="btn btn-ghost" id="back">← Retour</button>
+    <div class="row row-end"><button type="button" class="btn btn-back" id="back"><span class="arrow">⬅</span> Retour</button>
     <button class="btn btn-primary">Se connecter</button></div></form>`;
   $('#back').onclick = adult;
   $('#adult').onsubmit = async (e) => {
@@ -148,7 +148,7 @@ async function pickClass() {
     ${classes.length ? `<div class="class-grid">${classes.map((c) =>
       `<button class="class-btn" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</div>`
     : '<p class="empty">Aucune classe pour le moment. Demande à ton enseignant.</p>'}
-    <div class="actions" style="justify-content:center"><button class="btn btn-ghost" id="back">← Retour</button></div>`;
+    <div class="actions" style="justify-content:center"><button class="btn btn-back" id="back"><span class="arrow">⬅</span> Retour</button></div>`;
   $('#back').onclick = choose;
   for (const b of document.querySelectorAll('.class-btn')) b.onclick = () => pickKid(b.dataset.id, b.textContent);
 }
@@ -158,7 +158,7 @@ async function pickKid(classId, className) {
   $('#login-step').innerHTML = `<h2 style="text-align:center">${esc(className)} — Qui es-tu ?</h2>
     <div class="kid-grid">${kids.map((k) => `<button class="kid-btn" data-id="${k.id}" data-code="${k.has_code ? 1 : 0}">
       <span class="avatar">${esc(k.avatar)}</span><span>${esc(k.first_name)} ${esc(k.initial)}.</span></button>`).join('')}</div>
-    <div class="actions" style="justify-content:center"><button class="btn btn-ghost" id="back">← Changer de classe</button></div>`;
+    <div class="actions" style="justify-content:center"><button class="btn btn-back" id="back"><span class="arrow">⬅</span> Changer de classe</button></div>`;
   $('#back').onclick = pickClass;
   for (const b of document.querySelectorAll('.kid-btn')) {
     b.onclick = () => (b.dataset.code === '1' ? askCode(b, classId, className) : loginKid(b.dataset.id));
@@ -185,7 +185,7 @@ function askCode(btn, classId, className) {
     <div class="code-dots" id="dots"></div>
     <div class="symbols">${symbols.map((s) => `<button type="button" data-s="${s}">${s}</button>`).join('')}</div>
     <div class="actions" style="justify-content:space-between">
-      <button class="btn btn-ghost" id="back">← Retour</button>
+      <button class="btn btn-back" id="back"><span class="arrow">⬅</span> Retour</button>
       <button class="btn" id="erase">⌫ Effacer</button>
       <button class="btn btn-primary btn-lg" id="ok">C'est moi !</button></div></div>`;
   const draw = () => { $('#dots').innerHTML = code.map((s) => `<span>${s}</span>`).join(''); };

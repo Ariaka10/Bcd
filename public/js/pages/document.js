@@ -84,7 +84,7 @@ async function renderDetail(app, d) {
   ].filter(([, v]) => v !== null && v !== undefined && v !== '');
 
   app.innerHTML = `
-    <div class="page-head no-print"><div class="row"><a href="javascript:history.back()" class="btn btn-ghost">← Retour</a>${nav}</div>
+    <div class="page-head no-print"><div class="row"><a href="javascript:history.back()" class="btn btn-back"><span class="arrow">⬅</span> Retour</a>${nav}</div>
       <div class="row">
         ${isCataloguer() ? '' : `<button class="btn" id="reserve">🔖 Réserver pour…</button>
         <button class="btn" id="to-list">📋 Ajouter à une liste</button>`}
@@ -302,7 +302,7 @@ function kidDetail(app, d) {
     d.available_count ? 'Il est dans la bibliothèque.' : 'Quelqu\'un l\'a emprunté.',
     d.on_loan_to_me ? 'C\'est toi qui l\'as !' : myRes ? (myRes.status === 'prete' ? 'Il t\'attend : demande-le à la maîtresse !' : 'Tu l\'as réservé.') : '',
   ].filter(Boolean).join(' ');
-  app.innerHTML = `<div class="page-head"><a href="javascript:history.back()" class="btn btn-lg">⬅️ Retour</a></div>
+  app.innerHTML = `<div class="page-head"><a href="javascript:history.back()" class="btn btn-back btn-lg"><span class="arrow">⬅</span> Retour</a></div>
     <div class="card kid-detail">
       ${cover(d, 'cover-xl')}
       <div class="grow">

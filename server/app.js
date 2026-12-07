@@ -39,13 +39,13 @@ function loadUser(db, token) {
  * `secrets` (coffre de la clé de sauvegarde et du mot de passe du Nuage), `cloudFetch` (fetch pour le Nuage),
  * `docs` ({ sourceDir, targetDir, open } : documents livrés avec BCD et leur copie dans Documents\\BCD\\Documentation).
  */
-export function createApp(db, { lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, autoCovers = false, coverPauseMs, secrets, cloudFetch, cloudAllowLocal, docs, onKiosk } = {}) {
+export function createApp(db, { lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, autoCovers = false, coverPauseMs, secrets, cloudFetch, cloudAllowLocal, docs, onKiosk, browserMode = false, quitApp } = {}) {
   const router = new Router();
   const covers = createCoverService(db, { pauseMs: coverPauseMs ?? 1000 });
   // Avec un dossier de sauvegardes, les images des couvertures partent à part (réserve chiffrée « Couvertures »)
   const cloud = createCloudBackup(db, { secrets, fetchImpl: cloudFetch, allowLocal: cloudAllowLocal, coverStore: backupDir ? path.join(backupDir, STORE_FOLDER) : null });
   const documentation = createDocs({ sourceDir: ROOT_DIR, ...docs });
-  const deps = { docs: documentation, lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, covers, autoCovers, cloud, onKiosk };
+  const deps = { docs: documentation, lookupIsbn, lookupIssn, searchNotices, backupDir, appInfo, installUpdate, updateProgress, checkUpdate, chooseFolder, usb, covers, autoCovers, cloud, onKiosk, browserMode, quitApp };
   authRoutes(router, deps);
   documentRoutes(router, deps);
   loanRoutes(router, deps);

@@ -17,11 +17,13 @@ function needsSetup(db) {
   return db.prepare(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin'`).get().n === 0;
 }
 
-export default function (r) {
+export default function (r, deps = {}) {
   r.get('/api/public/info', ({ db }) => ({
     school_name: getSettings(db).school_name,
     needs_setup: needsSetup(db),
     code_symbols: CODE_SYMBOLS,
+    // Application ouverte dans le navigateur (raccourci « BCD dans le navigateur ») : bouton « Fermer BCD » affiché.
+    browser_mode: Boolean(deps.browserMode),
   }));
 
   r.post('/api/setup', (ctx) => {

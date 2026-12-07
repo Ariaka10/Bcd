@@ -2,6 +2,19 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.10.3] — 2026-12-08 · BCD dans le navigateur
+
+- **Nouveau raccourci « BCD dans le navigateur »** (menu Démarrer ; fichier `BCD dans le navigateur.vbs` dans la
+  version zip) : la même BCD, avec les mêmes données, mais ouverte dans Edge, Firefox… au lieu de sa propre fenêtre.
+  C'est une **roue de secours** pour un PC où la fenêtre de BCD refuserait de s'afficher. La fenêtre habituelle reste
+  conseillée : elle consomme moins de mémoire si le navigateur n'est pas déjà ouvert, et elle garde le verrouillage du
+  libre-service.
+  - Fermer l'onglet n'arrête pas BCD : le bouton **⏻ Fermer BCD** (en bas à droite de la page), ou l'icône BCD près de
+    l'horloge, sauvegarde puis arrête BCD, comme la fermeture de la fenêtre (copie sur la clé USB, copie en ligne si
+    elle est réglée).
+  - Relancer le raccourci alors que BCD tourne déjà rouvre simplement l'onglet.
+  - Fonctionne aussi avec la version de secours 32 bits. Testé sur Windows à chaque version (64 et 32 bits).
+
 ## [1.10.2] — 2026-12-07 · Premiers retours du terrain
 
 - **Bouton « Retour » bien visible** : bordure et texte verts, flèche épaisse, sur toutes les pages (fiche d'un livre,

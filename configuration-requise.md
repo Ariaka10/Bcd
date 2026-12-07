@@ -85,6 +85,10 @@ Ce qu'il faut pour faire tourner **BCD** sur le PC de la bibliothèque.
 - **PC qui refuse les installations** : la version `BCD-x.y.z-sans-installation.zip` se dézippe n'importe où, puis on lance `BCD.exe`.
 - **Message « Windows a protégé votre ordinateur »** : BCD n'a pas de certificat payant. Cliquez sur *Informations
   complémentaires*, puis *Exécuter quand même*.
+- **Raccourci « BCD dans le navigateur »** (menu Démarrer, ou `BCD dans le navigateur.vbs` dans la version zip) : si la
+  fenêtre de BCD ne s'affiche pas sur un PC, la même BCD s'ouvre dans Edge ou Firefox. Le navigateur consomme davantage de
+  mémoire que la fenêtre de BCD (environ 300 à 450 Mo au lieu de 150 à 220 Mo), sauf s'il est déjà ouvert. On arrête BCD
+  avec le bouton **⏻ Fermer BCD** : fermer l'onglet ne suffit pas.
 - **Données** : elles sont rangées dans `Documents\BCD` de l'utilisateur Windows (base, sauvegardes, couvertures, documentation).
   Le compte Windows doit pouvoir écrire dans ce dossier.
 

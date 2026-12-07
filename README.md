@@ -49,6 +49,7 @@ onglet **[Releases](../../releases)** (versions publiées) ou **Actions** → de
 |---|---|
 | `Installer-BCD-x.y.z.exe` | Cas général : double-clic, **sans droits administrateur**. Une icône BCD apparaît sur le bureau. |
 | `BCD-x.y.z-sans-installation.zip` | PC qui refuse les installations (PC de mairie…) : dézipper n'importe où puis lancer `BCD.exe`. |
+| Raccourci « BCD dans le navigateur » | Installé avec BCD (menu Démarrer ; `BCD dans le navigateur.vbs` dans la version zip). Roue de secours si la fenêtre de BCD ne s'affiche pas : même BCD, ouverte dans Edge ou Firefox. On l'arrête avec le bouton **⏻ Fermer BCD**. |
 | `Installer-32bits-BCD-x.y.z.exe`<br>`BCD-x.y.z-32bits-sans-installation.zip` | **Secours** : uniquement pour un Windows 10 ou 11 en **32 bits**. Voir l'avertissement ci-dessous. |
 
 > [!CAUTION]

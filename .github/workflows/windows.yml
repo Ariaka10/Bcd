@@ -176,7 +176,7 @@ jobs:
         shell: bash
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          cp dist32/win-unpacked/resources/app.asar "dist32/BCD-32bits-app-$VERSION.asar"
+          cp dist32/win-ia32-unpacked/resources/app.asar "dist32/BCD-32bits-app-$VERSION.asar"
           node -e "
             const fs = require('fs'), crypto = require('crypto');
             const v = process.argv[1], f = 'dist32/BCD-32bits-app-' + v + '.asar', buf = fs.readFileSync(f);

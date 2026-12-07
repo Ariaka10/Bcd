@@ -77,6 +77,21 @@ export function fmtSize(n) {
   return `${m.toFixed(m < 10 ? 1 : 0).replace('.', ',')} Mo`;
 }
 
+/**
+ * Choix d'un avatar, rangé par familles. `taken` : avatars déjà pris dans la classe ({ avatar, name? }), grisés ;
+ * `lockTaken` : impossible de les choisir (élève), sinon simple avertissement au survol (adulte).
+ */
+export function avatarPickerHtml({ groups, avatars }, selected, { taken = [], lockTaken = false } = {}) {
+  const byAvatar = new Map(taken.map((t) => [t.avatar, t.name]));
+  const list = groups?.length ? groups : [{ name: '', list: avatars }];
+  return list.map((g) => `${g.name ? `<p class="avatar-group">${esc(g.name)}</p>` : ''}<div class="avatar-grid">${g.list.map((a) => {
+    const isTaken = byAvatar.has(a) && a !== selected;
+    const title = isTaken ? (byAvatar.get(a) ? `Déjà pris par ${byAvatar.get(a)}` : 'Déjà pris par un camarade') : '';
+    return `<button type="button" data-a="${esc(a)}" class="${a === selected ? 'selected' : ''}${isTaken ? ' taken' : ''}"
+      ${title ? `title="${esc(title)}"` : ''}${isTaken && lockTaken ? ' disabled' : ''}>${a}</button>`;
+  }).join('')}</div>`).join('');
+}
+
 export function plural(n, one, many = one + 's') {
   return `${n} ${n > 1 ? many : one}`;
 }

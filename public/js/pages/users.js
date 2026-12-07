@@ -1,5 +1,5 @@
 import { api, qs } from '../api.js';
-import { esc, toast, modal, confirmBox, formData, fmtDate, plural, readTextFile, $, $$ } from '../ui.js';
+import { esc, toast, modal, confirmBox, formData, fmtDate, plural, readTextFile, avatarPickerHtml, $, $$ } from '../ui.js';
 import { state, navigate, isAdmin } from '../state.js';
 import { code128Svg, cardCode } from '../barcode.js';
 
@@ -142,8 +142,9 @@ async function renderList(app, query) {
 async function editUser(u, classes, defaults = {}) {
   const { avatars: av, code_symbols: symbols } = await avatars();
   const isNew = !u;
-  u ??= { role: 'eleve', active: 1, avatar: av[Math.floor(Math.random() * av.length)], ...defaults };
+  u ??= { role: 'eleve', active: 1, avatar: null, ...defaults };
   let avatar = u.avatar;
+  let picked = !isNew; // nouvel usager : avatar au hasard parmi ceux encore libres dans la classe, tant qu'on n'en a pas choisi
   let code = u.secret_code ? splitCode(u.secret_code, symbols) : [];
   const canAdult = isAdmin();
   const dlg = modal(isNew ? 'Nouvel usager' : `${u.first_name} ${u.last_name}`, `<form class="grid" id="f">
@@ -164,8 +165,8 @@ async function editUser(u, classes, defaults = {}) {
       <label class="check adult-only teacher-only"><input type="checkbox" name="remove_password"> Retirer son mot de passe (connexion d'un clic sur sa carte)</label>
       <label class="check"><input type="checkbox" name="active" ${u.active ? 'checked' : ''}> Compte actif</label>
     </div>
-    <div><b>Avatar</b><div class="avatar-grid" id="avatars" style="margin-top:.4rem">${av.map((a) =>
-      `<button type="button" data-a="${a}" class="${a === avatar ? 'selected' : ''}">${a}</button>`).join('')}</div></div>
+    <div><b>Avatar</b> <span class="muted small">— grisé : déjà pris dans la classe (les élèves se reconnaissent à leur avatar)</span>
+      <div class="avatar-picker" id="avatars" style="margin-top:.4rem"></div></div>
     ${isAdmin() ? `<div class="kid-only"><b>Code secret</b> <span class="muted small">— facultatif : 2 à 4 pictogrammes que l'élève touche pour se connecter</span>
       <div class="code-dots" id="code"></div>
       <div class="symbols">${symbols.map((s) => `<button type="button" data-s="${s}">${s}</button>`).join('')}</div>
@@ -186,9 +187,29 @@ async function editUser(u, classes, defaults = {}) {
   };
   form.role.onchange = syncRole;
   syncRole();
-  for (const b of $$('#avatars button', dlg)) {
-    b.onclick = () => { avatar = b.dataset.a; for (const x of $$('#avatars button', dlg)) x.classList.toggle('selected', x === b); };
-  }
+  const meta = await avatars();
+  const drawAvatars = async () => {
+    const classId = form.class_id.value;
+    let taken = [];
+    if (classId && form.role.value === 'eleve') {
+      try { ({ taken } = await api.get(`/meta/avatars?class_id=${encodeURIComponent(classId)}&except=${u.id ?? ''}`)); } catch { taken = []; }
+    }
+    const box = $('#avatars', dlg);
+    if (!box) return;
+    if (!picked) {
+      const used = new Set(taken.map((t) => t.avatar));
+      const free = meta.groups[0].list.filter((a) => !used.has(a));
+      const pool = free.length ? free : av;
+      avatar = pool[Math.floor(Math.random() * pool.length)];
+    }
+    box.innerHTML = avatarPickerHtml(meta, avatar, { taken });
+    for (const b of $$('button', box)) {
+      b.onclick = () => { avatar = b.dataset.a; picked = true; for (const x of $$('button', box)) x.classList.toggle('selected', x === b); };
+    }
+  };
+  form.class_id.addEventListener('change', drawAvatars);
+  form.role.addEventListener('change', drawAvatars);
+  drawAvatars();
   const drawCode = () => { const el = $('#code', dlg); if (el) el.innerHTML = code.map((s) => `<span>${s}</span>`).join('') || '<span class="muted small" style="width:auto">aucun</span>'; };
   drawCode();
   for (const b of $$('.symbols button', dlg)) b.onclick = () => { if (code.length >= 4) code = []; code.push(b.dataset.s); drawCode(); };
@@ -243,7 +264,7 @@ async function renderUser(app, id) {
   const [u, classes] = await Promise.all([api.get(`/users/${id}`), api.get('/classes')]);
   const { start, label } = schoolYearStart();
   const thisYear = u.history.filter((l) => l.loaned_at >= start);
-  app.innerHTML = `<div class="page-head no-print"><a href="javascript:history.back()" class="btn btn-ghost">← Retour</a>
+  app.innerHTML = `<div class="page-head no-print"><a href="javascript:history.back()" class="btn btn-back"><span class="arrow">⬅</span> Retour</a>
       <div class="row"><button class="btn" id="edit">✏️ Modifier</button>
       ${u.class_id ? `<a class="btn" href="#/classe/${u.class_id}">🏫 Fiche de la classe</a>` : ''}
       ${u.role === 'eleve' ? `<a class="btn" href="#/diplome?user_id=${u.id}">🏅 Diplôme du petit lecteur</a>` : ''}
@@ -290,7 +311,7 @@ async function renderClassSheet(app, id) {
   const shown = students.filter((u) => u.active || byUser.has(u.id));
   const activeCount = students.filter((u) => u.active).length;
   const late = loans.filter((l) => l.overdue).length;
-  app.innerHTML = `<div class="page-head no-print"><a href="javascript:history.back()" class="btn btn-ghost">← Retour</a>
+  app.innerHTML = `<div class="page-head no-print"><a href="javascript:history.back()" class="btn btn-back"><span class="arrow">⬅</span> Retour</a>
       <div class="row"><select id="cls" style="width:auto">${classes.map((c) => `<option value="${c.id}" ${c.id === cls.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
         <a class="btn" href="#/cartes?class_id=${cls.id}">📇 Cartes de connexion</a>
         <a class="btn" href="#/diplome?class_id=${cls.id}">🏅 Diplômes de fin d'année</a>

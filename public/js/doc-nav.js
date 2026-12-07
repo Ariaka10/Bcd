@@ -45,6 +45,6 @@ export async function navBar(docId) {
   });
   return `<div class="doc-nav no-print" title="${esc(nav.label)} — flèches ← → du clavier">
     <button class="btn btn-sm" ${prev ? `data-go="${prev}"` : 'disabled'} aria-label="Livre précédent">◀</button>
-    <span><b>${i + 1}</b> / ${ids.length}</span>
+    <span>Livre <b>${i + 1}</b> sur ${ids.length}</span>
     <button class="btn btn-sm" ${next ? `data-go="${next}"` : 'disabled'} aria-label="Livre suivant">▶</button></div>`;
 }

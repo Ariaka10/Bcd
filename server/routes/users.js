@@ -1,4 +1,4 @@
-import { HttpError, hashPassword, normalize, randomAvatar, AVATARS, CODE_SYMBOLS, localDate } from '../util.js';
+import { HttpError, hashPassword, normalize, randomAvatar, classAvatars, AVATARS, AVATAR_GROUPS, CODE_SYMBOLS, localDate } from '../util.js';
 import { tx } from '../db.js';
 import { staff, admin } from '../guards.js';
 import { parseStudentList } from '../csv.js';
@@ -28,7 +28,6 @@ function cleanUser(body, existing = {}) {
   u.last_name = String(u.last_name ?? '').trim();
   if (!u.first_name || !u.last_name) throw new HttpError(400, 'Nom et prénom obligatoires');
   if (u.avatar && !AVATARS.includes(u.avatar)) u.avatar = null;
-  u.avatar ||= randomAvatar();
   u.class_id = u.class_id ? Number(u.class_id) : null;
   u.active = u.active === undefined || u.active === null ? 1 : (u.active ? 1 : 0);
   if (u.role === 'eleve') u.username = null;
@@ -107,7 +106,7 @@ export function importStudents(db, { text, class_name, dry_run, archive_missing,
         if (!dry_run) {
           const { lastInsertRowid } = db.prepare(`INSERT INTO users (role, first_name, last_name, class_id, avatar, birth_date, sex, ine)
             VALUES ('eleve', ?, ?, ?, ?, ?, ?, ?)`)
-            .run(s.first_name, s.last_name, classId, randomAvatar(), s.birth_date, s.sex, s.ine);
+            .run(s.first_name, s.last_name, classId, randomAvatar(classAvatars(db, classId)), s.birth_date, s.sex, s.ine);
           seen.add(Number(lastInsertRowid));
         }
       }
@@ -137,7 +136,16 @@ export function importStudents(db, { text, class_name, dry_run, archive_missing,
 }
 
 export default function (r) {
-  r.get('/api/meta/avatars', () => ({ avatars: AVATARS, code_symbols: CODE_SYMBOLS }));
+  r.get('/api/meta/avatars', ({ db, user, query }) => {
+    // Avatars déjà pris dans la classe : un élève voit seulement lesquels (pas par qui) ; un adulte voit les prénoms.
+    let taken = [];
+    if (user?.role === 'eleve') taken = classAvatars(db, user.class_id, user.id).map((avatar) => ({ avatar }));
+    else if (user && ['admin', 'enseignant'].includes(user.role) && query.class_id) {
+      taken = db.prepare(`SELECT avatar, first_name AS name FROM users WHERE class_id = ? AND active = 1 AND avatar IS NOT NULL AND id != ?`)
+        .all(Number(query.class_id), Number(query.except) || -1);
+    }
+    return { avatars: AVATARS, groups: AVATAR_GROUPS.map(([name, list]) => ({ name, list })), code_symbols: CODE_SYMBOLS, taken };
+  });
 
   r.get('/api/users', staff, ({ db, query }) => {
     const where = [];
@@ -177,6 +185,7 @@ export default function (r) {
 
   r.post('/api/users', staff, ({ db, body, user }) => {
     const u = cleanUser({ role: 'eleve', ...body });
+    u.avatar ||= randomAvatar(classAvatars(db, u.class_id));
     if (user.role !== 'admin' && u.role !== 'eleve') throw new HttpError(403, 'Seul un administrateur peut créer un compte adulte');
     // Mot de passe obligatoire pour un administrateur, facultatif pour un·e enseignant·e.
     if (u.role === 'admin' && String(body.password ?? '').length < 6) throw new HttpError(400, 'Mot de passe : 6 caractères minimum');
@@ -199,6 +208,7 @@ export default function (r) {
     }
     if (user.role !== 'admin') delete body.secret_code;
     const u = cleanUser(body, existing);
+    u.avatar ||= randomAvatar(classAvatars(db, u.class_id, existing.id));
     if (existing.id === user.id && (u.role !== 'admin' || !u.active)) throw new HttpError(400, 'Vous ne pouvez pas retirer vos propres droits');
     db.prepare(`UPDATE users SET ${USER_COLS.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
       .run(...USER_COLS.map((c) => u[c] ?? null), existing.id);

@@ -1,0 +1,90 @@
+# Configuration requise
+
+Ce qu'il faut pour faire tourner **BCD** sur le PC de la bibliothèque.
+
+## En bref
+
+| | Minimum | Conseillé |
+|---|---|---|
+| **Système** | Windows 10, **64 bits** | Windows 11 |
+| **Processeur** | 64 bits (x64), 2 cœurs | 4 cœurs |
+| **Mémoire** | 4 Go | 8 Go |
+| **Disque** | 1 Go libre | 2 Go libres |
+| **Écran** | 1024 × 768 | 1366 × 768 ou plus |
+| **Droits** | Aucun droit d'administrateur nécessaire | — |
+| **Internet** | Facultatif | Pour les notices, les couvertures et les mises à jour |
+
+## Système d'exploitation
+
+- **Windows 10 ou Windows 11, en 64 bits.** Seule la version 64 bits (x64) de BCD est fabriquée.
+- **Windows 7, 8 et 8.1 ne sont pas pris en charge.** BCD repose sur Electron, c'est-à-dire sur le moteur de Chrome, qui ne
+  fonctionne plus sur ces versions depuis 2023 (Electron 23). Sur Windows 8.1, l'installation peut aller jusqu'au bout,
+  mais l'application ne démarre pas.
+  - **Un PC sous Windows 8.1 ?** Passez-le à **Windows 11** si le matériel le permet (processeur récent, puce TPM 2.0), sinon
+    à **Windows 10 64 bits**. En pratique, une clé de Windows 8.1 active encore Windows 10 : vérifiez que l'activation
+    passe bien sur ce PC.
+  - **Windows 10** : BCD y fonctionne, mais Microsoft ne publie plus de mises à jour de sécurité gratuites depuis
+    octobre 2025. Windows 11 reste préférable quand c'est possible.
+- **Windows 10 ou 11 en 32 bits : pas pris en charge.** Electron ne fabrique plus de version 32 bits pour Windows.
+  - **Le symptôme** : « Cette application ne peut pas s'exécuter sur votre PC. Pour trouver une version pour votre PC,
+    contactez l'éditeur du logiciel. » Depuis la 1.10.2, l'installateur le dit dès le départ, avec la marche à suivre.
+  - **Pour vérifier** : *Paramètres → Système → Informations système → Type du système*.
+    - « Système d'exploitation 64 bits, processeur x64 » : tout va bien.
+    - « Système d'exploitation **32 bits**, processeur **x64** » : le cas le plus courant sur un PC un peu ancien. Le
+      processeur sait faire du 64 bits ; il suffit de **réinstaller Windows 10 en 64 bits** (outil de création de
+      support de Microsoft, sur une clé USB). La même licence fonctionne, mais la réinstallation efface le disque :
+      sauvegardez d'abord ce qui doit l'être.
+    - « Système d'exploitation 32 bits, processeur **x86** » : le processeur ne sait pas faire de 64 bits. BCD ne
+      pourra pas fonctionner sur ce PC.
+- **Windows 10 en mode S, Windows sur processeur ARM** : non testés.
+- **macOS, Linux** : pas d'application prête à installer. Un développeur peut lancer BCD depuis les sources (voir la partie
+  « Pour les développeurs » du [README](README.md)).
+
+> PC géré par la mairie ou l'intercommunalité : prévenez le service informatique avant de changer de version de Windows ;
+> il a souvent son propre système d'installation et ses propres règles.
+
+## Matériel
+
+- **Processeur et mémoire** : BCD est léger. Un PC de bureau ou un portable d'une dizaine d'années, avec 4 Go de mémoire,
+  suffit pour une école de quelques centaines d'élèves et quelques milliers de livres.
+- **Carte graphique** : aucune exigence. Depuis la 1.9.6, BCD démarre même quand le pilote graphique est absent ou défaillant.
+- **Disque** :
+  - l'application occupe environ 400 Mo ;
+  - les données sont légères. Pour 2 000 livres, une sauvegarde pèse moins d'un Mo et les couvertures environ 60 Mo, rangées
+    une seule fois dans le dossier `Couvertures` ;
+  - prévoyez 1 Go libre au minimum, 2 Go pour être tranquille (sauvegardes automatiques, copie de sécurité avant chaque mise à jour).
+- **Écran** : 1024 pixels de large au minimum. L'interface est vérifiée à 1024 et 1366 pixels de large ; c'est le cas, par
+  exemple, d'un écran 1280 × 720 avec un zoom Windows à 125 %.
+
+## Périphériques (facultatifs)
+
+- **Douchette (lecteur de codes-barres) USB** : n'importe quel modèle qui « tape » le code comme un clavier, ce qui est le
+  réglage habituel. Sans douchette, on tape le numéro du livre ou on touche l'avatar de l'enfant.
+- **Clé USB** : fortement conseillée pour avoir une copie des sauvegardes hors de l'ordinateur. Une petite clé suffit.
+- **Imprimante** : pour les étiquettes (planches A4), les cartes de lecteur, les diplômes et la fiche de secours du Nuage.
+- **Écran tactile** : utilisable, notamment pour le libre-service des élèves.
+
+## Droits et installation
+
+- **Aucun droit d'administrateur** n'est demandé : l'installateur `Installer-BCD-x.y.z.exe` installe BCD pour l'utilisateur
+  Windows courant.
+- **PC qui refuse les installations** : la version `BCD-x.y.z-sans-installation.zip` se dézippe n'importe où, puis on lance `BCD.exe`.
+- **Message « Windows a protégé votre ordinateur »** : BCD n'a pas de certificat payant. Cliquez sur *Informations
+  complémentaires*, puis *Exécuter quand même*.
+- **Données** : elles sont rangées dans `Documents\BCD` de l'utilisateur Windows (base, sauvegardes, couvertures, documentation).
+  Le compte Windows doit pouvoir écrire dans ce dossier.
+
+## Accès à Internet
+
+BCD **fonctionne sans Internet** : le catalogue, les prêts, les élèves et les sauvegardes sont sur l'ordinateur. Internet sert
+seulement à :
+
+| Pour | Adresses |
+|---|---|
+| Remplir une notice à partir de l'ISBN | `catalogue.bnf.fr`, `openapi.bnf.fr`, `openlibrary.org`, `www.googleapis.com` |
+| Récupérer les couvertures | `catalogue.bnf.fr`, `covers.openlibrary.org` ; `images-na.ssl-images-amazon.com` seulement si la source Amazon est cochée dans Paramètres → Catalogue (décochée par défaut) |
+| Chercher et installer les mises à jour | `github.com`, `api.github.com` |
+| Sauvegarde en ligne (facultative) | le Nuage d'apps.education.fr (`nuageXX.apps.education.fr`) |
+
+Si le réseau de l'école filtre les sites, demandez l'ouverture de ces adresses. Aucun autre envoi n'est fait : pas de
+statistiques, pas de publicité, aucun compte à créer.

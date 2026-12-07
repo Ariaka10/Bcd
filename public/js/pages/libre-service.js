@@ -100,7 +100,7 @@ function pickKid(cls) {
   const b = body(`<h1 class="kiosk-title">${esc(cls.name)} : qui es-tu ?</h1>
     <div class="kid-grid kiosk-kids">${cls.students.map((u) => `<button class="kid-btn" data-id="${u.id}">
       <span class="avatar">${esc(u.avatar)}</span>${esc(u.first_name)}</button>`).join('')}</div>
-    <div class="actions" style="justify-content:center"><button class="btn" id="back">← Retour</button></div>`);
+    <div class="actions" style="justify-content:center"><button class="btn btn-back" id="back"><span class="arrow">⬅</span> Retour</button></div>`);
   for (const btn of $$('.kid-btn', b)) btn.onclick = () => identify({ user_id: Number(btn.dataset.id) });
   $('#back', b).onclick = home;
   later(home, 45000);

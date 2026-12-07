@@ -46,7 +46,7 @@ export async function render(app, { query }) {
         À imprimer en <b>A4 paysage</b>, en couleur.</p>
       ${missing ? `<p class="badge badge-warn">Indiquez « la maîtresse » ou « le maître » dans Mon compte (ou dans la fiche de l'enseignant·e)
         pour que la signature soit exacte.</p>` : ''}</div>
-      <div class="row"><a href="javascript:history.back()" class="btn btn-ghost">← Retour</a>
+      <div class="row"><a href="javascript:history.back()" class="btn btn-back"><span class="arrow">⬅</span> Retour</a>
         <button class="btn btn-primary" id="print-dip">🖨️ Imprimer</button></div></div>
     <div class="diplomas">${r.diplomas.map((d) => diploma(d, r.school_name, r.school_year)).join('')}</div>`;
   // Feuilles A4 paysage déjà mises en page : impression sans marge ajoutée.

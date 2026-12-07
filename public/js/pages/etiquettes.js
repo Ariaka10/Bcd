@@ -75,7 +75,7 @@ export async function render(app) {
 
   app.innerHTML = `<div class="page-head no-print"><div><h1>🏷️ Étiquettes des livres</h1>
       <p class="muted" style="margin:0">Numéros d'exemplaire à coller sur les livres, sur planche d'étiquettes A4.</p></div>
-      <div class="row"><a href="javascript:history.back()" class="btn btn-ghost">← Retour</a>
+      <div class="row"><a href="javascript:history.back()" class="btn btn-back"><span class="arrow">⬅</span> Retour</a>
         <button class="btn btn-primary" id="print">🖨️ Imprimer</button></div></div>
     <div class="labels-page">
       <div>

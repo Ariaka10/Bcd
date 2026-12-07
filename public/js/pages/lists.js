@@ -58,7 +58,7 @@ function editList(l) {
 async function renderList(app, id, query) {
   const l = await api.get(`/lists/${id}`);
   const withCovers = query.vue !== 'simple';
-  app.innerHTML = `<div class="page-head no-print"><a href="#/listes" class="btn btn-ghost">← Listes</a>
+  app.innerHTML = `<div class="page-head no-print"><a href="#/listes" class="btn btn-back"><span class="arrow">⬅</span> Toutes les listes</a>
       <div class="row">
         <a class="btn" href="#/liste/${l.id}${withCovers ? '?vue=simple' : ''}">${withCovers ? '📄 Vue compacte' : '🖼️ Avec couvertures'}</a>
         <button class="btn" id="edit">✏️ Renommer</button>

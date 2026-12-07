@@ -60,16 +60,46 @@ export class HttpError extends Error {
   }
 }
 
-export const AVATARS = [
-  '🦊', '🐼', '🐨', '🦁', '🐯', '🐸', '🐵', '🐰', '🐻', '🐶',
-  '🐱', '🐭', '🐹', '🐷', '🐮', '🐔', '🐧', '🐦', '🦉', '🦄',
-  '🐝', '🐞', '🦋', '🐢', '🐙', '🐬', '🐳', '🦈', '🦀', '🐌',
-  '🦒', '🦓', '🐘', '🦔', '🦕', '🦖', '🐲', '🦜', '🦩', '🐿️',
+/**
+ * Avatars, rangés par familles pour le choix. Seulement des pictogrammes que Windows 10 affiche (Unicode 11 au plus),
+ * aucun visage ni personnage, et aucun des pictogrammes du code secret (pour ne pas les confondre).
+ * Les 40 premiers animaux sont ceux des versions précédentes : ne pas en retirer, des élèves les ont déjà.
+ */
+export const AVATAR_GROUPS = [
+  ['Animaux', [
+    '🦊', '🐼', '🐨', '🦁', '🐯', '🐸', '🐵', '🐰', '🐻', '🐶',
+    '🐱', '🐭', '🐹', '🐷', '🐮', '🐔', '🐧', '🐦', '🦉', '🦄',
+    '🐝', '🐞', '🦋', '🐢', '🐙', '🐬', '🐳', '🦈', '🦀', '🐌',
+    '🦒', '🦓', '🐘', '🦔', '🦕', '🦖', '🐲', '🦜', '🦩', '🐿️',
+    '🐺', '🦌', '🐗', '🐴', '🦘', '🐊', '🦎', '🐍', '🦚', '🦢',
+    '🐠', '🦑', '🐋', '🐫', '🦙', '🦝', '🦡', '🐓', '🦆', '🦅',
+  ]],
+  ['Monstres et espace', ['👻', '🤖', '👽', '👾', '🛸', '☄️', '🌍', '🎃', '⛄', '🧸']],
+  ['Véhicules', ['🚗', '🚕', '🚙', '🚌', '🚓', '🚑', '🚒', '🚜', '🏎️', '🚂', '🚁', '✈️', '⛵', '🚤', '🛴', '🏍️']],
+  ['Nature', ['🌸', '🌼', '🌷', '🌵', '🌲', '🍄', '🍀', '🍁', '☀️', '❄️', '🌊', '🔥', '⚡', '💧', '🐚']],
+  ['Fruits et gourmandises', ['🍓', '🍌', '🍉', '🍒', '🍐', '🍋', '🍍', '🥕', '🌽', '🥨', '🍕', '🧁', '🍩', '🍪', '🍭', '🍫']],
+  ['Jeux et musique', ['🏀', '🏈', '🎾', '🏐', '🏓', '🎨', '🎸', '🥁', '🎺', '🎻', '🎲', '🧩', '🎯', '🛹', '🏆', '👑', '💎', '🔮']],
 ];
+export const AVATARS = AVATAR_GROUPS.flatMap(([, list]) => list);
 
 /** Pictogrammes utilisables comme « code secret » des élèves. */
 export const CODE_SYMBOLS = ['🍎', '⭐', '🌈', '⚽', '🚀', '🎈', '🌻', '🍦', '🎵', '❤️', '🌙', '🚲'];
 
-export function randomAvatar() {
-  return AVATARS[crypto.randomInt(AVATARS.length)];
+/**
+ * Avatar tiré au hasard. Avec `taken` (avatars déjà pris dans la classe), on évite les doublons : les élèves se
+ * reconnaissent à leur avatar sur l'écran de connexion et au comptoir. Les animaux d'abord, les autres familles ensuite.
+ */
+export function randomAvatar(taken = []) {
+  const used = new Set(taken);
+  const animals = AVATAR_GROUPS[0][1].filter((a) => !used.has(a));
+  const pool = animals.length ? animals : AVATARS.filter((a) => !used.has(a));
+  const list = pool.length ? pool : AVATARS;
+  return list[crypto.randomInt(list.length)];
+}
+
+/** Avatars des élèves actifs d'une classe (sauf `exceptId`). */
+export function classAvatars(db, classId, exceptId = null) {
+  if (!classId) return [];
+  return db.prepare(`SELECT avatar FROM users WHERE class_id = ? AND active = 1 AND avatar IS NOT NULL AND id != ?`)
+    .all(Number(classId), exceptId ?? -1).map((r) => r.avatar);
 }

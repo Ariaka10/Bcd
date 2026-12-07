@@ -2,6 +2,28 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.10.1] — 2026-12-06 · Retouches de l'interface
+
+- **Onglet Sauvegardes repensé** : un seul gros bouton, « Sauvegarder maintenant » ; trois cases d'état (cet ordinateur,
+  clé USB, Nuage), vertes quand tout va bien, orange quand il y a une chose à faire, avec le lien pour la faire ; une phrase
+  qui résume (« Les données de la BCD sont à l'abri ») ; « Restaurer » devient « Revenir à cette sauvegarde » ; les actions
+  rares (exporter une copie, restaurer depuis un fichier) sous le tableau ; les explications repliées dans « Comment ça
+  marche ? ».
+- **Taille des sauvegardes** : affichée en Ko sous 1 Mo (« 85 Ko ») ; depuis la 1.10.0, les sauvegardes légères
+  s'affichaient « 0,0 Mo », comme si elles étaient vides.
+- **Espace élève** : le bouton 🔊 est à côté du titre, il ne cache plus la fin du titre imprimé sur la couverture ; les
+  cases de thèmes sont centrées.
+- **Fiche d'un livre** : le bouton **Supprimer** n'est plus collé à **Modifier** ; il est rangé en bas de la fiche
+  (« Supprimer ce livre du catalogue »), toujours avec une confirmation.
+- **Accueil** : « Prêts par classe » et « Fonds par type » l'un sous l'autre (plus de grand vide) ; les dernières
+  acquisitions en une rangée de couvertures au lieu d'une longue colonne.
+- **Petits écrans** (1024 px de large, ou écran 1280 px zoomé à 125 %) : le menu du haut tient sur une ligne
+  (pictogrammes masqués, nom d'école long abrégé avec « … ») ; « Paramètres » sortait de l'écran. Vérifié sur toutes les
+  pages en 1366 et 1024 px de large : plus aucun débordement.
+- **Import d'un catalogue existant** : BCDI et PMB ne sont plus cités. Aucun réglage n'est prévu pour leurs exports ;
+  l'import reste fait pour Hibouthèque et pour tout tableau CSV ou XML (Excel, LibreOffice…). Textes corrigés dans
+  l'application, le README et le guide d'utilisation.
+
 ## [1.10.0] — 2026-12-03 · Couvertures rangées à part, sauvegardes 100 fois plus légères
 
 Les images des couvertures faisaient l'essentiel de chaque sauvegarde (environ 60 Mo pour 2 000 livres), recopiées à

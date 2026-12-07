@@ -375,7 +375,7 @@ async function renderImport(app) {
   const types = Object.entries(state.meta.doc_types);
   app.innerHTML = `
     <div class="page-head"><div><h1>Importer des livres</h1>
-      <p class="muted">Reprenez le catalogue d'un autre logiciel (Hibouthèque, BCDI, PMB…) ou d'un tableau Excel.</p></div></div>
+      <p class="muted">Reprenez le catalogue d'un autre logiciel (Hibouthèque) ou d'un tableau Excel.</p></div></div>
     ${tabs('import')}
     <div class="card">
       <h2 style="margin-top:0">Depuis Hibouthèque</h2>

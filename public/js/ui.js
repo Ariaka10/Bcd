@@ -70,6 +70,13 @@ export function fmtDate(s) {
   return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
+/** Taille lisible : « 85 Ko » sous 1 Mo (jamais « 0,0 Mo »), sinon « 4,2 Mo » ou « 59 Mo ». */
+export function fmtSize(n) {
+  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} Ko`;
+  const m = n / 1024 / 1024;
+  return `${m.toFixed(m < 10 ? 1 : 0).replace('.', ',')} Mo`;
+}
+
 export function plural(n, one, many = one + 's') {
   return `${n} ${n > 1 ? many : one}`;
 }

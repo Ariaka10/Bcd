@@ -11,8 +11,7 @@ const dispoText = (d) => (d.available_count ? 'Il est dans la bibliothèque.' : 
 
 function bookCard(d) {
   return `<a class="book-card" href="#/document/${d.id}">
-    ${speakButton(`${d.title}. ${dispoText(d)}`)}
-    ${cover(d, 'cover-md')}<span class="t">${esc(d.title)}</span>
+    ${cover(d, 'cover-md')}<div class="t-row"><span class="t">${esc(d.title)}</span>${speakButton(`${d.title}. ${dispoText(d)}`)}</div>
     <span class="dispo ${d.available_count ? 'yes' : 'no'}">${d.available_count ? '✅ Disponible' : '⏳ Emprunté'}</span>
     ${d.loves ? `<span class="small">😍 ${d.loves}</span>` : ''}</a>`;
 }
@@ -65,7 +64,7 @@ async function myLoans(app) {
       ${cover(r)}<div class="grow"><b style="font-size:1.15rem">${esc(r.title)}</b><br>
       ${r.status === 'prete' ? '🎉 Il t\'attend ! Demande-le à la maîtresse.' : '⏳ On te le garde quand il revient.'}</div></a>`).join('')}` : ''}
     ${read.length ? `<h2>📜 Les livres que j'ai lus</h2><p class="muted">Touche une frimousse pour dire si tu as aimé.</p>
-      <div class="book-grid">${read.map((l) => `<div class="book-card">${speakButton(`${l.title}. Tu as aimé ce livre ?`)}${cover(l, 'cover-md')}<span class="t">${esc(l.title)}</span>
+      <div class="book-grid">${read.map((l) => `<div class="book-card">${cover(l, 'cover-md')}<div class="t-row"><span class="t">${esc(l.title)}</span>${speakButton(`${l.title}. Tu as aimé ce livre ?`)}</div>
         <div class="mini-reviews" data-doc="${l.document_id}">${[3, 2, 1].map((n) =>
           `<button class="${reviews[l.document_id] === n ? 'selected' : ''}" data-r="${n}">${REVIEWS[n]}</button>`).join('')}</div></div>`).join('')}</div>` : ''}`;
 

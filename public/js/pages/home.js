@@ -51,27 +51,27 @@ export async function render(app) {
     </div>
 
     <div class="grid grid-2 home-grid">
-      <div class="card"><h2 style="margin-top:0">Prêts par classe (depuis la rentrée)</h2>
-        ${s.by_class.length ? `<div class="bars">${s.by_class.map((c) => `<div class="bar"><span>${esc(c.name)}</span>
-          <div class="bar-track"><div class="bar-fill" style="width:${(c.n / max) * 100}%"></div></div><span class="num">${c.n}</span></div>`).join('')}</div>`
-        : '<p class="muted">Importez vos élèves pour voir les statistiques par classe.</p>'}
+      <div class="home-col">
+        <div class="card"><h2 style="margin-top:0">Prêts par classe (depuis la rentrée)</h2>
+          ${s.by_class.length ? `<div class="bars">${s.by_class.map((c) => `<div class="bar"><span>${esc(c.name)}</span>
+            <div class="bar-track"><div class="bar-fill" style="width:${(c.n / max) * 100}%"></div></div><span class="num">${c.n}</span></div>`).join('')}</div>`
+          : '<p class="muted">Importez vos élèves pour voir les statistiques par classe.</p>'}
+        </div>
+        <div class="card"><h2 style="margin-top:0">Fonds par type</h2>
+          ${s.by_type.length ? `<div class="bars">${s.by_type.map((t) => `<div class="bar"><span>${esc(typeLabel(t.doc_type))}</span>
+            <div class="bar-track"><div class="bar-fill" style="width:${(t.n / maxType) * 100}%;background:var(--accent)"></div></div><span class="num">${t.n}</span></div>`).join('')}</div>`
+          : `<p class="muted">Catalogue vide. <a href="#/document/nouveau">Ajoutez un premier document</a> en scannant son ISBN.</p>`}
+        </div>
       </div>
       <div class="card"><h2 style="margin-top:0">Les plus empruntés</h2>
         ${s.top_documents.length ? `<ol>${s.top_documents.map((d) =>
           `<li><a href="#/document/${d.id}">${esc(d.title)}</a> <span class="muted small">(${d.n})</span></li>`).join('')}</ol>`
         : '<p class="muted">Pas encore de prêt cette année.</p>'}
       </div>
-      <div class="card"><h2 style="margin-top:0">Fonds par type</h2>
-        ${s.by_type.length ? `<div class="bars">${s.by_type.map((t) => `<div class="bar"><span>${esc(typeLabel(t.doc_type))}</span>
-          <div class="bar-track"><div class="bar-fill" style="width:${(t.n / maxType) * 100}%;background:var(--accent)"></div></div><span class="num">${t.n}</span></div>`).join('')}</div>`
-        : `<p class="muted">Catalogue vide. <a href="#/document/nouveau">Ajoutez un premier document</a> en scannant son ISBN.</p>`}
-      </div>
-      <div class="card"><h2 style="margin-top:0">Dernières acquisitions</h2>
-        ${s.recent.length ? s.recent.map((d) => `<a class="doc-cell" href="#/document/${d.id}" style="margin-bottom:.5rem;text-decoration:none;color:inherit">
-          ${cover(d)}<div><div class="doc-title">${esc(d.title)}</div><span class="cote">${esc(d.cote)}</span></div></a>`).join('')
-        : '<p class="muted">—</p>'}
-      </div>
     </div>
+    ${s.recent.length ? `<div class="card home-recent"><h2 style="margin-top:0">Dernières acquisitions</h2>
+      <div class="recent-strip">${s.recent.map((d) => `<a href="#/document/${d.id}" title="${esc(d.title)}">
+        ${cover(d, 'cover-md')}<span class="t">${esc(d.title)}</span><span class="cote">${esc(d.cote ?? '')}</span></a>`).join('')}</div></div>` : ''}
 
     <details class="card stats-more" id="stats-more">
       <summary><h2>📊 Statistiques détaillées</h2><span class="muted small">prêts par mois, lecteurs, rotation du fonds, classes…</span></summary>

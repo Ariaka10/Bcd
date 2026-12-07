@@ -88,8 +88,7 @@ async function renderDetail(app, d) {
       <div class="row">
         ${isCataloguer() ? '' : `<button class="btn" id="reserve">🔖 Réserver pour…</button>
         <button class="btn" id="to-list">📋 Ajouter à une liste</button>`}
-        <a class="btn" href="#/document/${d.id}/modifier">✏️ Modifier</a>
-        ${isAdmin() ? '<button class="btn btn-danger" id="del">🗑️ Supprimer</button>' : ''}</div></div>
+        <a class="btn" href="#/document/${d.id}/modifier">✏️ Modifier</a></div></div>
     <div class="card doc-detail">
       <div>${cover(d, 'cover-lg')}
         ${coverCredit(d)}
@@ -134,7 +133,8 @@ async function renderDetail(app, d) {
           <span class="small ${c.due_at < today() ? 'badge badge-late' : 'muted'}">à rendre le ${fmtDate(c.due_at)}</span>`
           : '<span class="badge badge-ok">En rayon</span>'}</td>
         <td class="num">${isAdmin() && !c.loan_id ? `<button class="icon-btn del-copy" data-id="${c.id}" title="Supprimer l'exemplaire">🗑️</button>` : ''}</td>
-      </tr>`).join('') || `<tr><td colspan="7" class="muted">${periodical ? 'Aucun numéro : ajoutez le dernier reçu.' : 'Aucun exemplaire'}</td></tr>`}</tbody></table></div></div>`;
+      </tr>`).join('') || `<tr><td colspan="7" class="muted">${periodical ? 'Aucun numéro : ajoutez le dernier reçu.' : 'Aucun exemplaire'}</td></tr>`}</tbody></table></div></div>
+    ${isAdmin() ? `<div class="danger-zone no-print"><button class="btn btn-sm btn-danger-soft" id="del">🗑️ Supprimer ${periodical ? 'ce magazine' : 'ce livre'} du catalogue</button></div>` : ''}`;
 
   if ($('#to-list')) $('#to-list').onclick = () => addToListDialog([d.id]);
   if ($('#reserve')) $('#reserve').onclick = () => reserveDialog(d);

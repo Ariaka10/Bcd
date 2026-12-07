@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { esc, toast, formData, confirmBox, fmtDate, modal, restoredCoversText, checkedCoversHtml, $, $$ } from '../ui.js';
+import { esc, toast, formData, confirmBox, fmtDate, fmtSize, modal, restoredCoversText, checkedCoversHtml, $, $$ } from '../ui.js';
 import { state, navigate } from '../state.js';
 import { runUpdate } from '../update.js';
 import { renderCloudCard } from '../cloud.js';
@@ -285,30 +285,97 @@ function restored(r) {
 // Tableau des sauvegardes locales : seulement la plus récente, sauf si on demande à tout voir.
 let backupsExpanded = false;
 
+/** « Aujourd'hui 18:44 », « Hier 16:30 », sinon « 02/12/2026 16:30 ». */
+function backupWhen(d) {
+  const t = new Date(d);
+  const hm = t.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(new Date()) - day(t)) / 86400000);
+  return diff === 0 ? `Aujourd'hui ${hm}` : diff === 1 ? `Hier ${hm}` : `${fmtDate(d)} ${hm}`;
+}
+const daysText = (n) => (n <= 0 ? 'aujourd\'hui' : n === 1 ? 'hier' : `il y a ${n} jours`);
+const KIND_LABEL = { manuelle: 'à la demande' };
+const lower = (str) => str.charAt(0).toLowerCase() + str.slice(1);
+
+/**
+ * État des trois endroits où la BCD est copiée : cet ordinateur, la clé USB, le Nuage.
+ * `ok` (vert), `warn` (orange : une chose à faire, avec le lien pour la faire), `off` (pas activé, sans reproche).
+ */
+function backupStatus({ dir, items }, x, usb, c) {
+  const local = !dir ? { level: 'warn', text: 'Pas de sauvegarde automatique ici', hint: 'Exportez une copie de temps en temps.' }
+    : items.length ? { level: 'ok', text: `Dernière : ${lower(backupWhen(items[0].date))}`, hint: 'Automatique, rien à faire.' }
+      : { level: 'warn', text: 'Aucune pour le moment', hint: '<a href="#" data-act="now">Sauvegarder maintenant</a>' };
+  const usbSet = Boolean(x.dir) || Boolean(usb.keys?.length);
+  const key = !usbSet ? { level: 'warn', text: 'Aucune clé choisie', hint: '<a href="#" data-act="extra">Choisir une clé</a>' }
+    : x.days_since == null ? { level: 'warn', text: 'Aucune copie pour le moment', hint: 'Branchez la clé avant de fermer BCD.' }
+      : x.days_since >= 7 ? { level: 'warn', text: `Dernière copie ${daysText(x.days_since)}`, hint: 'Branchez la clé avant de fermer BCD.' }
+        : { level: 'ok', text: `Dernière copie ${daysText(x.days_since)}`, hint: 'Faite à la fermeture, clé branchée.' };
+  const cloud = !c?.enabled ? { level: 'off', text: 'Désactivé', hint: '<a href="#" data-act="cloud">Activer</a> (copie chiffrée chaque jour)' }
+    : !c.key_ok ? { level: 'warn', text: 'Envois arrêtés', hint: '<a href="#" data-act="cloud">Retapez la phrase secrète</a>' }
+      : c.days_since == null || c.days_since >= 7
+        ? { level: 'warn', text: c.days_since == null ? 'Aucune copie envoyée' : `Dernière copie ${daysText(c.days_since)}`, hint: '<a href="#" data-act="cloud">Voir ce qui bloque</a>' }
+        : { level: 'ok', text: `Dernière copie ${daysText(c.days_since)}`, hint: 'Chiffrée, envoyée chaque jour.' };
+  return [
+    { icon: '💻', name: 'Cet ordinateur', short: 'cet ordinateur', ...local },
+    { icon: '🔑', name: 'Clé USB', short: 'la clé USB', ...key },
+    { icon: '☁️', name: 'Nuage', short: 'le Nuage', ...cloud },
+  ];
+}
+
+/** Phrase du haut : tout est à l'abri, ou ce qu'il reste à faire. */
+function backupHeadline(tiles) {
+  const todo = tiles.filter((t) => t.level === 'warn');
+  if (!todo.length) return '✅ Les données de la BCD sont à l\'abri.';
+  const okLocal = tiles[0].level === 'ok';
+  return `${okLocal ? '✅ À l\'abri sur cet ordinateur · ' : ''}⚠️ ${todo.length > 1 ? `${todo.length} choses à faire` : 'une chose à faire'} : ${todo.map((t) => t.short).join(', ')}`;
+}
+
 async function renderBackups() {
   const box = $('#backups');
   if (!box) return; // page quittée entre-temps
-  const { dir, items } = await api.get('/admin/backups');
-  box.innerHTML = `<h2 style="margin-top:0">💾 Sauvegardes</h2>
-    <p class="muted">Toutes les données de la BCD (catalogue, élèves, prêts, listes) tiennent dans un seul fichier.
-      Pensez à en garder une copie sur une clé USB de temps en temps.</p>
-    <div class="row">
-      <a class="btn btn-primary" href="/api/admin/backup" download>⬇️ Enregistrer une sauvegarde…</a>
-      <label class="btn" style="font-weight:500">📂 Restaurer depuis un fichier…
-        <input type="file" id="restore-file" accept=".bcdl,.bcdx,.sqlite,.db" hidden></label>
-      ${dir ? '<button class="btn" id="backup-now">💾 Sauvegarder maintenant</button>' : ''}</div>
-    ${dir ? `<h3>Sauvegardes enregistrées sur cet ordinateur</h3>
-      <p class="small muted">Sauvegardes automatiques : toutes les 30 minutes pendant l'utilisation s'il y a eu des changements (les 12 dernières), et à chaque fermeture (les 15 dernières). Chaque modification est en plus enregistrée immédiatement : une coupure de courant ne fait pas perdre le travail de la journée.
-        Elles sont rangées par type dans des sous-dossiers ; un fichier LISEZ-MOI explique lequel choisir.<br>
-        Dossier : <code>${esc(dir)}</code></p>
-      ${items.length ? `<div class="table-wrap"><table ${backupsExpanded ? '' : 'data-no-tools'}><thead><tr><th>Date</th><th>Type</th><th class="num">Taille</th><th></th></tr></thead>
-        <tbody>${items.slice(0, backupsExpanded ? items.length : 1).map((b) => `<tr><td>${fmtDate(b.date)} ${new Date(b.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</td>
-          <td>${esc(b.kind)}</td><td class="num">${(b.size / 1024 / 1024).toFixed(1).replace('.', ',')} Mo</td>
+  const [list, x, usb, c] = await Promise.all([api.get('/admin/backups'), api.get('/admin/extra-backup').catch(() => ({})),
+    api.get('/app/usb').catch(() => ({ supported: false, keys: [] })), api.get('/admin/cloud').catch(() => null)]);
+  if (!$('#backups')) return;
+  const { dir, items } = list;
+  const tiles = backupStatus(list, x, usb, c);
+  const shown = items.slice(0, backupsExpanded ? items.length : 2);
+  box.innerHTML = `<div class="row"><h2 class="grow" style="margin:0">💾 Sauvegardes</h2>
+      ${dir ? '<button class="btn btn-primary btn-lg" id="backup-now">💾 Sauvegarder maintenant</button>'
+        : '<a class="btn btn-primary btn-lg" href="/api/admin/backup" download>📤 Exporter une copie (fichier)…</a>'}</div>
+    <p class="backup-headline">${backupHeadline(tiles)}</p>
+    <div class="backup-status">${tiles.map((t) => `<div class="backup-tile ${t.level}"><b>${t.icon} ${t.name}</b>
+      <span>${esc(t.text)}</span><span class="small">${t.hint}</span></div>`).join('')}</div>
+    ${dir ? `<h3 style="margin-bottom:.4rem">Sauvegardes sur cet ordinateur</h3>
+      ${items.length ? `<div class="table-wrap"><table ${backupsExpanded ? '' : 'data-no-tools'}><thead><tr><th>Date</th><th>Faite</th><th class="num">Taille</th><th></th></tr></thead>
+        <tbody>${shown.map((b) => `<tr><td>${backupWhen(b.date)}</td>
+          <td>${esc(KIND_LABEL[b.kind] ?? b.kind)}</td><td class="num">${fmtSize(b.size)}</td>
           <td class="num"><div class="row-actions"><button class="btn btn-sm check" data-name="${esc(b.name)}">🔍 Vérifier</button>
-            <button class="btn btn-sm restore" data-name="${esc(b.name)}">↩️ Restaurer</button></div></td></tr>`).join('')}</tbody></table></div>
-        ${items.length > 1 ? `<button class="btn btn-sm btn-ghost" id="backups-more">${backupsExpanded ? '▲ Voir moins'
-          : `▼ Voir plus <span class="muted">(${items.length - 1} autre${items.length > 2 ? 's' : ''})</span>`}</button>` : ''}`
-        : '<p class="muted">Aucune pour le moment.</p>'}` : ''}`;
+            <button class="btn btn-sm restore" data-name="${esc(b.name)}" data-when="${esc(lower(backupWhen(b.date)))}">↩️ Revenir à cette sauvegarde</button></div></td></tr>`).join('')}</tbody></table></div>`
+        : '<p class="muted">Aucune pour le moment.</p>'}` : ''}
+    <div class="row backup-more-row">
+      <span class="grow">${items.length > 2 ? `<button class="btn btn-sm btn-ghost" id="backups-more">${backupsExpanded ? '▲ Voir moins'
+        : items.length === 3 ? '▼ Voir l\'autre' : `▼ Voir les ${items.length - 2} autres`}</button>` : ''}</span>
+      ${dir ? '<a class="btn btn-sm" href="/api/admin/backup" download>📤 Exporter une copie (fichier)…</a>' : ''}
+      <label class="btn btn-sm" style="font-weight:500">📂 Restaurer depuis un fichier…
+        <input type="file" id="restore-file" accept=".bcdl,.bcdx,.sqlite,.db" hidden></label></div>
+    <details class="backup-help"><summary>ℹ️ Comment ça marche ?</summary>
+      <p>Toutes les données de la BCD (catalogue, élèves, prêts, listes) tiennent dans un seul fichier de sauvegarde.</p>
+      ${dir ? `<ul>
+        <li><b>Automatiquement</b> : toutes les 30 minutes pendant l'utilisation s'il y a eu des changements (les 12 dernières),
+          et à chaque fermeture (les 15 dernières).</li>
+        <li><b>À chaque modification</b>, en plus : une coupure de courant ne fait pas perdre le travail de la journée.</li>
+        <li>Les couvertures sont rangées une seule fois, chiffrées, dans le dossier <code>Couvertures</code> : les sauvegardes restent légères.</li>
+        <li>Elles sont rangées par type dans des sous-dossiers ; un fichier LISEZ-MOI explique lequel choisir.</li></ul>
+        <p>Dossier : <code>${esc(dir)}</code></p>` : ''}
+      <p><b>Exporter une copie</b> enregistre un fichier complet où vous voulez (pour l'emporter ou l'archiver).
+        <b>Revenir à une sauvegarde</b> remplace les données actuelles ; une copie de sécurité de l'état actuel est faite avant.</p></details>`;
+  for (const a of $$('[data-act]', box)) {
+    a.onclick = (e) => {
+      e.preventDefault();
+      if (a.dataset.act === 'now') return $('#backup-now')?.click();
+      $(`#${a.dataset.act}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  }
   const more = $('#backups-more', box);
   if (more) more.onclick = () => { backupsExpanded = !backupsExpanded; renderBackups(); };
 
@@ -347,7 +414,7 @@ async function renderBackups() {
   }
   for (const b of $$('.restore', box)) {
     b.onclick = async () => {
-      if (!(await confirmBox(`Restaurer la sauvegarde du ${b.closest('tr').cells[0].textContent} ? ${WARN}`, { danger: true, ok: 'Restaurer' }))) return;
+      if (!(await confirmBox(`Revenir à la sauvegarde « ${b.dataset.when} » ? ${WARN}`, { danger: true, ok: 'Revenir à cette sauvegarde' }))) return;
       try { restored(await api.post(`/admin/backups/${encodeURIComponent(b.dataset.name)}/restore`)); } catch (err) { toast(err.message, 'error'); }
     };
   }
@@ -384,7 +451,7 @@ async function renderVersion() {
 /* ---------- Copie sur clé USB ---------- */
 
 // Réponse à « Clé USB détectée » : la carte se met à jour si la page Paramètres est ouverte.
-window.addEventListener('bcd-usb-changed', () => renderExtra());
+window.addEventListener('bcd-usb-changed', () => { renderExtra(); renderBackups(); });
 
 async function renderExtra() {
   const box = $('#extra');

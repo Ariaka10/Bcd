@@ -289,7 +289,8 @@
 <figure class="mid"><img src="img/fiche-livre.jpg" alt="Fiche d'un livre"><figcaption>La fiche d'un livre et ses exemplaires</figcaption></figure>
 <ul>
   <li><b>En haut</b> : <span class="btn">Réserver pour…</span>, <span class="btn">Ajouter à une liste</span>,
-    <span class="btn">Modifier</span>, <span class="btn">Supprimer</span> (administrateur), et les flèches pour passer au livre suivant.</li>
+    <span class="btn">Modifier</span>, et les flèches pour passer au livre suivant. Le bouton
+    <span class="btn">Supprimer ce livre du catalogue</span> (administrateur) est rangé tout en bas de la fiche, pour éviter un clic par erreur.</li>
   <li><b>La couverture</b> : le bouton <span class="btn">Couverture ▾</span> permet de chercher d'autres couvertures
     par titre et auteur, de prendre une photo ou de coller une image.</li>
   <li><b>Les avis des élèves</b> (😍 🙂 😐) et le nombre de prêts.</li>
@@ -342,7 +343,7 @@
 <div class="duo">
   <figure><img src="img/import-livres.jpg" alt="Importer des livres"><figcaption>Catalogue → Importer</figcaption></figure>
   <div>
-    <p>Pour reprendre les livres d'un autre logiciel : <b>Hibouthèque</b>, <b>BCDI</b>, <b>PMB</b>, ou un tableau Excel.</p>
+    <p>Pour reprendre les livres d'un autre logiciel : <b>Hibouthèque</b>, ou un tableau Excel.</p>
     <p>BCD reconnaît les colonnes, montre un <b>aperçu avant l'import</b>, regroupe les exemplaires d'un même livre et
       garde les numéros d'origine. Les livres déjà présents sont ignorés.</p>
     <p>Réservé à l'administrateur.</p>
@@ -623,6 +624,10 @@
 
 <h2>Sur l'ordinateur (automatique)</h2>
 <figure class="mid"><img src="img/parametres-sauvegardes.jpg" alt="Sauvegardes"><figcaption>Paramètres → Sauvegardes</figcaption></figure>
+<p>En haut de l'onglet, <b>trois cases</b> disent d'un coup d'œil où en sont les copies : <b>cet ordinateur</b>, la
+  <b>clé USB</b> et le <b>Nuage</b>. Vert : tout va bien. Orange : une chose à faire, avec le lien pour la faire
+  (brancher la clé, retaper la phrase secrète…). La phrase au-dessus résume : « Les données de la BCD sont à l'abri », ou ce
+  qu'il reste à faire.</p>
 <ul>
   <li>Chaque modification est enregistrée immédiatement : une coupure de courant ne fait pas perdre la journée.</li>
   <li>Une sauvegarde <b>toutes les 30 minutes</b> pendant l'utilisation (s'il y a eu des changements) et <b>à chaque fermeture</b>.</li>
@@ -631,10 +636,15 @@
     <i>3 - Manuelles</i>, <i>4 - Avant une mise à jour</i>, <i>5 - Avant une restauration</i>. Chaque fichier <i>.bcdl</i> porte la date
     et l'heure de la sauvegarde ; un fichier <i>LISEZ-MOI</i> explique lequel choisir.</li>
   <li>Les images des couvertures sont rangées <b>une seule fois</b> dans le dossier <i>Couvertures</i>, chiffré et lisible
-    seulement par BCD, au lieu d'être recopiées dans chaque sauvegarde : une sauvegarde ne pèse que quelques Mo.
+    seulement par BCD, au lieu d'être recopiées dans chaque sauvegarde : une sauvegarde pèse souvent moins d'un Mo.
     <b>Ne supprimez pas ce dossier</b> ; il est recopié sur la clé USB et, si elle est activée, dans le Nuage.</li>
-  <li>Le tableau montre la plus récente ; <b>Voir plus</b> montre les autres. <span class="btn">🔍 Vérifier</span> relit une
-    sauvegarde sans rien changer et montre ce qu'elle contient ; <span class="btn">↩️ Restaurer</span> revient à cet état.</li>
+  <li>Le tableau montre les deux plus récentes ; <b>Voir les autres</b> montre le reste. <span class="btn">🔍 Vérifier</span> relit une
+    sauvegarde sans rien changer et montre ce qu'elle contient ; <span class="btn">↩️ Revenir à cette sauvegarde</span>
+    remet la BCD dans cet état (une copie de l'état actuel est faite avant).</li>
+  <li><span class="btn">💾 Sauvegarder maintenant</span> en fait une tout de suite (avant un gros changement, par exemple).
+    Sous le tableau, <span class="btn">📤 Exporter une copie (fichier)…</span> enregistre un fichier complet où vous voulez, et
+    <span class="btn">📂 Restaurer depuis un fichier…</span> reprend une sauvegarde venue d'ailleurs (clé USB, autre ordinateur).
+    Le détail du fonctionnement est replié dans <b>Comment ça marche ?</b></li>
 </ul>
 
 <h2>Sur une clé USB (fortement conseillé)</h2>

@@ -2,6 +2,16 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.10.4] — 2026-12-08 · « Tous les livres » plus léger
+
+- **« Tous les livres » par pages de 100** : avec une vraie BCD (2 200 livres), afficher tout l'inventaire d'un coup
+  faisait monter BCD à environ 250 Mo de mémoire. La liste se parcourt maintenant page par page (← Précédent, numéro de
+  page, Suivant →) ; le compteur en haut, la recherche, les filtres et le tri portent toujours sur tout le catalogue.
+- **Imprimer** (bouton, menu ou Ctrl+P) sort toujours l'inventaire complet : tous les livres sont chargés le temps de
+  l'aperçu, puis la page affichée revient.
+- Le tri en cliquant sur les en-têtes est retiré de ce tableau (il ne triait que la page affichée) : le menu « Trier par »
+  classe tout le catalogue.
+
 ## [1.10.3] — 2026-12-08 · Version de secours 32 bits, BCD dans le navigateur
 
 - **Windows 32 bits : version de secours.** Electron ne fabrique plus de version 32 bits pour Windows depuis

@@ -1,7 +1,7 @@
 /** Catalogue : recherche, « Tous les livres » (inventaire complet) et gestion des thèmes. */
 import { api, qs } from '../api.js';
 import { rememberResults } from '../doc-nav.js';
-import { esc, cover, toast, modal, confirmBox, formData, plural, readTextFile, debounce, $, $$ } from '../ui.js';
+import { esc, cover, toast, modal, confirmBox, formData, plural, readTextFile, debounce, printPreview, $, $$ } from '../ui.js';
 import { state, navigate, isAdmin, isCataloguer, typeLabel, loadThemes, themeChips } from '../state.js';
 
 const selected = new Set();
@@ -135,21 +135,42 @@ async function renderSearch(app, query) {
 
 /* ---------- Tous les livres (inventaire) ---------- */
 
+// Pages de 100 livres : un tableau de 2 000 lignes d'un coup pèse plus de 100 Mo de mémoire dans la fenêtre.
+// L'impression charge toujours tout l'inventaire, le temps de l'aperçu.
+const INVENTORY_PAGE = 100;
+
 async function renderInventory(app, query) {
   const q = { sort: 'number', ...query };
   const types = Object.entries(state.meta.doc_types);
-  const res = await api.get('/documents' + qs({ ...q, limit: 5000 }));
+  const res = await api.get('/documents' + qs({ ...q, limit: INVENTORY_PAGE, with_totals: 1 }));
   rememberResults(q, 'Tous les livres');
-  const copies = res.items.reduce((n, d) => n + d.copies_count, 0);
-  const available = res.items.reduce((n, d) => n + d.available_count, 0);
+  const copies = res.copies_total;
+  const available = res.available_total;
+  const pages = Math.max(1, Math.ceil(res.total / INVENTORY_PAGE));
   const stateLabel = (s) => [...new Set(String(s ?? '').split(','))].filter((x) => x && x !== 'ok').map((x) => STATES[x]).join(', ');
+  const rowsHtml = (items) => items.map((d) => `<tr>
+        <td class="no-print"><input type="checkbox" class="sel" value="${d.id}" ${selected.has(d.id) ? 'checked' : ''}></td>
+        <td class="nowrap"><b>${esc(d.numbers ?? '—')}</b></td>
+        <td><a href="#/document/${d.id}">${esc(d.title)}</a></td>
+        <td class="small">${esc(d.authors ?? '')}</td>
+        <td><span class="cote">${esc(d.cote ?? '')}</span></td>
+        <td class="small">${esc(typeLabel(d.doc_type))}</td>
+        <td>${themeChips(d.theme_ids)}</td>
+        <td class="small">${esc(stateLabel(d.states))}</td>
+        <td class="num"><span class="badge ${d.available_count ? 'badge-ok' : 'badge-late'}">${d.available_count}/${d.copies_count}</span></td>
+      </tr>`).join('');
+  const pager = pages > 1 ? `<div class="pager no-print">
+        <button type="button" class="btn btn-sm" data-page="${res.page - 1}" ${res.page <= 1 ? 'disabled' : ''}>← Précédent</button>
+        <label class="check">Page <select id="inv-page" style="width:auto">${Array.from({ length: pages }, (_, i) =>
+          `<option value="${i + 1}" ${i + 1 === res.page ? 'selected' : ''}>${i + 1}</option>`).join('')}</select> sur ${pages}</label>
+        <button type="button" class="btn btn-sm" data-page="${res.page + 1}" ${res.page >= pages ? 'disabled' : ''}>Suivant →</button></div>` : '';
 
   app.innerHTML = `
     <div class="page-head"><div><h1>Tous les livres</h1>
       <p class="muted">${plural(res.total, 'titre')} · ${plural(copies, 'exemplaire')} · ${available} en rayon · ${copies - available} sortis ou indisponibles</p></div>
       <div class="row no-print">
         <a class="btn" href="/api/documents/export.csv${qs(q)}" download>⬇️ Exporter (Excel / CSV)</a>
-        <button class="btn btn-primary" onclick="bcdPrint()">🖨️ Imprimer</button></div></div>
+        <button class="btn btn-primary" id="inv-print" data-print-all>🖨️ Imprimer</button></div></div>
     ${tabs('all')}
     <form class="row card no-print" id="filters" style="margin-bottom:1rem">
       <input type="search" name="q" value="${esc(q.q ?? '')}" placeholder="🔎 Titre, auteur, n°, mot-clé…" autocomplete="off" style="flex:1 1 220px;width:auto">
@@ -164,21 +185,27 @@ async function renderInventory(app, query) {
           .map(([v, l]) => `<option value="${v}" ${q.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     </form>
     <p class="print-only"><b>${esc(state.info.school_name)}</b> — inventaire au ${new Date().toLocaleDateString('fr-FR')} : ${plural(res.total, 'titre')}, ${plural(copies, 'exemplaire')}</p>
-    ${res.items.length ? `<div class="table-wrap"><table class="dense">
+    ${res.items.length ? `<div class="table-wrap"><table class="dense" data-no-tools>
       <thead><tr><th class="no-print"><input type="checkbox" id="check-page"></th><th>N°</th><th>Titre</th><th>Auteur(s)</th><th>Cote</th>
         <th>Type</th><th>Thèmes</th><th>État</th><th class="num">En rayon</th></tr></thead>
-      <tbody>${res.items.map((d) => `<tr>
-        <td class="no-print"><input type="checkbox" class="sel" value="${d.id}" ${selected.has(d.id) ? 'checked' : ''}></td>
-        <td class="nowrap"><b>${esc(d.numbers ?? '—')}</b></td>
-        <td><a href="#/document/${d.id}">${esc(d.title)}</a></td>
-        <td class="small">${esc(d.authors ?? '')}</td>
-        <td><span class="cote">${esc(d.cote ?? '')}</span></td>
-        <td class="small">${esc(typeLabel(d.doc_type))}</td>
-        <td>${themeChips(d.theme_ids)}</td>
-        <td class="small">${esc(stateLabel(d.states))}</td>
-        <td class="num"><span class="badge ${d.available_count ? 'badge-ok' : 'badge-late'}">${d.available_count}/${d.copies_count}</span></td>
-      </tr>`).join('')}</tbody></table></div>` : '<div class="empty">Aucun livre.</div>'}
+      <tbody id="inv-rows">${rowsHtml(res.items)}</tbody></table></div>` : '<div class="empty">Aucun livre.</div>'}
+    ${pager}
     <div id="selbar"></div>`;
+
+  const goPage = (p) => navigate('#/inventaire' + qs({ ...q, page: p > 1 ? p : undefined }));
+  for (const btn of $$('[data-page]')) btn.onclick = () => goPage(Number(btn.dataset.page));
+  if ($('#inv-page')) $('#inv-page').onchange = (e) => goPage(Number(e.target.value));
+  // Imprimer : tout l'inventaire (pas seulement la page), puis retour à la page affichée à la fermeture de l'aperçu.
+  $('#inv-print').onclick = async () => {
+    const body = $('#inv-rows');
+    if (!body) return printPreview();
+    const all = res.total > res.items.length ? (await api.get('/documents' + qs({ ...q, page: undefined, limit: 5000 }))).items : res.items;
+    body.innerHTML = rowsHtml(all);
+    const dlg = await printPreview();
+    body.innerHTML = ''; // l'aperçu a sa propre copie : la fenêtre n'a pas à garder les 2 000 lignes
+    dlg.addEventListener('close', () => { body.innerHTML = rowsHtml(res.items); bindSelection(q, res.total); });
+  };
+
 
   const f = $('#filters');
   const apply = () => navigate('#/inventaire' + qs(formData(f)));

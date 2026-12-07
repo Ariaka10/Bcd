@@ -36,3 +36,18 @@ test('Fenêtre habituelle ou serveur seul : pas de bouton « Fermer BCD »', asy
     assert.equal(r.status, 400);
   } finally { s.close(); }
 });
+
+test('Tous les livres par pages : totaux d\'exemplaires sur toute la sélection', async () => {
+  const db = openDb(':memory:');
+  const { searchDocuments } = await import('../server/routes/documents.js');
+  const ins = db.prepare('INSERT INTO documents (title, doc_type) VALUES (?, ?)');
+  const cp = db.prepare('INSERT INTO copies (document_id, barcode) VALUES (?, ?)');
+  for (let i = 1; i <= 250; i++) { const id = ins.run(`Livre ${i}`, 'album').lastInsertRowid; cp.run(id, `A${i}`); if (i % 5 === 0) cp.run(id, `B${i}`); }
+  const r = searchDocuments(db, { limit: 100, page: 3, with_totals: 1, sort: 'number' });
+  assert.equal(r.items.length, 50);
+  assert.equal(r.total, 250);
+  assert.equal(r.copies_total, 300);
+  assert.equal(r.available_total, 300);
+  assert.equal(searchDocuments(db, { limit: 100 }).copies_total, undefined);
+  db.close();
+});

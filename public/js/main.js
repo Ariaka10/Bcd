@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { $, esc, toast, printPreview } from './ui.js';
+import { $, esc, toast, printPreview, confirmBox } from './ui.js';
 import { initTables } from './tables.js';
 import { runUpdate } from './update.js';
 import { watchUsb } from './usb.js';
@@ -183,11 +183,32 @@ async function checkUpdate() {
   if (inst) inst.onclick = () => runUpdate(u);
 }
 
+/**
+ * BCD ouverte dans le navigateur : fermer l'onglet ne ferme pas BCD. Ce bouton fait ce que fait la fermeture de
+ * la fenêtre habituelle (sauvegarde, copie sur la clé USB, copie en ligne si elle est réglée), puis arrête BCD.
+ */
+function browserQuitButton() {
+  const b = document.createElement('button');
+  b.className = 'btn browser-quit no-print';
+  b.innerHTML = '⏻ Fermer BCD';
+  b.title = 'Sauvegarder et arrêter BCD (fermer l\'onglet ne suffit pas)';
+  b.onclick = async () => {
+    if (!await confirmBox('Fermer BCD ? Une sauvegarde est faite, puis BCD s\'arrête. Pour la rouvrir : raccourci « BCD dans le navigateur ».', { ok: 'Fermer BCD' })) return;
+    let r = {};
+    try { r = await api.post('/app/quit', {}); } catch (e) { toast(e.message, 'error'); return; }
+    document.body.innerHTML = `<div class="closed-screen"><div class="card"><div style="font-size:2.5rem">${r.cloud ? '☁️' : '👋'}</div>
+      <h2>${r.cloud ? 'Sauvegarde en ligne, puis fermeture…' : 'BCD est fermée'}</h2>
+      <p class="muted">Les données sont sauvegardées. Vous pouvez fermer cet onglet.</p></div></div>`;
+  };
+  document.body.append(b);
+}
+
 async function start() {
   try {
     [state.info, state.meta] = await Promise.all([api.get('/public/info'), api.get('/meta')]);
     document.title = `${state.info.school_name} — BCD`;
     if (!state.info.needs_setup) state.user = (await api.get('/me')).user;
+    if (state.info.browser_mode) browserQuitButton();
   } catch (e) {
     toast('Serveur injoignable', 'error');
   }

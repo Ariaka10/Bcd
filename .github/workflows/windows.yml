@@ -73,6 +73,23 @@ jobs:
           if (-not $text.StartsWith('OK')) { throw "Échec du démarrage" }
           if (-not (Test-Path "$env:BCD_DATA_DIR\bcd.sqlite")) { throw "Base de données non créée" }
 
+      # « BCD dans le navigateur » : raccourci du menu Démarrer et lanceur .vbs présents ; BCD.exe --navigateur démarre
+      # sans fenêtre, sert la page, et s'arrête avec « Fermer BCD » (comme le bouton de la page).
+      - name: Tester le mode navigateur
+        shell: pwsh
+        run: |
+          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\BCD dans le navigateur.lnk"
+          if (-not (Test-Path $lnk)) { throw "Raccourci « BCD dans le navigateur » absent du menu Démarrer" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\BCD\BCD dans le navigateur.vbs")) { throw "Lanceur .vbs absent" }
+          $result = "$env:RUNNER_TEMP\bcd-smoke-nav.txt"
+          $env:BCD_SMOKE_TEST = $result
+          $env:BCD_DATA_DIR = "$env:RUNNER_TEMP\bcd-data"
+          $p = Start-Process -FilePath "$env:LOCALAPPDATA\Programs\BCD\BCD.exe" -ArgumentList '--navigateur' -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "Le mode navigateur ne s'est pas arrêté avec « Fermer BCD »" }
+          $text = Get-Content $result -Raw
+          Write-Host $text
+          if (-not $text.StartsWith('OK mode=navigateur')) { throw "Échec du mode navigateur" }
+
       - name: Tester la version zip (sans installation)
         shell: pwsh
         run: |
@@ -149,11 +166,11 @@ jobs:
             $machine = [BitConverter]::ToUInt16($b, $pe + 4)
             if ($machine -ne 0x14c) { throw "$exe n'est pas un programme 32 bits (machine 0x{0:x})" -f $machine }
           }
-          function Test-Start($exe, $name) {
+          function Test-Start($exe, $name, $flag) {
             $result = Join-Path $env:RUNNER_TEMP "bcd-smoke-$name.txt"
             $env:BCD_SMOKE_TEST = $result
             $env:BCD_DATA_DIR = Join-Path $env:RUNNER_TEMP "bcd-data-$name"
-            $p = Start-Process -FilePath $exe -PassThru
+            $p = if ($flag) { Start-Process -FilePath $exe -ArgumentList $flag -PassThru } else { Start-Process -FilePath $exe -PassThru }
             if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "$name : l'application ne s'est pas fermée à temps" }
             $text = Get-Content $result -Raw
             Write-Host $text
@@ -164,6 +181,8 @@ jobs:
           Expand-Archive -Path $zip.FullName -DestinationPath $dir -Force
           Test-32bits "$dir\BCD.exe"
           Test-Start "$dir\BCD.exe" 'zip32'
+          if (-not (Test-Path "$dir\BCD dans le navigateur.vbs")) { throw "Lanceur .vbs absent de la version zip 32 bits" }
+          Test-Start "$dir\BCD.exe" 'nav32' '--navigateur'
           # Installateur 32 bits sur ce Windows 64 bits : en mode silencieux, il passe outre le conseil
           # « prenez plutôt la version 64 bits » et remplace la version installée plus haut.
           $installer = Get-ChildItem dist32\Installer-32bits-BCD-*.exe | Select-Object -First 1
@@ -176,7 +195,7 @@ jobs:
         shell: bash
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          cp dist32/win-unpacked/resources/app.asar "dist32/BCD-32bits-app-$VERSION.asar"
+          cp dist32/win-ia32-unpacked/resources/app.asar "dist32/BCD-32bits-app-$VERSION.asar"
           node -e "
             const fs = require('fs'), crypto = require('crypto');
             const v = process.argv[1], f = 'dist32/BCD-32bits-app-' + v + '.asar', buf = fs.readFileSync(f);

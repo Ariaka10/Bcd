@@ -2,14 +2,14 @@
  * Application de bureau (Windows) : démarre le serveur BCD en interne, uniquement accessible
  * depuis cet ordinateur, et l'affiche dans une fenêtre. Aucune installation de Node.js nécessaire.
  */
-import { app, BrowserWindow, Menu, shell, net, dialog } from 'electron';
+import { app, BrowserWindow, Menu, shell, net, dialog, Tray, nativeImage } from 'electron';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
-import { autoBackup, copyToExtraDir, startPeriodicBackups, packFile, organizeBackups, kindDir, datedName, pruneDir } from '../server/backup.js';
+import { IN_PROGRESS, autoBackup, copyToExtraDir, startPeriodicBackups, packFile, organizeBackups, kindDir, datedName, pruneDir } from '../server/backup.js';
 import { setFetch } from '../server/notice.js';
 import { createUsbWatcher } from '../server/usb.js';
 import { listDrives } from './drives.js';
@@ -20,6 +20,9 @@ import { checkForUpdate, updateInfo, installUpdate, updateProgress } from './upd
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SMOKE_TEST = process.env.BCD_SMOKE_TEST; // chemin d'un fichier de résultat : test automatique
+// « BCD dans le navigateur » (BCD.exe --navigateur) : pas de fenêtre ; BCD s'ouvre dans Edge, Firefox… Une icône près
+// de l'horloge montre qu'elle tourne ; on l'arrête avec « Fermer BCD » (dans la page ou depuis l'icône).
+const BROWSER = process.argv.includes('--navigateur') || process.env.BCD_NAVIGATEUR === '1';
 
 // Sans accélération graphique : 60 à 80 Mo de mémoire en moins (pas de processus GPU complet), et pas de fenêtre
 // noire avec les pilotes graphiques anciens des PC d'école. L'interface de BCD n'a pas d'animation lourde.
@@ -40,12 +43,16 @@ const DEVTOOLS = !app.isPackaged || process.env.BCD_DEVTOOLS === '1';
 let cloud; // sauvegarde en ligne chiffrée
 let cloudBaseline = 0; // modifications de la base au dernier envoi
 let cloudDoneOnClose = false;
+let origin; // adresse locale de BCD (http://127.0.0.1:port)
+let tray; // mode navigateur : icône près de l'horloge
+let quitting = false;
 
 if (!app.requestSingleInstanceLock()) {
   // Déjà ouverte : on remet simplement la fenêtre existante au premier plan.
   app.quit();
 } else {
   app.on('second-instance', () => {
+    if (BROWSER) { if (origin) shell.openExternal(origin); return; }
     if (!win) return;
     if (win.isMinimized()) win.restore();
     win.focus();
@@ -139,11 +146,14 @@ async function start() {
     updateProgress,
     checkUpdate: checkForUpdate,
     onKiosk: (on, { quit } = {}) => setKioskWindow(on, quit),
+    browserMode: BROWSER,
+    quitApp: BROWSER ? quitFromBrowser : undefined,
     chooseFolder: async () => {
-      const r = await dialog.showOpenDialog(win, {
+      const opts = {
         title: 'Choisir le dossier de sauvegarde (clé USB…)',
         properties: ['openDirectory', 'createDirectory'],
-      });
+      };
+      const r = await (win ? dialog.showOpenDialog(win, opts) : dialog.showOpenDialog(opts));
       return r.canceled ? null : r.filePaths[0];
     },
   });
@@ -153,8 +163,48 @@ async function start() {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolve); // 127.0.0.1 : inaccessible depuis le réseau
   });
-  const origin = `http://127.0.0.1:${server.address().port}`;
+  origin = `http://127.0.0.1:${server.address().port}`;
 
+  if (BROWSER) {
+    createTray();
+    if (SMOKE_TEST) return smokeTestBrowser();
+    await shell.openExternal(origin);
+  } else {
+    await openWindow();
+    if (SMOKE_TEST) return smokeTest(origin);
+  }
+
+  // Sauvegarde en ligne : une fois par jour si l'application reste ouverte (et à la fermeture, plus haut).
+  cloudBaseline = changes();
+  cloud.startSchedule({ onError: (e) => console.error('Sauvegarde en ligne :', e) });
+
+  // Sauvegarde toutes les 30 minutes pendant l'utilisation (s'il y a eu des changements).
+  // Chaque sauvegarde des 30 minutes est aussi copiée hors du PC : clés mémorisées branchées et dossier choisi
+  // (clé USB…), sans message à l'écran. On ne perd jamais plus d'une demi-heure de travail, même si le disque lâche.
+  startPeriodicBackups(db, backupDir, { minutes: Number(process.env.BCD_BACKUP_MINUTES) || 30, onBackup: copyOffComputer });
+
+  // Nouvelle version ? Vérification au démarrage puis une fois par jour.
+  setTimeout(checkForUpdate, 5000);
+  setInterval(checkForUpdate, 24 * 3600 * 1000);
+}
+
+/** Copie de la sauvegarde des 30 minutes sur la clé : dossier choisi s'il est accessible, puis clés mémorisées. */
+function copyOffComputer() {
+  try {
+    const dir = db.prepare(`SELECT value FROM settings WHERE key = 'extra_backup_dir'`).get()?.value;
+    if (dir && hasData()) copyToExtraDir(db, dir, { backupDir, suffix: IN_PROGRESS }); // lettre changée : retrouvée
+  } catch (e) {
+    console.error('Copie des 30 minutes dans le dossier choisi :', e);
+  }
+  try {
+    if (hasData()) usb?.copyToRemembered('périodique', { quiet: true, suffix: IN_PROGRESS });
+  } catch (e) {
+    console.error('Copie des 30 minutes sur la clé :', e);
+  }
+}
+
+/** Fenêtre habituelle de BCD. */
+async function openWindow() {
   buildMenu();
   win = new BrowserWindow({
     width: 1280,
@@ -226,18 +276,38 @@ async function start() {
       await new Promise((r) => setTimeout(r, 700 * attempt));
     }
   }
-  if (SMOKE_TEST) return smokeTest(origin);
+}
 
-  // Sauvegarde en ligne : une fois par jour si l'application reste ouverte (et à la fermeture, plus haut).
-  cloudBaseline = changes();
-  cloud.startSchedule({ onError: (e) => console.error('Sauvegarde en ligne :', e) });
+/** Mode navigateur : icône près de l'horloge (BCD tourne), pour rouvrir l'onglet ou arrêter BCD. */
+function createTray() {
+  const icon = nativeImage.createFromPath(path.join(here, '..', 'build', 'icon.png')).resize({ width: 16, height: 16 });
+  tray = new Tray(icon);
+  tray.setToolTip('BCD — ouverte dans le navigateur');
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Ouvrir BCD dans le navigateur', click: () => shell.openExternal(origin) },
+    { label: 'Ouvrir le dossier des données', click: () => shell.openPath(dataDir) },
+    { type: 'separator' },
+    { label: 'Fermer BCD (avec sauvegarde)', click: () => quitFromBrowser() },
+  ]));
+  tray.on('click', () => shell.openExternal(origin));
+}
 
-  // Sauvegarde toutes les 30 minutes pendant l'utilisation (s'il y a eu des changements).
-  startPeriodicBackups(db, backupDir, { minutes: Number(process.env.BCD_BACKUP_MINUTES) || 30 });
-
-  // Nouvelle version ? Vérification au démarrage puis une fois par jour.
-  setTimeout(checkForUpdate, 5000);
-  setInterval(checkForUpdate, 24 * 3600 * 1000);
+/**
+ * Mode navigateur : « Fermer BCD ». Comme à la fermeture de la fenêtre : copie en ligne s'il le faut (2 minutes
+ * au plus), puis sauvegarde et copie sur la clé (before-quit). La page affiche aussitôt un message.
+ */
+function quitFromBrowser() {
+  if (quitting) return { ok: true, cloud: false };
+  quitting = true;
+  const sendCloud = !SMOKE_TEST && cloudNeeded();
+  setTimeout(async () => {
+    if (sendCloud) {
+      await Promise.race([cloud.run(), new Promise((r) => setTimeout(r, 120000))]).catch((e) => console.error('Sauvegarde en ligne à la fermeture :', e));
+    }
+    tray?.destroy();
+    app.quit();
+  }, 300);
+  return { ok: true, cloud: sendCloud };
 }
 
 /**
@@ -266,6 +336,23 @@ function backupBeforeUpgrade(dbFile) {
     }
   }
   fs.writeFileSync(versionFile, app.getVersion());
+}
+
+/** Test automatique du mode navigateur : la page et l'API répondent, puis « Fermer BCD » arrête l'application. */
+async function smokeTestBrowser() {
+  try {
+    const page = await net.fetch(origin + '/');
+    const html = await page.text();
+    const info = await (await net.fetch(origin + '/api/public/info')).json();
+    if (!page.ok || !html.includes('<script') || info.browser_mode !== true) throw new Error('Page ou API incorrecte');
+    const quit = await net.fetch(origin + '/api/app/quit', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: '{}',
+    });
+    if (!quit.ok) throw new Error(`Fermer BCD : erreur ${quit.status}`);
+    fs.writeFileSync(SMOKE_TEST, `OK mode=navigateur needs_setup=${info.needs_setup} arch=${process.arch} electron=${process.versions.electron} data=${dataDir}`);
+  } catch (e) {
+    fatal(e);
+  }
 }
 
 async function smokeTest(origin) {

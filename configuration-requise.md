@@ -26,12 +26,12 @@ Ce qu'il faut pour faire tourner **BCD** sur le PC de la bibliothèque.
   - **Windows 10** : BCD y fonctionne, mais Microsoft ne publie plus de mises à jour de sécurité gratuites depuis
     octobre 2025. Windows 11 reste préférable quand c'est possible.
 - **Windows 10 ou 11 en 32 bits : version de secours.** Electron ne fabrique plus de version 32 bits pour Windows
-  depuis Electron 44. BCD propose donc, à côté de la version normale, une **version 32 bits de secours** construite avec
+  depuis Electron 44. BCD propose donc, à côté de la version normale, une **version 32 bits de secours** (depuis la 1.10.3) construite avec
   **Electron 43**, le dernier qui existe en 32 bits : `Installer-32bits-BCD-x.y.z.exe` ou
   `BCD-x.y.z-32bits-sans-installation.zip`.
   - **Le symptôme** : avec la version normale, « Cette application ne peut pas s'exécuter sur votre PC. Pour trouver une
     version pour votre PC, contactez l'éditeur du logiciel. » Depuis la 1.10.2, l'installateur normal le dit dès le
-    départ et indique la version de secours.
+    départ ; depuis la 1.10.3, il indique aussi la version de secours.
   - **Pour vérifier** : *Paramètres → Système → Informations système → Type du système*.
     - « Système d'exploitation 64 bits, processeur x64 » : tout va bien, version normale.
     - « Système d'exploitation **32 bits**, processeur **x64** » : le cas le plus courant sur un PC un peu ancien. Le
@@ -85,6 +85,10 @@ Ce qu'il faut pour faire tourner **BCD** sur le PC de la bibliothèque.
 - **PC qui refuse les installations** : la version `BCD-x.y.z-sans-installation.zip` se dézippe n'importe où, puis on lance `BCD.exe`.
 - **Message « Windows a protégé votre ordinateur »** : BCD n'a pas de certificat payant. Cliquez sur *Informations
   complémentaires*, puis *Exécuter quand même*.
+- **Raccourci « BCD dans le navigateur »** (menu Démarrer, ou `BCD dans le navigateur.vbs` dans la version zip) : si la
+  fenêtre de BCD ne s'affiche pas sur un PC, la même BCD s'ouvre dans Edge ou Firefox. Le navigateur consomme davantage de
+  mémoire que la fenêtre de BCD (environ 300 à 450 Mo au lieu de 150 à 220 Mo), sauf s'il est déjà ouvert. On arrête BCD
+  avec le bouton **⏻ Fermer BCD** : fermer l'onglet ne suffit pas.
 - **Données** : elles sont rangées dans `Documents\BCD` de l'utilisateur Windows (base, sauvegardes, couvertures, documentation).
   Le compte Windows doit pouvoir écrire dans ce dossier.
 

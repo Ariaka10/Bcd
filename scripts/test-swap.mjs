@@ -10,7 +10,9 @@ import { pathToFileURL } from 'node:url';
 
 // updater.js importe Electron, absent hors de l'application : on le charge avec un faux module.
 const src = fs.readFileSync(new URL('../electron/updater.js', import.meta.url), 'utf8')
-  .replace("import { app, net } from 'electron';", 'const app = {}, net = {};');
+  .replace("import { app, net } from 'electron';", 'const app = {}, net = {};')
+  // Copié ailleurs : ses imports locaux doivent pointer vers le vrai dossier electron/.
+  .replace("from './release-assets.js'", `from '${new URL('../electron/release-assets.js', import.meta.url).href}'`);
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bcd-test-')), 'updater.mjs');
 fs.writeFileSync(tmp, src);
 const { swapScript, hiddenLauncher } = await import(pathToFileURL(tmp).href);

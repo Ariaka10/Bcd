@@ -2,6 +2,35 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.10.3] — 2026-12-08 · Version de secours 32 bits, BCD dans le navigateur
+
+- **Windows 32 bits : version de secours.** Electron ne fabrique plus de version 32 bits pour Windows depuis
+  Electron 44 ; BCD publie donc aussi `Installer-32bits-BCD-x.y.z.exe` et `BCD-x.y.z-32bits-sans-installation.zip`,
+  construits avec Electron 43, le dernier qui existe en 32 bits. Mêmes fonctions et mêmes données ; elle se met à jour
+  avec ses propres fichiers (la version 64 bits ne les prend jamais). À réserver de préférence à un PC hors ligne : son
+  moteur ne sera plus corrigé dans quelques mois. Fabriquée et testée sur Windows à chaque version, comme l'autre.
+- **Le bon installateur au bon endroit** : l'installateur normal s'arrête tout de suite sur un Windows 32 bits, avec un
+  message clair qui indique la version de secours, au lieu de laisser Windows afficher « Cette application ne peut pas
+  s'exécuter sur votre PC » au premier lancement. L'installateur 32 bits, lancé sur un Windows 64 bits, conseille la
+  version normale. Paramètres → Mises à jour indique « version de secours 32 bits » quand c'est le cas.
+- **Copie sur la clé USB toutes les 30 minutes** : quand la clé mémorisée (ou le dossier de sauvegarde choisi) est
+  branchée, la sauvegarde des 30 minutes y est aussi copiée, sans message à l'écran. Un seul fichier « (en cours) » sur
+  la clé, remplacé à chaque fois puis par la copie de fermeture : la clé garde ses 10 jours d'historique. Même si le
+  disque du PC lâche, on ne perd jamais plus d'une demi-heure de travail. Pratique surtout sur un PC hors ligne, où la
+  clé est la seule copie hors de l'ordinateur.
+- **Correctif** : la sauvegarde des 30 minutes se refaisait même sans aucun changement (elle notait sa propre date dans
+  la base). Elle ne se fait plus que s'il y a eu du travail depuis la précédente.
+- **Nouveau raccourci « BCD dans le navigateur »** (menu Démarrer ; fichier `BCD dans le navigateur.vbs` dans la
+  version zip) : la même BCD, avec les mêmes données, mais ouverte dans Edge, Firefox… au lieu de sa propre fenêtre.
+  C'est une **roue de secours** pour un PC où la fenêtre de BCD refuserait de s'afficher. La fenêtre habituelle reste
+  conseillée : elle consomme moins de mémoire si le navigateur n'est pas déjà ouvert, et elle garde le verrouillage du
+  libre-service.
+  - Fermer l'onglet n'arrête pas BCD : le bouton **⏻ Fermer BCD** (en bas à droite de la page), ou l'icône BCD près de
+    l'horloge, sauvegarde puis arrête BCD, comme la fermeture de la fenêtre (copie sur la clé USB, copie en ligne si
+    elle est réglée).
+  - Relancer le raccourci alors que BCD tourne déjà rouvre simplement l'onglet.
+  - Fonctionne aussi avec la version de secours 32 bits. Testé sur Windows à chaque version (64 et 32 bits).
+
 ## [1.10.2] — 2026-12-07 · Premiers retours du terrain
 
 - **Bouton « Retour » bien visible** : bordure et texte verts, flèche épaisse, sur toutes les pages (fiche d'un livre,
@@ -14,17 +43,11 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
   ceux encore libres dans sa classe (les élèves se reconnaissent à leur avatar sur l'écran de connexion et au comptoir).
   Dans la fiche d'un élève, les avatars déjà pris dans la classe sont grisés, avec le prénom au survol ; un élève qui
   change son avatar ne peut pas prendre celui d'un camarade.
-- **Windows 32 bits : version de secours.** Electron ne fabrique plus de version 32 bits pour Windows depuis
-  Electron 44 ; BCD publie donc aussi `Installer-32bits-BCD-x.y.z.exe` et `BCD-x.y.z-32bits-sans-installation.zip`,
-  construits avec Electron 43, le dernier qui existe en 32 bits. Mêmes fonctions et mêmes données ; elle se met à jour
-  avec ses propres fichiers (la version 64 bits ne les prend jamais). À réserver de préférence à un PC hors ligne : son
-  moteur ne sera plus corrigé dans quelques mois. Fabriquée et testée sur Windows à chaque version, comme l'autre.
-- **Le bon installateur au bon endroit** : l'installateur normal s'arrête tout de suite sur un Windows 32 bits, avec un
-  message clair qui indique la version de secours, au lieu de laisser Windows afficher « Cette application ne peut pas
-  s'exécuter sur votre PC » au premier lancement. L'installateur 32 bits, lancé sur un Windows 64 bits, conseille la
-  version normale. Paramètres → Mises à jour indique « version de secours 32 bits » quand c'est le cas.
+- **Windows 32 bits** : l'installateur s'arrête tout de suite avec un message clair et la marche à suivre, au lieu de
+  laisser Windows afficher « Cette application ne peut pas s'exécuter sur votre PC » au premier lancement. BCD n'existe
+  qu'en 64 bits : Electron ne fabrique plus de version 32 bits pour Windows.
 - **Configuration requise** écrite noir sur blanc : nouveau fichier `configuration-requise.md` (Windows 10 ou 11 64 bits,
-  pas Windows 7, 8 ni 8.1 ; Windows 32 bits en version de secours ; matériel, écran, périphériques, droits, adresses Internet à autoriser), rappelée dans le README
+  pas Windows 7, 8 ni 8.1, ni les Windows 32 bits ; matériel, écran, périphériques, droits, adresses Internet à autoriser), rappelée dans le README
   et dans le guide d'utilisation.
 
 ## [1.10.1] — 2026-12-06 · Retouches de l'interface

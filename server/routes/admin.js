@@ -125,6 +125,12 @@ export default function (r, deps = {}) {
     if (checkUpdate) await checkUpdate();
     return appInfo?.() ?? { desktop: false };
   });
+  // Mode navigateur : fermer l'onglet n'arrête pas BCD ; ce bouton fait comme la fermeture de la fenêtre
+  // (sauvegardes, copie sur la clé, copie en ligne si besoin). Sans compte : l'écran de connexion l'affiche aussi.
+  r.post('/api/app/quit', () => {
+    if (!deps.quitApp) throw new HttpError(400, 'Disponible seulement quand BCD est ouverte dans le navigateur');
+    return deps.quitApp();
+  });
   r.post('/api/app/install-update', admin, async () => {
     if (!installUpdate) throw new HttpError(400, 'Mise à jour automatique indisponible');
     return installUpdate();

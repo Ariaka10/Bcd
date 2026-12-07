@@ -17,7 +17,7 @@ Gratuite, en français, sans abonnement, et les données restent sur l'ordinateu
 | 📚 **Catalogue** | Ajout d'un livre en tapant son ISBN : la fiche arrive de la **BnF**. Cote calculée automatiquement, numéro d'exemplaire simple (1, 2, 3…), couverture, thèmes, mots-clés. |
 | 🛎️ **Prêts** | Comptoir **avec ou sans douchette** : on touche l'avatar de l'enfant (ou on passe sa carte), puis le livre. **Libre-service** activé par l'enseignant·e. Retards, réservations, prêt à toute une classe, fin d'année. |
 | 🧒 **Élèves** | Import depuis **ONDE**, connexion par **avatar** (sans mot de passe), thèmes en gros boutons, avis en frimousses 😍🙂😐. |
-| 💾 **Sécurité** | Sauvegarde toutes les 30 minutes et à chaque fermeture, copie sur **clé USB**, **sauvegarde en ligne chiffrée** (Nuage d'apps.education.fr), assistant de rentrée. **Aucune donnée d'élève ne quitte l'ordinateur en clair.** |
+| 💾 **Sécurité** | Sauvegarde toutes les 30 minutes et à chaque fermeture, copie sur **clé USB** (elle aussi toutes les 30 minutes), **sauvegarde en ligne chiffrée** (Nuage d'apps.education.fr), assistant de rentrée. **Aucune donnée d'élève ne quitte l'ordinateur en clair.** |
 | 🪟 **Windows** | Un installateur, ou un **zip sans installation** pour les PC qui bloquent les installations. Rien d'autre à installer. |
 
 ## 📖 Documentation
@@ -49,6 +49,7 @@ onglet **[Releases](../../releases)** (versions publiées) ou **Actions** → de
 |---|---|
 | `Installer-BCD-x.y.z.exe` | Cas général : double-clic, **sans droits administrateur**. Une icône BCD apparaît sur le bureau. |
 | `BCD-x.y.z-sans-installation.zip` | PC qui refuse les installations (PC de mairie…) : dézipper n'importe où puis lancer `BCD.exe`. |
+| Raccourci « BCD dans le navigateur » | Installé avec BCD (menu Démarrer ; `BCD dans le navigateur.vbs` dans la version zip). Roue de secours si la fenêtre de BCD ne s'affiche pas : même BCD, ouverte dans Edge ou Firefox. On l'arrête avec le bouton **⏻ Fermer BCD**. |
 | `Installer-32bits-BCD-x.y.z.exe`<br>`BCD-x.y.z-32bits-sans-installation.zip` | **Secours** : uniquement pour un Windows 10 ou 11 en **32 bits**. Voir l'avertissement ci-dessous. |
 
 > [!CAUTION]

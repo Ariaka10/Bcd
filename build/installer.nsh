@@ -23,3 +23,13 @@
   ${EndIf}
 !endif
 !macroend
+
+; « BCD dans le navigateur » : même application, ouverte dans Edge, Firefox… au lieu de sa propre fenêtre
+; (menu Démarrer seulement, pour ne pas encombrer le bureau). Version zip : fichier « BCD dans le navigateur.vbs ».
+!macro customInstall
+  CreateShortCut "$SMPROGRAMS\BCD dans le navigateur.lnk" "$INSTDIR\BCD.exe" "--navigateur" "$INSTDIR\BCD.exe" 0
+!macroend
+
+!macro customUnInstall
+  Delete "$SMPROGRAMS\BCD dans le navigateur.lnk"
+!macroend

@@ -364,6 +364,9 @@ async function renderBackups() {
       ${dir ? `<ul>
         <li><b>Automatiquement</b> : toutes les 30 minutes pendant l'utilisation s'il y a eu des changements (les 12 dernières),
           et à chaque fermeture (les 15 dernières).</li>
+        <li><b>Sur la clé USB</b> mémorisée, si elle est branchée : à chaque fermeture (les 10 dernières), et toutes les
+          30 minutes une copie « (en cours) », remplacée à chaque fois. Même si le disque du PC lâche, on ne perd jamais
+          plus d'une demi-heure de travail.</li>
         <li><b>À chaque modification</b>, en plus : une coupure de courant ne fait pas perdre le travail de la journée.</li>
         <li>Les couvertures sont rangées une seule fois, chiffrées, dans le dossier <code>Couvertures</code> : les sauvegardes restent légères.</li>
         <li>Elles sont rangées par type dans des sous-dossiers ; un fichier LISEZ-MOI explique lequel choisir.</li></ul>

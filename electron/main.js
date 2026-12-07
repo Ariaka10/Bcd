@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
-import { autoBackup, copyToExtraDir, startPeriodicBackups, packFile, organizeBackups, kindDir, datedName, pruneDir } from '../server/backup.js';
+import { IN_PROGRESS, autoBackup, copyToExtraDir, startPeriodicBackups, packFile, organizeBackups, kindDir, datedName, pruneDir } from '../server/backup.js';
 import { setFetch } from '../server/notice.js';
 import { createUsbWatcher } from '../server/usb.js';
 import { listDrives } from './drives.js';
@@ -179,11 +179,28 @@ async function start() {
   cloud.startSchedule({ onError: (e) => console.error('Sauvegarde en ligne :', e) });
 
   // Sauvegarde toutes les 30 minutes pendant l'utilisation (s'il y a eu des changements).
-  startPeriodicBackups(db, backupDir, { minutes: Number(process.env.BCD_BACKUP_MINUTES) || 30 });
+  // Chaque sauvegarde des 30 minutes est aussi copiée hors du PC : clés mémorisées branchées et dossier choisi
+  // (clé USB…), sans message à l'écran. On ne perd jamais plus d'une demi-heure de travail, même si le disque lâche.
+  startPeriodicBackups(db, backupDir, { minutes: Number(process.env.BCD_BACKUP_MINUTES) || 30, onBackup: copyOffComputer });
 
   // Nouvelle version ? Vérification au démarrage puis une fois par jour.
   setTimeout(checkForUpdate, 5000);
   setInterval(checkForUpdate, 24 * 3600 * 1000);
+}
+
+/** Copie de la sauvegarde des 30 minutes sur la clé : dossier choisi s'il est accessible, puis clés mémorisées. */
+function copyOffComputer() {
+  try {
+    const dir = db.prepare(`SELECT value FROM settings WHERE key = 'extra_backup_dir'`).get()?.value;
+    if (dir && hasData()) copyToExtraDir(db, dir, { backupDir, suffix: IN_PROGRESS }); // lettre changée : retrouvée
+  } catch (e) {
+    console.error('Copie des 30 minutes dans le dossier choisi :', e);
+  }
+  try {
+    if (hasData()) usb?.copyToRemembered('périodique', { quiet: true, suffix: IN_PROGRESS });
+  } catch (e) {
+    console.error('Copie des 30 minutes sur la clé :', e);
+  }
 }
 
 /** Fenêtre habituelle de BCD. */

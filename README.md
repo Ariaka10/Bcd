@@ -17,7 +17,7 @@ Gratuite, en français, sans abonnement, et les données restent sur l'ordinateu
 | 📚 **Catalogue** | Ajout d'un livre en tapant son ISBN : la fiche arrive de la **BnF**. Cote calculée automatiquement, numéro d'exemplaire simple (1, 2, 3…), couverture, thèmes, mots-clés. |
 | 🛎️ **Prêts** | Comptoir **avec ou sans douchette** : on touche l'avatar de l'enfant (ou on passe sa carte), puis le livre. **Libre-service** activé par l'enseignant·e. Retards, réservations, prêt à toute une classe, fin d'année. |
 | 🧒 **Élèves** | Import depuis **ONDE**, connexion par **avatar** (sans mot de passe), thèmes en gros boutons, avis en frimousses 😍🙂😐. |
-| 💾 **Sécurité** | Sauvegarde toutes les 30 minutes et à chaque fermeture, copie sur **clé USB**, **sauvegarde en ligne chiffrée** (Nuage d'apps.education.fr), assistant de rentrée. **Aucune donnée d'élève ne quitte l'ordinateur en clair.** |
+| 💾 **Sécurité** | Sauvegarde toutes les 30 minutes et à chaque fermeture, copie sur **clé USB** (elle aussi toutes les 30 minutes), **sauvegarde en ligne chiffrée** (Nuage d'apps.education.fr), assistant de rentrée. **Aucune donnée d'élève ne quitte l'ordinateur en clair.** |
 | 🪟 **Windows** | Un installateur, ou un **zip sans installation** pour les PC qui bloquent les installations. Rien d'autre à installer. |
 
 ## 📖 Documentation

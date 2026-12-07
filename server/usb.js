@@ -34,10 +34,10 @@ const saveIgnored = (db, list) => setSetting(db, 'usb_ignored', JSON.stringify(l
  * Copie une sauvegarde sur la clé (dossier BCD-sauvegardes, 10 gardées). Avec `backupDir`, la réserve de couvertures
  * de l'ordinateur est recopiée sur la clé et la sauvegarde ne contient pas les images.
  */
-export function copyToKey(db, drive, { backupDir } = {}) {
+export function copyToKey(db, drive, { backupDir, suffix = '' } = {}) {
   const dir = path.join(drive.root, USB_FOLDER);
   fs.mkdirSync(dir, { recursive: true });
-  const file = autoBackup(db, dir, { keep: 10, flat: true, coverStore: backupDir ? path.join(backupDir, STORE_FOLDER) : null });
+  const file = autoBackup(db, dir, { keep: 10, flat: true, suffix, coverStore: backupDir ? path.join(backupDir, STORE_FOLDER) : null });
   const now = new Date().toISOString();
   // Compte aussi pour le rappel « pas de copie depuis 7 jours ».
   setSetting(db, 'extra_backup_last', now);
@@ -65,10 +65,11 @@ export function createUsbWatcher(db, { listDrives, intervalMs = 3000, onError = 
 
   const label = (d) => d.label || `clé ${d.letter ?? ''}`.trim();
 
-  function copy(drive, reason) {
+  function copy(drive, reason, { quiet = false, suffix = '' } = {}) {
     try {
-      copyToKey(db, drive, { backupDir });
-      events.push({ id: nextId++, type: 'copied', label: label(drive), letter: drive.letter ?? null, reason, at: new Date().toISOString() });
+      copyToKey(db, drive, { backupDir, suffix });
+      // Copie des 30 minutes : pas de message à l'écran quand tout va bien (seulement en cas d'erreur).
+      if (!quiet) events.push({ id: nextId++, type: 'copied', label: label(drive), letter: drive.letter ?? null, reason, at: new Date().toISOString() });
     } catch (e) {
       events.push({ id: nextId++, type: 'error', label: label(drive), letter: drive.letter ?? null, error: e.message, at: new Date().toISOString() });
     }
@@ -155,10 +156,16 @@ export function createUsbWatcher(db, { listDrives, intervalMs = 3000, onError = 
     resetIgnored() {
       saveIgnored(db, []);
     },
+    /** Copie sur les clés mémorisées branchées (`quiet` : sans message si tout va bien). Renvoie le nombre de clés. */
+    copyToRemembered(reason, { quiet = false, suffix = '' } = {}) {
+      const serials = new Set(knownKeys(db).map((k) => k.serial));
+      let n = 0;
+      for (const d of present.values()) if (serials.has(d.serial)) { copy(d, reason, { quiet, suffix }); n++; }
+      return n;
+    },
     /** À la fermeture : copie sur les clés mémorisées encore branchées. */
     copyOnQuit() {
-      const serials = new Set(knownKeys(db).map((k) => k.serial));
-      for (const d of present.values()) if (serials.has(d.serial)) copy(d, 'fermeture');
+      this.copyToRemembered('fermeture');
     },
   };
 }

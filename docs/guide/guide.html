@@ -646,6 +646,9 @@
 <ul>
   <li>Chaque modification est enregistrée immédiatement : une coupure de courant ne fait pas perdre la journée.</li>
   <li>Une sauvegarde <b>toutes les 30 minutes</b> pendant l'utilisation (s'il y a eu des changements) et <b>à chaque fermeture</b>.</li>
+  <li>Si la clé USB mémorisée reste branchée, la sauvegarde des 30 minutes y est aussi copiée, sans message : un seul
+    fichier « (en cours) », remplacé à chaque fois, à côté des copies de fermeture. Même si le disque du PC tombe en panne,
+    on ne perd jamais plus d'une demi-heure de travail.</li>
   <li>Une copie de sécurité avant chaque mise à jour et avant chaque restauration.</li>
   <li>Elles sont rangées par type dans <b>Documents\BCD\Sauvegardes</b> : <i>1 - À la fermeture</i>, <i>2 - Pendant l'utilisation</i>,
     <i>3 - Manuelles</i>, <i>4 - Avant une mise à jour</i>, <i>5 - Avant une restauration</i>. Chaque fichier <i>.bcdl</i> porte la date

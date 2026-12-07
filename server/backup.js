@@ -244,12 +244,25 @@ export function writeBackup(db, dest, options = {}) {
 export function autoBackup(db, dir, { keep = 10, prefix = 'bcd-auto', flat = false, suffix = '', coverStore } = {}) {
   const target = flat ? dir : kindDir(dir, prefix);
   removeLeftovers(target);
+  // Clé USB, dossier choisi : une seule copie « (en cours) » (celle des 30 minutes), remplacée par la suivante ou
+  // par la copie de fermeture. Les copies de fermeture gardent ainsi plusieurs jours d'historique sur la clé.
+  if (flat) removeInProgress(target);
   // Sur l'ordinateur : réserve « Couvertures » du dossier des sauvegardes. Sur une clé : copie de celle de l'ordinateur.
   const store = coverStore !== undefined ? coverStore : flat ? null : path.join(dir, STORE_FOLDER);
   const mirror = flat && store ? path.join(dir, STORE_FOLDER) : null;
   const file = writeBackup(db, path.join(target, datedName(new Date(), suffix)), { coverStore: store, mirror });
   pruneDir(target, keep);
   return file;
+}
+
+/** Suffixe des copies faites toutes les 30 minutes sur la clé USB ou dans le dossier choisi. */
+export const IN_PROGRESS = ' (en cours)';
+
+function removeInProgress(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const f of fs.readdirSync(dir)) {
+    if (isOurs(f) && f.endsWith(IN_PROGRESS + BACKUP_EXT)) fs.rmSync(path.join(dir, f), { force: true });
+  }
 }
 
 /** Restes d'une sauvegarde interrompue (disque plein, coupure) : fichiers « .part » de plus d'une heure. */
@@ -445,10 +458,10 @@ export function resolveExtraDir(dir) {
 }
 
 /** Copie une sauvegarde dans le dossier supplémentaire (10 gardées). Renvoie le fichier, ou null si absent. */
-export function copyToExtraDir(db, dir, { backupDir } = {}) {
+export function copyToExtraDir(db, dir, { backupDir, suffix = '' } = {}) {
   const target = resolveExtraDir(dir);
   if (!target) return null;
-  const file = autoBackup(db, target, { keep: 10, flat: true, coverStore: backupDir ? path.join(backupDir, STORE_FOLDER) : null });
+  const file = autoBackup(db, target, { keep: 10, flat: true, suffix, coverStore: backupDir ? path.join(backupDir, STORE_FOLDER) : null });
   db.prepare(`INSERT INTO settings (key, value) VALUES ('extra_backup_last', ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(new Date().toISOString());
   return file;
@@ -456,10 +469,10 @@ export function copyToExtraDir(db, dir, { backupDir } = {}) {
 
 /**
  * Sauvegardes périodiques pendant l'utilisation : toutes les `minutes`, seulement si la base a changé
- * depuis la dernière. Les `keep` plus récentes sont gardées (12 × 30 min = une journée de travail).
+ * depuis la dernière ; `onBackup` est appelé ensuite (copie sur la clé USB). Les `keep` plus récentes sont gardées (12 × 30 min = une journée de travail).
  * Renvoie une fonction pour arrêter.
  */
-export function startPeriodicBackups(db, dir, { minutes = 30, keep = 12, onError = console.error } = {}) {
+export function startPeriodicBackups(db, dir, { minutes = 30, keep = 12, onError = console.error, onBackup } = {}) {
   const changes = () => db.prepare('SELECT total_changes() AS n').get().n;
   let last = changes();
   const timer = setInterval(() => {
@@ -467,7 +480,9 @@ export function startPeriodicBackups(db, dir, { minutes = 30, keep = 12, onError
       const now = changes();
       if (now === last) return;
       autoBackup(db, dir, { keep, prefix: 'bcd-periodique' });
-      last = now;
+      onBackup?.();
+      // Après la sauvegarde et la copie : elles notent leur date dans la base, ce qui ne compte pas comme un changement.
+      last = changes();
     } catch (e) {
       onError(e);
     }

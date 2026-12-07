@@ -13,6 +13,13 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
   message clair qui indique la version de secours, au lieu de laisser Windows afficher « Cette application ne peut pas
   s'exécuter sur votre PC » au premier lancement. L'installateur 32 bits, lancé sur un Windows 64 bits, conseille la
   version normale. Paramètres → Mises à jour indique « version de secours 32 bits » quand c'est le cas.
+- **Copie sur la clé USB toutes les 30 minutes** : quand la clé mémorisée (ou le dossier de sauvegarde choisi) est
+  branchée, la sauvegarde des 30 minutes y est aussi copiée, sans message à l'écran. Un seul fichier « (en cours) » sur
+  la clé, remplacé à chaque fois puis par la copie de fermeture : la clé garde ses 10 jours d'historique. Même si le
+  disque du PC lâche, on ne perd jamais plus d'une demi-heure de travail. Pratique surtout sur un PC hors ligne, où la
+  clé est la seule copie hors de l'ordinateur.
+- **Correctif** : la sauvegarde des 30 minutes se refaisait même sans aucun changement (elle notait sa propre date dans
+  la base). Elle ne se fait plus que s'il y a eu du travail depuis la précédente.
 - **Nouveau raccourci « BCD dans le navigateur »** (menu Démarrer ; fichier `BCD dans le navigateur.vbs` dans la
   version zip) : la même BCD, avec les mêmes données, mais ouverte dans Edge, Firefox… au lieu de sa propre fenêtre.
   C'est une **roue de secours** pour un PC où la fenêtre de BCD refuserait de s'afficher. La fenêtre habituelle reste

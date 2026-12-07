@@ -27,7 +27,7 @@ Gratuite, en français, sans abonnement, et les données restent sur l'ordinateu
   pas à pas (adresse WebDAV, mot de passe d'application, phrase secrète, restauration, messages d'erreur).
 - **Protection des données : [PDF](docs/BCD-RGPD.pdf) ou [Word à compléter](docs/BCD-RGPD.docx)** : fiche de registre des activités de traitement, inventaire des données,
   durées de conservation, flux réseau, sécurité et modèle d'information des familles, à compléter par l'école.
-- **[Configuration requise](configuration-requise.md)** : Windows 10 ou 11 64 bits, matériel, écran, périphériques,
+- **[Configuration requise](configuration-requise.md)** : Windows 10 ou 11 64 bits (secours 32 bits), matériel, écran, périphériques,
   droits et adresses Internet à autoriser.
 - **[Formats des sauvegardes (`.bcdl`, `.bcdx`, `.bcdc`)](format.md)** : structure des fichiers, chiffrement des copies en ligne et de la
   réserve de couvertures, et comment les relire sans BCD.
@@ -38,7 +38,8 @@ et `NODE_PATH=$(npm root -g) node docs/rgpd/build-docx.cjs` (paquet npm `docx`)
 
 ## 📥 Télécharger et installer
 
-**Configuration requise : Windows 10 ou 11, 64 bits.** Windows 7, 8 et 8.1 ne sont pas pris en charge. Détails (matériel,
+**Configuration requise : Windows 10 ou 11, 64 bits** (version de secours pour les Windows 32 bits : voir plus bas).
+Windows 7, 8 et 8.1 ne sont pas pris en charge. Détails (matériel,
 écran, droits, adresses Internet utilisées) : **[configuration-requise.md](configuration-requise.md)**.
 
 Les fichiers sont fabriqués **et testés sur Windows** automatiquement à chaque nouvelle version :
@@ -48,6 +49,16 @@ onglet **[Releases](../../releases)** (versions publiées) ou **Actions** → de
 |---|---|
 | `Installer-BCD-x.y.z.exe` | Cas général : double-clic, **sans droits administrateur**. Une icône BCD apparaît sur le bureau. |
 | `BCD-x.y.z-sans-installation.zip` | PC qui refuse les installations (PC de mairie…) : dézipper n'importe où puis lancer `BCD.exe`. |
+| `Installer-32bits-BCD-x.y.z.exe`<br>`BCD-x.y.z-32bits-sans-installation.zip` | **Secours** : uniquement pour un Windows 10 ou 11 en **32 bits**. Voir l'avertissement ci-dessous. |
+
+> [!CAUTION]
+> **Version 32 bits : un dépannage, pas une solution durable.** Un PC 64 bits est aujourd'hui la norme, et c'est
+> lui qu'il faut privilégier : si « Type du système » indique un processeur **x64**, réinstaller Windows 10 ou 11 en
+> **64 bits** est la vraie solution ([comment vérifier](configuration-requise.md#système-dexploitation)).
+>
+> La version 32 bits repose sur **Electron 43**, le dernier qui existe en 32 bits pour Windows. Elle reçoit les mêmes
+> fonctions que la version 64 bits, mais son moteur ne sera plus corrigé dès qu'Electron 43 ne sera plus suivi
+> (dans quelques mois). **Conseil : la réserver à un PC qui reste hors ligne**, ou qui ne sert qu'à BCD.
 
 > Windows peut afficher « Windows a protégé votre ordinateur » (application non signée) :
 > cliquer sur *Informations complémentaires* puis *Exécuter quand même*.

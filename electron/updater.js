@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { assetPatterns } from './release-assets.js';
 
 export const REPO = 'Ariaka10/Bcd';
 export const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
@@ -69,11 +70,13 @@ export async function checkForUpdate() {
       return null;
     }
     const asset = (re) => rel.assets?.find((a) => re.test(a.name));
-    const installer = asset(/^Installer-BCD-.*\.exe$/i);
+    // Fichiers de la même architecture que ce BCD (64 bits, ou version de secours 32 bits).
+    const names = assetPatterns();
+    const installer = asset(names.installer);
     // Mise à jour légère de la version zip : fichier app.asar + description (version du moteur, empreinte).
     let patch = null;
-    const asar = asset(/^BCD-app-.*\.asar$/i);
-    const manifest = asset(/^BCD-maj-.*\.json$/i);
+    const asar = asset(names.asar);
+    const manifest = asset(names.manifest);
     if (asar && manifest && canPatchHere()) {
       try {
         const m = await (await net.fetch(manifest.browser_download_url, { headers: UA })).json();
@@ -106,6 +109,7 @@ export function updateInfo() {
     desktop: true,
     version: app.getVersion(),
     portable: !isInstalled(),
+    bits32: process.arch === 'ia32',
     update: state.update,
     update_error: state.error,
     releases_url: RELEASES_URL,
@@ -208,7 +212,7 @@ export function installUpdate() {
 async function run(u, mode) {
   if (mode === 'installer') {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcd-maj-'));
-    const file = path.join(dir, `Installer-BCD-${u.version}.exe`);
+    const file = path.join(dir, `Installer-${process.arch === 'ia32' ? '32bits-' : ''}BCD-${u.version}.exe`);
     const got = await download(u.installer_url, file, u.download_size);
     if (got.size < 1_000_000 || got.head.subarray(0, 2).toString('latin1') !== 'MZ') {
       fs.rmSync(dir, { recursive: true, force: true });

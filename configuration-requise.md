@@ -6,7 +6,7 @@ Ce qu'il faut pour faire tourner **BCD** sur le PC de la bibliothèque.
 
 | | Minimum | Conseillé |
 |---|---|---|
-| **Système** | Windows 10, **64 bits** | Windows 11 |
+| **Système** | Windows 10, **64 bits** (secours : 32 bits) | Windows 11 |
 | **Processeur** | 64 bits (x64), 2 cœurs | 4 cœurs |
 | **Mémoire** | 4 Go | 8 Go |
 | **Disque** | 1 Go libre | 2 Go libres |
@@ -16,7 +16,7 @@ Ce qu'il faut pour faire tourner **BCD** sur le PC de la bibliothèque.
 
 ## Système d'exploitation
 
-- **Windows 10 ou Windows 11, en 64 bits.** Seule la version 64 bits (x64) de BCD est fabriquée.
+- **Windows 10 ou Windows 11, en 64 bits.** C'est la version normale de BCD, celle qu'il faut prendre dès que possible.
 - **Windows 7, 8 et 8.1 ne sont pas pris en charge.** BCD repose sur Electron, c'est-à-dire sur le moteur de Chrome, qui ne
   fonctionne plus sur ces versions depuis 2023 (Electron 23). Sur Windows 8.1, l'installation peut aller jusqu'au bout,
   mais l'application ne démarre pas.
@@ -25,17 +25,31 @@ Ce qu'il faut pour faire tourner **BCD** sur le PC de la bibliothèque.
     passe bien sur ce PC.
   - **Windows 10** : BCD y fonctionne, mais Microsoft ne publie plus de mises à jour de sécurité gratuites depuis
     octobre 2025. Windows 11 reste préférable quand c'est possible.
-- **Windows 10 ou 11 en 32 bits : pas pris en charge.** Electron ne fabrique plus de version 32 bits pour Windows.
-  - **Le symptôme** : « Cette application ne peut pas s'exécuter sur votre PC. Pour trouver une version pour votre PC,
-    contactez l'éditeur du logiciel. » Depuis la 1.10.2, l'installateur le dit dès le départ, avec la marche à suivre.
+- **Windows 10 ou 11 en 32 bits : version de secours.** Electron ne fabrique plus de version 32 bits pour Windows
+  depuis Electron 44. BCD propose donc, à côté de la version normale, une **version 32 bits de secours** construite avec
+  **Electron 43**, le dernier qui existe en 32 bits : `Installer-32bits-BCD-x.y.z.exe` ou
+  `BCD-x.y.z-32bits-sans-installation.zip`.
+  - **Le symptôme** : avec la version normale, « Cette application ne peut pas s'exécuter sur votre PC. Pour trouver une
+    version pour votre PC, contactez l'éditeur du logiciel. » Depuis la 1.10.2, l'installateur normal le dit dès le
+    départ et indique la version de secours.
   - **Pour vérifier** : *Paramètres → Système → Informations système → Type du système*.
-    - « Système d'exploitation 64 bits, processeur x64 » : tout va bien.
+    - « Système d'exploitation 64 bits, processeur x64 » : tout va bien, version normale.
     - « Système d'exploitation **32 bits**, processeur **x64** » : le cas le plus courant sur un PC un peu ancien. Le
-      processeur sait faire du 64 bits ; il suffit de **réinstaller Windows 10 en 64 bits** (outil de création de
-      support de Microsoft, sur une clé USB). La même licence fonctionne, mais la réinstallation efface le disque :
-      sauvegardez d'abord ce qui doit l'être.
-    - « Système d'exploitation 32 bits, processeur **x86** » : le processeur ne sait pas faire de 64 bits. BCD ne
-      pourra pas fonctionner sur ce PC.
+      processeur sait faire du 64 bits : la vraie solution est de **réinstaller Windows 10 en 64 bits** (outil de
+      création de support de Microsoft, sur une clé USB). La même licence fonctionne, mais la réinstallation efface le
+      disque : sauvegardez d'abord ce qui doit l'être. En attendant, ou si ce n'est pas possible, la version de secours
+      fonctionne.
+    - « Système d'exploitation 32 bits, processeur **x86** » : le processeur ne sait pas faire de 64 bits. Seule la
+      version de secours peut fonctionner.
+  - **Ses limites** :
+    - mêmes fonctions et mêmes données que la version normale (on peut passer de l'une à l'autre : les données restent
+      dans `Documents\BCD`) ; elle se met à jour toute seule avec les fichiers 32 bits ;
+    - son moteur (Electron 43, donc Chrome) ne recevra plus de correctifs de sécurité dès qu'Electron 43 ne sera plus
+      suivi, dans quelques mois. **Conseil : la réserver à un PC qui reste hors ligne**, ou qui ne sert qu'à BCD ;
+    - un jour, une nouvelle version de BCD pourra avoir besoin d'un moteur plus récent : la version 32 bits s'arrêtera
+      alors à la dernière version compatible ;
+    - Windows 32 bits n'utilise que 4 Go de mémoire au plus ; c'est suffisant pour BCD.
+  - Sur un Windows 64 bits, l'installateur 32 bits conseille de prendre la version normale.
 - **Windows 10 en mode S, Windows sur processeur ARM** : non testés.
 - **macOS, Linux** : pas d'application prête à installer. Un développeur peut lancer BCD depuis les sources (voir la partie
   « Pour les développeurs » du [README](README.md)).

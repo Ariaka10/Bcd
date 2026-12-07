@@ -271,7 +271,7 @@ function backupBeforeUpgrade(dbFile) {
 async function smokeTest(origin) {
   const info = await (await net.fetch(origin + '/api/public/info')).json();
   const title = await win.webContents.executeJavaScript('document.querySelector("h1")?.textContent ?? ""');
-  fs.writeFileSync(SMOKE_TEST, `OK needs_setup=${info.needs_setup} h1=${title} data=${dataDir}`);
+  fs.writeFileSync(SMOKE_TEST, `OK needs_setup=${info.needs_setup} h1=${title} arch=${process.arch} electron=${process.versions.electron} data=${dataDir}`);
   app.quit();
 }
 

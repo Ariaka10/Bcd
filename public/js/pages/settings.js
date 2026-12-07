@@ -430,7 +430,7 @@ async function renderVersion() {
   if (!info.desktop) { box.remove(); return; }
   const u = info.update;
   box.innerHTML = `<h2 style="margin-top:0">🔄 Version et mises à jour</h2>
-    <p>Version installée : <b>${esc(info.version)}</b>${info.portable ? ' (version sans installation)' : ''}</p>
+    <p>Version installée : <b>${esc(info.version)}</b>${info.portable ? ' (version sans installation)' : ''}${info.bits32 ? ' — <b>version de secours 32 bits</b>' : ''}</p>
     ${u?.version ? `<p>🎉 La version <b>${esc(u.version)}</b> est disponible.</p>`
       : info.update_error ? `<p class="muted">Impossible de vérifier les mises à jour : ${esc(info.update_error)}</p>`
       : '<p class="muted">Vous avez la dernière version.</p>'}

@@ -27,6 +27,8 @@ Gratuite, en français, sans abonnement, et les données restent sur l'ordinateu
   pas à pas (adresse WebDAV, mot de passe d'application, phrase secrète, restauration, messages d'erreur).
 - **Protection des données : [PDF](docs/BCD-RGPD.pdf) ou [Word à compléter](docs/BCD-RGPD.docx)** : fiche de registre des activités de traitement, inventaire des données,
   durées de conservation, flux réseau, sécurité et modèle d'information des familles, à compléter par l'école.
+- **[Configuration requise](configuration-requise.md)** : Windows 10 ou 11 64 bits, matériel, écran, périphériques,
+  droits et adresses Internet à autoriser.
 - **[Formats des sauvegardes (`.bcdl`, `.bcdx`, `.bcdc`)](format.md)** : structure des fichiers, chiffrement des copies en ligne et de la
   réserve de couvertures, et comment les relire sans BCD.
 
@@ -35,6 +37,9 @@ et `NODE_PATH=$(npm root -g) node docs/rgpd/build-docx.cjs` (paquet npm `docx`)
 (Playwright et Chromium nécessaires).
 
 ## 📥 Télécharger et installer
+
+**Configuration requise : Windows 10 ou 11, 64 bits.** Windows 7, 8 et 8.1 ne sont pas pris en charge. Détails (matériel,
+écran, droits, adresses Internet utilisées) : **[configuration-requise.md](configuration-requise.md)**.
 
 Les fichiers sont fabriqués **et testés sur Windows** automatiquement à chaque nouvelle version :
 onglet **[Releases](../../releases)** (versions publiées) ou **Actions** → dernière exécution « Application Windows » → **Artifacts**.

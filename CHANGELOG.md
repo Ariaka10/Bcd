@@ -20,6 +20,9 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
 - **Petits écrans** (1024 px de large, ou écran 1280 px zoomé à 125 %) : le menu du haut tient sur une ligne
   (pictogrammes masqués, nom d'école long abrégé avec « … ») ; « Paramètres » sortait de l'écran. Vérifié sur toutes les
   pages en 1366 et 1024 px de large : plus aucun débordement.
+- **Configuration requise** écrite noir sur blanc : nouveau fichier `configuration-requise.md` (Windows 10 ou 11 64 bits,
+  pas Windows 7, 8 ni 8.1 ; matériel, écran, périphériques, droits, adresses Internet à autoriser), rappelée dans le README
+  et dans le guide d'utilisation.
 - **Import d'un catalogue existant** : BCDI et PMB ne sont plus cités. Aucun réglage n'est prévu pour leurs exports ;
   l'import reste fait pour Hibouthèque et pour tout tableau CSV ou XML (Excel, LibreOffice…). Textes corrigés dans
   l'application, le README et le guide d'utilisation.

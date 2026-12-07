@@ -16,7 +16,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -134,6 +134,58 @@ jobs:
           Write-Host $text
           if (-not $text.StartsWith('OK')) { throw "Échec du démarrage après mise à jour légère" }
 
+      # Version de secours pour les Windows 32 bits : Electron 43 (le dernier qui existe en 32 bits pour Windows),
+      # mêmes fichiers d'application. Fabriquée dans dist32, testée sur cette machine 64 bits (Windows y fait
+      # tourner les programmes 32 bits).
+      - name: Fabriquer la version de secours 32 bits
+        run: npx electron-builder --win --config scripts/config-32bits.cjs --publish never
+
+      - name: Tester la version 32 bits (zip, puis installateur)
+        shell: pwsh
+        run: |
+          function Test-32bits($exe) {
+            $b = [System.IO.File]::ReadAllBytes($exe)
+            $pe = [BitConverter]::ToInt32($b, 0x3c)
+            $machine = [BitConverter]::ToUInt16($b, $pe + 4)
+            if ($machine -ne 0x14c) { throw "$exe n'est pas un programme 32 bits (machine 0x{0:x})" -f $machine }
+          }
+          function Test-Start($exe, $name) {
+            $result = Join-Path $env:RUNNER_TEMP "bcd-smoke-$name.txt"
+            $env:BCD_SMOKE_TEST = $result
+            $env:BCD_DATA_DIR = Join-Path $env:RUNNER_TEMP "bcd-data-$name"
+            $p = Start-Process -FilePath $exe -PassThru
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "$name : l'application ne s'est pas fermée à temps" }
+            $text = Get-Content $result -Raw
+            Write-Host $text
+            if (-not $text.StartsWith('OK') -or $text -notmatch 'arch=ia32 electron=43\.') { throw "Échec du démarrage ($name)" }
+          }
+          $zip = Get-ChildItem dist32\BCD-*-32bits-sans-installation.zip | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'bcd-zip32'
+          Expand-Archive -Path $zip.FullName -DestinationPath $dir -Force
+          Test-32bits "$dir\BCD.exe"
+          Test-Start "$dir\BCD.exe" 'zip32'
+          # Installateur 32 bits sur ce Windows 64 bits : en mode silencieux, il passe outre le conseil
+          # « prenez plutôt la version 64 bits » et remplace la version installée plus haut.
+          $installer = Get-ChildItem dist32\Installer-32bits-BCD-*.exe | Select-Object -First 1
+          Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\BCD\BCD.exe"
+          Test-32bits $exe
+          Test-Start $exe 'install32'
+
+      - name: Préparer la mise à jour légère (version 32 bits)
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          cp dist32/win-unpacked/resources/app.asar "dist32/BCD-32bits-app-$VERSION.asar"
+          node -e "
+            const fs = require('fs'), crypto = require('crypto');
+            const v = process.argv[1], f = 'dist32/BCD-32bits-app-' + v + '.asar', buf = fs.readFileSync(f);
+            const electron = require('./scripts/config-32bits.cjs').electronVersion;
+            const m = { version: v, electron, arch: 'ia32', sha256: crypto.createHash('sha256').update(buf).digest('hex'), size: buf.length };
+            fs.writeFileSync('dist32/BCD-32bits-maj-' + v + '.json', JSON.stringify(m, null, 2));
+            console.log(m);
+          " "$VERSION"
+
       # Copie des fichiers dans « Artifacts » (pratique pour tester une branche). Si le stockage de GitHub
       # est en panne, on continue : la Release, elle, est publiée par un autre service.
       - name: Mettre les fichiers à disposition
@@ -145,6 +197,8 @@ jobs:
           path: |
             dist/Installer-BCD-*.exe
             dist/BCD-*-sans-installation.zip
+            dist32/Installer-32bits-BCD-*.exe
+            dist32/BCD-*-32bits-sans-installation.zip
           retention-days: 30
 
       - name: Faut-il publier une nouvelle version ?
@@ -180,7 +234,9 @@ jobs:
             const section = log.slice(start, next < 0 ? undefined : next).split('\n').slice(1).join('\n').trim();
             const help = '\n\n---\n**Télécharger :** \`Installer-BCD-' + v + '.exe\` (installation, sans droits administrateur) '
               + 'ou \`BCD-' + v + '-sans-installation.zip\` (à dézipper puis lancer BCD.exe).\n'
-              + 'Les données (Documents\\\\BCD) sont conservées lors de la mise à jour.';
+              + 'Les données (Documents\\\\BCD) sont conservées lors de la mise à jour.\n\n'
+              + '**Windows 32 bits seulement** (version de secours, moteur plus ancien) : \`Installer-32bits-BCD-' + v + '.exe\` '
+              + 'ou \`BCD-' + v + '-32bits-sans-installation.zip\`. Sur un Windows 64 bits, prenez toujours les fichiers ci-dessus.';
             fs.writeFileSync('release-notes.md', section + help);
           "
           cat release-notes.md
@@ -198,3 +254,7 @@ jobs:
             dist/BCD-*-sans-installation.zip
             dist/BCD-app-*.asar
             dist/BCD-maj-*.json
+            dist32/Installer-32bits-BCD-*.exe
+            dist32/BCD-*-32bits-sans-installation.zip
+            dist32/BCD-32bits-app-*.asar
+            dist32/BCD-32bits-maj-*.json

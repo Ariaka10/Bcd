@@ -14,11 +14,17 @@ Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeu
   ceux encore libres dans sa classe (les élèves se reconnaissent à leur avatar sur l'écran de connexion et au comptoir).
   Dans la fiche d'un élève, les avatars déjà pris dans la classe sont grisés, avec le prénom au survol ; un élève qui
   change son avatar ne peut pas prendre celui d'un camarade.
-- **Windows 32 bits** : l'installateur s'arrête tout de suite avec un message clair et la marche à suivre, au lieu de
-  laisser Windows afficher « Cette application ne peut pas s'exécuter sur votre PC » au premier lancement. BCD n'existe
-  qu'en 64 bits : Electron ne fabrique plus de version 32 bits pour Windows.
+- **Windows 32 bits : version de secours.** Electron ne fabrique plus de version 32 bits pour Windows depuis
+  Electron 44 ; BCD publie donc aussi `Installer-32bits-BCD-x.y.z.exe` et `BCD-x.y.z-32bits-sans-installation.zip`,
+  construits avec Electron 43, le dernier qui existe en 32 bits. Mêmes fonctions et mêmes données ; elle se met à jour
+  avec ses propres fichiers (la version 64 bits ne les prend jamais). À réserver de préférence à un PC hors ligne : son
+  moteur ne sera plus corrigé dans quelques mois. Fabriquée et testée sur Windows à chaque version, comme l'autre.
+- **Le bon installateur au bon endroit** : l'installateur normal s'arrête tout de suite sur un Windows 32 bits, avec un
+  message clair qui indique la version de secours, au lieu de laisser Windows afficher « Cette application ne peut pas
+  s'exécuter sur votre PC » au premier lancement. L'installateur 32 bits, lancé sur un Windows 64 bits, conseille la
+  version normale. Paramètres → Mises à jour indique « version de secours 32 bits » quand c'est le cas.
 - **Configuration requise** écrite noir sur blanc : nouveau fichier `configuration-requise.md` (Windows 10 ou 11 64 bits,
-  pas Windows 7, 8 ni 8.1, ni les Windows 32 bits ; matériel, écran, périphériques, droits, adresses Internet à autoriser), rappelée dans le README
+  pas Windows 7, 8 ni 8.1 ; Windows 32 bits en version de secours ; matériel, écran, périphériques, droits, adresses Internet à autoriser), rappelée dans le README
   et dans le guide d'utilisation.
 
 ## [1.10.1] — 2026-12-06 · Retouches de l'interface

@@ -7,9 +7,9 @@ Ce qu'il faut pour faire tourner **BCD** sur le PC de la bibliothèque.
 | | Minimum | Conseillé |
 |---|---|---|
 | **Système** | Windows 10, **64 bits** (secours : 32 bits) | Windows 11 |
-| **Processeur** | 64 bits (x64), 2 cœurs | 4 cœurs |
-| **Mémoire** | 4 Go | 8 Go |
-| **Disque** | 1 Go libre | 2 Go libres |
+| **Processeur** | 2 cœurs, 64 bits (x64) ; 32 bits (x86) avec la version de secours | 4 cœurs |
+| **Mémoire** | 2 Go (le minimum de Windows 10 64 bits) | 4 Go |
+| **Disque** | 1 Go libre | 2 Go libres, disque SSD |
 | **Écran** | 1024 × 768 | 1366 × 768 ou plus |
 | **Droits** | Aucun droit d'administrateur nécessaire | — |
 | **Internet** | Facultatif | Pour les notices, les couvertures et les mises à jour |
@@ -48,7 +48,8 @@ Ce qu'il faut pour faire tourner **BCD** sur le PC de la bibliothèque.
       suivi, dans quelques mois. **Conseil : la réserver à un PC qui reste hors ligne**, ou qui ne sert qu'à BCD ;
     - un jour, une nouvelle version de BCD pourra avoir besoin d'un moteur plus récent : la version 32 bits s'arrêtera
       alors à la dernière version compatible ;
-    - Windows 32 bits n'utilise que 4 Go de mémoire au plus ; c'est suffisant pour BCD.
+    - Windows 32 bits n'utilise que 4 Go de mémoire au plus (environ 3,2 Go en pratique) ; c'est largement suffisant pour BCD,
+      qui en occupe une centaine de Mo.
   - Sur un Windows 64 bits, l'installateur 32 bits conseille de prendre la version normale.
 - **Windows 10 en mode S, Windows sur processeur ARM** : non testés.
 - **macOS, Linux** : pas d'application prête à installer. Un développeur peut lancer BCD depuis les sources (voir la partie
@@ -57,10 +58,29 @@ Ce qu'il faut pour faire tourner **BCD** sur le PC de la bibliothèque.
 > PC géré par la mairie ou l'intercommunalité : prévenez le service informatique avant de changer de version de Windows ;
 > il a souvent son propre système d'installation et ses propres règles.
 
+## Ce que BCD consomme vraiment
+
+Mesuré dans le Gestionnaire des tâches de Windows (colonne *Mémoire*), BCD ouverte sur l'accueil, au repos :
+
+| | Version normale (64 bits) | Version de secours (32 bits) |
+|---|---|---|
+| Mémoire | **104 Mo** | **96 Mo** |
+| Processeur au repos | 0 % | 0 % |
+
+- Le Gestionnaire des tâches montre quatre lignes « BCD » : la fenêtre, le processus principal (avec la base de données)
+  et deux petits services d'Electron. Le chiffre total compte les quatre.
+- Ce chiffre ne compte pas la mémoire partagée avec Windows : l'occupation réelle tourne plutôt autour de 120 à 150 Mo.
+  Elle monte un peu quand on parcourt de longues listes avec couvertures, puis redescend.
+- Windows 10 occupe à lui seul 1,2 à 1,5 Go : avec 2 Go de mémoire, BCD tient, à condition de ne pas ouvrir en même temps
+  un navigateur ou d'autres gros programmes. Avec 4 Go, on est tranquille.
+
 ## Matériel
 
-- **Processeur et mémoire** : BCD est léger. Un PC de bureau ou un portable d'une dizaine d'années, avec 4 Go de mémoire,
-  suffit pour une école de quelques centaines d'élèves et quelques milliers de livres.
+- **Processeur et mémoire** : BCD est léger (voir ci-dessus). Un PC de bureau ou un portable d'une dizaine d'années suffit,
+  même avec 2 Go de mémoire s'il ne sert qu'à BCD, pour une école de quelques centaines d'élèves et quelques milliers de livres.
+- **Disque dur ou SSD** : c'est ce qui compte le plus pour la vitesse. Sur un vieux disque dur, l'ouverture de BCD peut
+  prendre 15 à 30 secondes le matin ; ensuite, tout est fluide. Remplacer le disque par un SSD (environ 25 €) est le
+  meilleur moyen de rajeunir un vieux PC.
 - **Carte graphique** : aucune exigence. Depuis la 1.9.6, BCD démarre même quand le pilote graphique est absent ou défaillant.
 - **Disque** :
   - l'application occupe environ 400 Mo ;
@@ -87,7 +107,7 @@ Ce qu'il faut pour faire tourner **BCD** sur le PC de la bibliothèque.
   complémentaires*, puis *Exécuter quand même*.
 - **Raccourci « BCD dans le navigateur »** (menu Démarrer, ou `BCD dans le navigateur.vbs` dans la version zip) : si la
   fenêtre de BCD ne s'affiche pas sur un PC, la même BCD s'ouvre dans Edge ou Firefox. Le navigateur consomme davantage de
-  mémoire que la fenêtre de BCD (environ 300 à 450 Mo au lieu de 150 à 220 Mo), sauf s'il est déjà ouvert. On arrête BCD
+  mémoire que la fenêtre de BCD (environ 300 à 450 Mo, contre une centaine de Mo pour la fenêtre de BCD), sauf s'il est déjà ouvert. On arrête BCD
   avec le bouton **⏻ Fermer BCD** : fermer l'onglet ne suffit pas.
 - **Données** : elles sont rangées dans `Documents\BCD` de l'utilisateur Windows (base, sauvegardes, couvertures, documentation).
   Le compte Windows doit pouvoir écrire dans ce dossier.

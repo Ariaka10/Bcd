@@ -7,11 +7,12 @@ import { setAutoSpeak } from './speech.js';
 import { installScanner, setScanFallback, clearScanHandlers } from './scanner.js';
 
 // Tous les boutons « Imprimer » (et Ctrl+P) ouvrent d'abord l'aperçu avant impression.
-window.bcdPrint = () => printPreview();
+// Une page affichée par morceaux (« Tous les livres ») a son propre bouton, qui charge tout avant l'aperçu.
+window.bcdPrint = () => { const own = document.querySelector('[data-print-all]'); return own ? own.click() : printPreview(); };
 window.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
     e.preventDefault();
-    if (!document.querySelector('dialog.modal-print[open]')) printPreview();
+    if (!document.querySelector('dialog.modal-print[open]')) window.bcdPrint();
   }
 });
 import { state } from './state.js';

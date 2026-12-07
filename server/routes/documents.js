@@ -120,7 +120,15 @@ export function searchDocuments(db, q) {
       (SELECT group_concat(theme_id) FROM document_themes x WHERE x.document_id = d.id) AS theme_ids,
       (SELECT COUNT(*) FROM reviews r WHERE r.document_id = d.id AND r.rating = 3) AS loves
     FROM documents d ${sql} ORDER BY ${order} LIMIT ? OFFSET ?`).all(...args, limit, (page - 1) * limit);
-  return { total, page, limit, items };
+  const res = { total, page, limit, items };
+  // « Tous les livres » affiché page par page : les totaux d'exemplaires portent sur toute la sélection.
+  if (q.with_totals) {
+    const t = db.prepare(`SELECT COALESCE(SUM(${COPIES_SQL}), 0) AS copies, COALESCE(SUM(${AVAILABLE_SQL}), 0) AS available
+      FROM documents d ${sql}`).get(...args);
+    res.copies_total = t.copies;
+    res.available_total = t.available;
+  }
+  return res;
 }
 
 function sanitizeDoc(body, existing = {}) {

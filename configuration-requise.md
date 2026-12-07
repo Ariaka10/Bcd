@@ -60,17 +60,20 @@ Ce qu'il faut pour faire tourner **BCD** sur le PC de la bibliothèque.
 
 ## Ce que BCD consomme vraiment
 
-Mesuré dans le Gestionnaire des tâches de Windows (colonne *Mémoire*), BCD ouverte sur l'accueil, au repos :
+Mesuré dans le Gestionnaire des tâches de Windows (colonne *Mémoire*), avec la version 1.10.4 :
 
 | | Version normale (64 bits) | Version de secours (32 bits) |
 |---|---|---|
-| Mémoire | **104 Mo** | **96 Mo** |
+| Au repos, sur l'accueil | **104 Mo** | **96 Mo** |
+| Avec 2 195 livres, en parcourant « Tous les livres » | **environ 125 Mo** | **environ 110 Mo** |
 | Processeur au repos | 0 % | 0 % |
 
+- La deuxième ligne a été mesurée avec une BCD d'essai réaliste : 2 195 titres, 3 071 exemplaires, 253 élèves
+  et 2 339 prêts, en naviguant intensément. La taille du catalogue ne pèse presque plus depuis que « Tous les livres »
+  s'affiche par pages de 100 (avant la 1.10.4 : environ 280 Mo au plus fort).
 - Le Gestionnaire des tâches montre quatre lignes « BCD » : la fenêtre, le processus principal (avec la base de données)
   et deux petits services d'Electron. Le chiffre total compte les quatre.
-- Ce chiffre ne compte pas la mémoire partagée avec Windows : l'occupation réelle tourne plutôt autour de 120 à 150 Mo.
-  Elle monte un peu quand on parcourt de longues listes avec couvertures, puis redescend.
+- La recherche de couvertures fait monter la mémoire un moment (jusqu'à environ 250 Mo), puis elle redescend.
 - Windows 10 occupe à lui seul 1,2 à 1,5 Go : avec 2 Go de mémoire, BCD tient, à condition de ne pas ouvrir en même temps
   un navigateur ou d'autres gros programmes. Avec 4 Go, on est tranquille.
 

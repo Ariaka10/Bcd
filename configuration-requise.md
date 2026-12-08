@@ -75,7 +75,8 @@ Mesuré dans le Gestionnaire des tâches de Windows (colonne *Mémoire*), avec l
   et deux petits services d'Electron. Le chiffre total compte les quatre.
 - La recherche de couvertures fait monter la mémoire un moment (jusqu'à environ 250 Mo), puis elle redescend.
 - Windows 10 occupe à lui seul 1,2 à 1,5 Go : avec 2 Go de mémoire, BCD tient, à condition de ne pas ouvrir en même temps
-  un navigateur ou d'autres gros programmes. Avec 4 Go, BCD est à l'aise s'il est le seul gros programme ouvert.
+  un navigateur ou d'autres gros programmes. Avec 4 Go, BCD tient sans difficulté :
+  si le PC rame, c'est le reste (navigateur, antivirus, autres logiciels) qui sature la mémoire.
 - **Exemple réel sur un PC « pas top »** : PC de direction d'école de 2013 (Pentium G2020 à 2 cœurs, 4 Go de DDR3, petit
   SSD, Windows 10), déjà lent au quotidien. BCD y occupe **environ 120 Mo**, comme sur un PC récent, soit 3 % de la
   mémoire. Le reste (environ 3,4 Go) est pris par Windows, l'antivirus, le navigateur et les autres logiciels : la mémoire

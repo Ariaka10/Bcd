@@ -73,7 +73,10 @@ Mesuré dans le Gestionnaire des tâches de Windows (colonne *Mémoire*), avec l
   s'affiche par pages de 100 (avant la 1.10.4 : environ 280 Mo au plus fort).
 - Le Gestionnaire des tâches montre quatre lignes « BCD » : la fenêtre, le processus principal (avec la base de données)
   et deux petits services d'Electron. Le chiffre total compte les quatre.
-- La recherche de couvertures fait monter la mémoire un moment (jusqu'à environ 250 Mo), puis elle redescend.
+- La recherche de couvertures ne fait pas grossir BCD, même longue. Essai avec 2 951 livres à chercher d'un coup
+  (BCD de test d'environ 5 000 livres, dont 3 000 albums de maternelle tirés des notices jeunesse de la BnF) :
+  environ 120 Mo pendant toute la recherche, 170 Mo au plus fort, et 2 608 couvertures trouvées (88 %).
+- Un import de catalogue (3 000 lignes) monte vers 170 à 190 Mo le temps de l'import, puis la mémoire redescend.
 - Windows 10 occupe à lui seul 1,2 à 1,5 Go : avec 2 Go de mémoire, BCD tient, à condition de ne pas ouvrir en même temps
   un navigateur ou d'autres gros programmes. Avec 4 Go, BCD tient sans difficulté :
   si le PC rame, c'est le reste (navigateur, antivirus, autres logiciels) qui sature la mémoire.

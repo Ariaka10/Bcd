@@ -9,6 +9,19 @@ import { installScanner, setScanFallback, clearScanHandlers } from './scanner.js
 // Tous les boutons « Imprimer » (et Ctrl+P) ouvrent d'abord l'aperçu avant impression.
 // Une page affichée par morceaux (« Tous les livres ») a son propre bouton, qui charge tout avant l'aperçu.
 window.bcdPrint = () => { const own = document.querySelector('[data-print-all]'); return own ? own.click() : printPreview(); };
+// Boutons « Imprimer » des pages (attribut data-print) : pas de onclick=… dans le HTML, que la politique de
+// sécurité des pages (CSP) interdit.
+document.addEventListener('click', (e) => {
+  if (e.target.closest?.('[data-print]')) { e.preventDefault(); window.bcdPrint(); }
+  // Boutons « Retour » (attribut data-back) : la CSP interdit aussi les liens javascript:…
+  if (e.target.closest?.('[data-back]')) { e.preventDefault(); history.back(); }
+});
+// Couvertures (attribut data-cover) : retirées si l'image manque ou n'est qu'un pixel (Amazon, Open Library),
+// pour laisser voir la couverture dessinée en dessous. Ces évènements ne remontent pas : écoute à la capture.
+document.addEventListener('error', (e) => { if (e.target.matches?.('img[data-cover]')) e.target.remove(); }, true);
+document.addEventListener('load', (e) => {
+  if (e.target.matches?.('img[data-cover]') && e.target.naturalWidth < 2) e.target.remove();
+}, true);
 window.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
     e.preventDefault();
@@ -85,13 +98,15 @@ function renderNav() {
   const nav = $('#nav');
   const u = state.user;
   document.body.dataset.role = u?.role ?? 'anon';
+  // Menu à gauche : choix de l'adulte (Mon compte → Personnalisation). Jamais pour les élèves.
+  document.body.dataset.layout = u && u.role !== 'eleve' && u.layout === 'side' ? 'side' : 'top';
   $('#school-name').textContent = state.info?.school_name ?? 'BCD';
   $('#school-name').title = $('#school-name').textContent;
   if (!u) { nav.innerHTML = ''; $('#user-box').innerHTML = ''; return; }
   let current = '#' + (location.hash.slice(1).split('?')[0] || '/');
   if (['#/inventaire', '#/themes', '#/desherbage', '#/import-livres'].includes(current)) current = '#/catalogue';
   nav.innerHTML = NAV[u.role].map(([href, icon, label]) =>
-    `<a href="${href}" class="${current === href ? 'active' : ''}"><span class="nav-icon">${icon}</span><span>${label}</span></a>`).join('');
+    `<a href="${href}" class="${current === href ? 'active' : ''}" title="${label}"><span class="nav-icon">${icon}</span><span class="nav-label">${label}</span></a>`).join('');
   $('#user-box').innerHTML = `<a href="#/mon-compte" class="user-chip" title="Mon compte">
       <span class="avatar-sm">${esc(u.avatar ?? '🙂')}</span><span class="user-name">${esc(u.first_name)}</span></a>
     <button class="btn btn-ghost btn-sm" id="logout">Quitter</button>`;

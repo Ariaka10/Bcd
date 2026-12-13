@@ -815,3 +815,68 @@ html.high-contrast .backup-tile.ok, html.high-contrast .backup-tile.warn { backg
 .browser-quit { position: fixed; right: 1rem; bottom: 1rem; z-index: 50; border: 2px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
 body.kiosk .browser-quit { display: none; }
 .closed-screen { min-height: 100vh; display: grid; place-items: center; text-align: center; padding: 1rem; }
+
+/* ---------- Disposition « menu à gauche » (Mon compte → Personnalisation, adultes seulement) ----------
+   Grand écran : menu complet. Écran moyen (1366 × 768, 1280 × 1024…) : icônes seules, le nom au survol.
+   Petit écran ou fenêtre étroite : barre en haut habituelle. Libre-service et impression : inchangés. */
+@media screen and (min-width: 861px) {
+  body[data-layout=side]:not(.kiosk) { --side: 220px; }
+  body[data-layout=side]:not(.kiosk) .topbar {
+    position: fixed; inset: 0 auto 0 0; width: var(--side); height: 100vh; z-index: 20;
+    flex-direction: column; align-items: stretch; gap: 1.4rem; padding: 1.3rem .8rem 1rem;
+    background: #1c4a42; border: 0; overflow-y: auto;
+  }
+  body[data-layout=side]:not(.kiosk) .brand { color: #fff; flex-direction: column; align-items: flex-start; gap: .3rem;
+    white-space: normal; padding: 0 .5rem; flex-shrink: 0; }
+  body[data-layout=side]:not(.kiosk) .brand-logo { font-size: 2rem; line-height: 1; }
+  body[data-layout=side]:not(.kiosk) #school-name { max-width: none; font-size: 1.08rem; line-height: 1.25; font-weight: 800; }
+  body[data-layout=side]:not(.kiosk) .nav { flex-direction: column; flex: 1; gap: .25rem; overflow: visible; }
+  body[data-layout=side]:not(.kiosk) .nav a { display: flex; align-items: center; gap: .65rem; padding: .65rem .75rem;
+    border-radius: 10px; color: #d7e7e2; font-weight: 600; }
+  body[data-layout=side]:not(.kiosk) .nav a .nav-icon { display: inline; font-size: 1.15rem; width: 1.5rem; text-align: center; }
+  body[data-layout=side]:not(.kiosk) .nav a:hover { background: rgba(255, 255, 255, .09); color: #fff; }
+  body[data-layout=side]:not(.kiosk) .nav a.active { background: rgba(255, 255, 255, .15); color: #fff; box-shadow: inset 3px 0 0 var(--accent); }
+  body[data-layout=side]:not(.kiosk) .nav a:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+  body[data-layout=side]:not(.kiosk) .user-box { flex-direction: column; align-items: stretch; gap: .5rem;
+    border-top: 1px solid rgba(255, 255, 255, .18); padding-top: .9rem; }
+  body[data-layout=side]:not(.kiosk) .user-chip { color: #fff; padding: 0 .5rem; font-weight: 700; }
+  body[data-layout=side]:not(.kiosk) .user-chip .avatar-sm { font-size: 1.4rem; }
+  body[data-layout=side]:not(.kiosk) #logout { color: #e4efec; border-color: rgba(255, 255, 255, .3); background: transparent; }
+  body[data-layout=side]:not(.kiosk) #logout:hover { background: rgba(255, 255, 255, .12); }
+  body[data-layout=side]:not(.kiosk) .app { margin-left: var(--side); max-width: none; padding: 1.5rem 2rem 4rem; }
+  body[data-layout=side]:not(.kiosk) .update-banner { margin-left: var(--side); }
+  /* Bouton « Contraste » : à droite du menu, pour ne pas cacher « Quitter » */
+  body[data-layout=side]:not(.kiosk) .contrast-toggle { left: calc(var(--side) + .75rem); }
+}
+/* Écran moyen : icônes seules */
+@media screen and (min-width: 861px) and (max-width: 1399px) {
+  body[data-layout=side]:not(.kiosk) { --side: 68px; }
+  body[data-layout=side]:not(.kiosk) .topbar { padding: 1rem .5rem; align-items: center; }
+  body[data-layout=side]:not(.kiosk) .brand { align-items: center; padding: 0; }
+  body[data-layout=side]:not(.kiosk) #school-name,
+  body[data-layout=side]:not(.kiosk) .nav .nav-label,
+  body[data-layout=side]:not(.kiosk) .user-name { display: none; }
+  body[data-layout=side]:not(.kiosk) .nav { width: 100%; }
+  body[data-layout=side]:not(.kiosk) .nav a { justify-content: center; padding: .7rem 0; }
+  body[data-layout=side]:not(.kiosk) .nav a .nav-icon { font-size: 1.3rem; }
+  body[data-layout=side]:not(.kiosk) .user-box { align-items: center; width: 100%; }
+  body[data-layout=side]:not(.kiosk) .user-chip { padding: 0; }
+  body[data-layout=side]:not(.kiosk) #logout { padding: .35rem .2rem; font-size: .75rem; }
+  body[data-layout=side]:not(.kiosk) .app { padding: 1.3rem 1.4rem 4rem; }
+}
+
+/* Mon compte → Personnalisation : deux vignettes à choisir */
+.layout-choice { display: flex; gap: 1rem; flex-wrap: wrap; }
+.layout-choice label { display: flex; flex-direction: column; gap: .45rem; align-items: center; cursor: pointer;
+  padding: .7rem; border: 2px solid var(--line); border-radius: var(--radius); background: var(--surface); font-weight: 600; }
+.layout-choice label:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+.layout-choice input { position: absolute; opacity: 0; pointer-events: none; }
+.layout-choice label:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.layout-thumb { width: 150px; height: 96px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
+  display: grid; overflow: hidden; }
+.layout-thumb.top { grid-template-rows: 16px 1fr; }
+.layout-thumb.side { grid-template-columns: 34px 1fr; }
+.layout-thumb .t-bar { background: var(--surface); border-bottom: 1px solid var(--line); }
+.layout-thumb.side .t-bar { background: #1c4a42; border: 0; }
+.layout-thumb .t-body { padding: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; align-content: start; }
+.layout-thumb .t-body i { height: 26px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); }

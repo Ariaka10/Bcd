@@ -84,7 +84,7 @@ async function renderDetail(app, d) {
   ].filter(([, v]) => v !== null && v !== undefined && v !== '');
 
   app.innerHTML = `
-    <div class="page-head no-print"><div class="row"><a href="javascript:history.back()" class="btn btn-back"><span class="arrow">⬅</span> Retour</a>${nav}</div>
+    <div class="page-head no-print"><div class="row"><a href="#" data-back class="btn btn-back"><span class="arrow">⬅</span> Retour</a>${nav}</div>
       <div class="row">
         ${isCataloguer() ? '' : `<button class="btn" id="reserve">🔖 Réserver pour…</button>
         <button class="btn" id="to-list">📋 Ajouter à une liste</button>`}
@@ -302,7 +302,7 @@ function kidDetail(app, d) {
     d.available_count ? 'Il est dans la bibliothèque.' : 'Quelqu\'un l\'a emprunté.',
     d.on_loan_to_me ? 'C\'est toi qui l\'as !' : myRes ? (myRes.status === 'prete' ? 'Il t\'attend : demande-le à la maîtresse !' : 'Tu l\'as réservé.') : '',
   ].filter(Boolean).join(' ');
-  app.innerHTML = `<div class="page-head"><a href="javascript:history.back()" class="btn btn-back btn-lg"><span class="arrow">⬅</span> Retour</a></div>
+  app.innerHTML = `<div class="page-head"><a href="#" data-back class="btn btn-back btn-lg"><span class="arrow">⬅</span> Retour</a></div>
     <div class="card kid-detail">
       ${cover(d, 'cover-xl')}
       <div class="grow">
@@ -503,7 +503,7 @@ function renderForm(app, doc, presetIsbn = null) {
       }
       out.innerHTML = `<p class="muted small">${r.items.length} résultat${r.items.length > 1 ? 's' : ''} — choisissez l'édition qui correspond à votre livre (éditeur, année).</p>
         <div class="ts-list">${r.items.map((n, i) => `<div class="ts-item">
-          <div class="ts-cover">${n.cover_url ? `<img src="${esc(n.cover_url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span>📖</span></div>
+          <div class="ts-cover">${n.cover_url ? `<img src="${esc(n.cover_url)}" alt="" loading="lazy" data-cover>` : ''}<span>📖</span></div>
           <div class="grow"><b>${esc(n.title)}</b>${n.subtitle ? ` <span class="muted">— ${esc(n.subtitle)}</span>` : ''}<br>
             ${esc(n.authors || 'Auteur inconnu')}<br>
             <span class="muted small">${esc([n.publisher, n.pub_year, n.pages ? `${n.pages} p.` : ''].filter(Boolean).join(' · '))}

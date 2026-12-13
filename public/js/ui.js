@@ -125,8 +125,7 @@ function coverFallback(title) {
 export function cover(doc, cls = '') {
   const fallback = coverFallback(doc.title);
   if (!doc.cover_url) return `<div class="cover ${cls}">${fallback}</div>`;
-  return `<div class="cover ${cls}">${fallback}<img src="${esc(doc.cover_url)}" alt="" loading="lazy"
-    onload="if(this.naturalWidth<2)this.remove()" onerror="this.remove()"></div>`;
+  return `<div class="cover ${cls}">${fallback}<img src="${esc(doc.cover_url)}" alt="" loading="lazy" data-cover></div>`;
 }
 
 /** Lit un fichier texte en devinant l'encodage (ONDE exporte souvent en Windows-1252). */
@@ -196,6 +195,11 @@ export async function uploadCover(docId, blob) {
   return data;
 }
 
+/** Dans un cadre d'impression : retire les couvertures absentes (la CSP interdit onerror=… dans le HTML). */
+function dropBrokenCovers(doc) {
+  for (const img of doc?.querySelectorAll('img[data-cover]') ?? []) if (img.complete && img.naturalWidth < 2) img.remove();
+}
+
 /**
  * Aperçu avant impression : la page telle qu'elle sortira sur papier (format A4), avec le choix
  * portrait / paysage, puis « Imprimer » ouvre la fenêtre d'impression de Windows.
@@ -217,6 +221,7 @@ export async function printSheets(html, { orient = 'portrait', title = document.
       <style>@page { size: A4 ${orient}; margin: 0; } html, body { margin: 0; padding: 0; background: #fff; }</style></head>
       <body>${html}</body></html>`;
     frame.onload = () => setTimeout(() => {
+      dropBrokenCovers(frame.contentDocument);
       frame.contentWindow.focus();
       frame.contentWindow.print();
       setTimeout(() => { frame.remove(); resolve(); }, 500);
@@ -257,6 +262,7 @@ export async function printPreview() {
   // Ajuste la hauteur de la feuille au contenu (plusieurs pages à la suite).
   frame.onload = () => {
     const doc = frame.contentDocument;
+    dropBrokenCovers(doc);
     if (doc?.body) frame.style.height = `${Math.max(doc.documentElement.scrollHeight, frame.offsetWidth * 1.41)}px`;
   };
   for (const r of dlg.querySelectorAll('input[name=orient]')) r.onchange = () => write(r.value);

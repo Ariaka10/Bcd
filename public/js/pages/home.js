@@ -25,6 +25,9 @@ export async function render(app) {
       <p class="muted">${esc(state.info.school_name)} — tableau de bord de la BCD</p></div>
       <div class="row"><a class="btn btn-primary btn-lg" href="#/prets">📚 Prêts et retours</a></div></div>
 
+    ${state.user.layout_tip ? `<div class="card reminder" id="layout-tip">💡 <b>Astuce</b> : le menu peut aussi s'afficher sur le côté gauche de l'écran.
+      <a href="#/mon-compte" id="layout-tip-go">Voir dans Mon compte → Personnalisation</a>
+      <button type="button" class="icon-btn" id="layout-tip-close" aria-label="Ne plus afficher" title="Ne plus afficher">✕</button></div>` : ''}
     ${rem.rentree ? `<a class="card reminder" href="#/rentree">🎒 <b>Nouvelle année scolaire ${esc(rem.rentree.replace('-', ' – '))}</b> :
       lancez l'assistant de rentrée (import ONDE, élèves partis, classes)…</a>` : ''}
     ${rem.extra_backup_days != null ? `<a class="card reminder" href="#/parametres?t=sauvegardes">🔑 <b>Branchez la clé USB de sauvegarde</b> :
@@ -76,6 +79,13 @@ export async function render(app) {
     <details class="card stats-more" id="stats-more">
       <summary><h2>📊 Statistiques détaillées</h2><span class="muted small">prêts par mois, lecteurs, rotation du fonds, classes…</span></summary>
       <div id="stats-body"><p class="muted">Chargement…</p></div></details>`;
+  // Astuce « menu à gauche » : une seule fois (un clic sur le lien ou sur ✕ suffit).
+  const tip = $('#layout-tip');
+  if (tip) {
+    const done = () => { state.user.layout_tip = false; api.put('/me/preferences', { layout_tip_done: true }).catch(() => {}); };
+    $('#layout-tip-go').onclick = done;
+    $('#layout-tip-close').onclick = () => { done(); tip.remove(); };
+  }
   $('#quick').onsubmit = (e) => {
     e.preventDefault();
     navigate('#/catalogue?q=' + encodeURIComponent(e.target.q.value));

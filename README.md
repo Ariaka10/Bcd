@@ -101,6 +101,7 @@ Au premier lancement, l'application demande le nom de l'école et crée le compt
 - **Périodiques** : chaque magazine avec ses numéros (prêtables un par un), suivi de l'abonnement ;
   type **Multimédia** pour les CD et DVD.
 - **Recherche** simple (sans se soucier des accents) et avancée ; **Tous les livres** : inventaire complet.
+- **Menu à gauche ou barre en haut**, au choix de chaque adulte (*Mon compte → Personnalisation*) ; réduit aux icônes sur un écran moyen.
 - **Tous les tableaux** se trient d'un clic sur une colonne (▲▼) et ont un champ « Chercher dans ce tableau » (Ctrl+F).
 - **Import d'un catalogue existant** : Hibouthèque (*Administration → Document → Export des documents en CSV*),
   ou tableur (CSV ou XML). Colonnes reconnues automatiquement, aperçu avant import, numéros d'origine conservés.

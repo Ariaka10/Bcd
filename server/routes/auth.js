@@ -100,10 +100,13 @@ export default function (r, deps = {}) {
 
   r.get('/api/me', ({ db, user }) => {
     if (!user || user.role === 'eleve') return { user };
-    const u = db.prepare('SELECT password_hash, password_prompt_done, self_service, sex FROM users WHERE id = ?').get(user.id);
+    const u = db.prepare(`SELECT password_hash, password_prompt_done, self_service, sex, layout, layout_tip_done,
+      created_at <= datetime('now', '-7 days') AS week_old FROM users WHERE id = ?`).get(user.id);
     // Enseignant·e sans mot de passe qui n'a pas encore répondu : on lui propose d'en définir un.
     return { user: { ...user, has_password: Boolean(u.password_hash), ask_password: !u.password_hash && !u.password_prompt_done,
-      self_service: Boolean(u.self_service), sex: u.sex ?? null } };
+      self_service: Boolean(u.self_service), sex: u.sex ?? null, layout: u.layout === 'side' ? 'side' : 'top',
+      // Astuce montrée une seule fois, après une semaine d'utilisation, à qui n'a pas encore choisi.
+      layout_tip: !u.layout && !u.layout_tip_done && Boolean(u.week_old) } };
   });
 
   r.post('/api/me/password-prompt', anyUser, ({ db, user }) => {

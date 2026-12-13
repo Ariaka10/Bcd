@@ -105,25 +105,94 @@ function coverLetter(title) {
   return (word.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase();
 }
 
-/** Vignette sans image : l'icône de l'application (livre ouvert), la lettre sur la page de gauche. */
-function coverFallback(title) {
-  return `<div class="cover-fallback"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect width="200" height="300" fill="#2f6f5e"/>
-    <g transform="translate(-28 18) scale(.5)">
-      <path d="M256 168 C 214 136 150 128 96 138 L 96 368 C 150 358 214 366 256 398 Z" fill="#fff"/>
-      <path d="M256 168 C 298 136 362 128 416 138 L 416 368 C 362 358 298 366 256 398 Z" fill="#f1eee6"/>
-      <path d="M256 168 L 256 398" stroke="#2f6f5e" stroke-width="6"/>
-      <g fill="none" stroke="#c9c2b2" stroke-width="10" stroke-linecap="round">
-        <path d="M286 200 C 312 188 344 184 380 190"/><path d="M286 240 C 312 228 344 224 380 230"/>
-        <path d="M286 280 C 312 268 344 264 380 270"/><path d="M286 320 C 312 308 344 304 380 310"/></g>
-      <path d="M330 120 L 370 120 L 370 214 L 350 196 L 330 214 Z" fill="#e9a23b"/>
-      <text x="176" y="318" text-anchor="middle" font-size="150" font-weight="800" fill="#2f6f5e"
-        font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">${esc(coverLetter(title))}</text>
-    </g></svg></div>`;
+/* ---------- Couverture de remplacement (livre sans image) ---------- */
+
+let coverThemes = [];
+/** Thèmes connus (dans l'ordre choisi par l'école) : le premier thème du livre donne la couleur et l'emoji. */
+export function setCoverThemes(list) { coverThemes = Array.isArray(list) ? list : []; }
+
+// Sans thème : une couleur sobre, toujours la même pour un titre donné.
+const COVER_PALETTE = ['#2f6f5e', '#3c5a99', '#8a4f7d', '#b5552e', '#4f7a2a', '#6b5b95', '#2b7a8c', '#9a6b1f'];
+
+function coverTheme(doc) {
+  const ids = Array.isArray(doc.themes) ? doc.themes.map((t) => String(t.id ?? t))
+    : String(doc.theme_ids ?? '').split(',').filter(Boolean);
+  return ids.length ? coverThemes.find((t) => ids.includes(String(t.id))) ?? null : null;
+}
+
+function hashOf(text) {
+  let h = 0;
+  for (const c of String(text ?? '')) h = (h * 31 + c.codePointAt(0)) >>> 0;
+  return h;
+}
+
+/** Texte foncé sur une couleur claire (jaune…), blanc sur une couleur foncée. */
+function inkFor(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex ?? '').trim());
+  if (!m) return '#fff';
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#1f2a27' : '#fff';
+}
+
+/** « Donaldson, Julia ; Scheffler, Axel » → « Julia Donaldson » (premier auteur, prénom d'abord). */
+export function firstAuthor(authors) {
+  const first = String(authors ?? '').split(/\s*;\s*/)[0].trim();
+  const [last, given] = first.split(/\s*,\s*/);
+  return (given ? `${given} ${last}` : first).replace(/\s*\(.*?\)\s*/g, ' ').trim();
+}
+
+/** Coupe le titre en lignes d'au plus `width` caractères ; « … » si tout ne tient pas. */
+function wrapLines(text, width, max) {
+  const lines = [];
+  let line = '';
+  for (const word of String(text ?? '').trim().split(/\s+/).filter(Boolean)) {
+    const w = word.length > width ? word.slice(0, width - 1) + '-' : word;
+    if (!line) line = w;
+    else if (line.length + 1 + w.length <= width) line += ' ' + w;
+    else { lines.push(line); line = w; }
+  }
+  if (line) lines.push(line);
+  if (lines.length > max) {
+    lines.length = max;
+    lines[max - 1] = lines[max - 1].replace(/\s*\S*$/, '').trimEnd() + ' …';
+  }
+  return lines;
+}
+
+/**
+ * Vignette sans image : couleur et emoji du thème, titre en entier et premier auteur.
+ * En petit (listes, comptoir), seuls la couleur, l'emoji et l'initiale restent : le texte serait illisible.
+ */
+function coverFallback(doc) {
+  const theme = coverTheme(doc);
+  const bg = /^#[0-9a-f]{6}$/i.test(theme?.color ?? '') ? theme.color : COVER_PALETTE[hashOf(doc.title) % COVER_PALETTE.length];
+  const ink = inkFor(bg);
+  const emoji = theme?.emoji || '📖';
+  const title = String(doc.title ?? '').trim() || '?';
+  const long = title.length > 26;
+  const size = long ? 20 : 25;
+  const lines = wrapLines(title, long ? 15 : 12, long ? 6 : 5);
+  const lineH = size * 1.18;
+  const top = 128 + Math.max(0, (5 - lines.length) * lineH) / 3;
+  const author = firstAuthor(doc.authors);
+  const font = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+  return `<div class="cover-fallback" style="background:${bg}"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="200" height="300" fill="${bg}"/>
+    <rect x="0" y="0" width="10" height="300" fill="#000" opacity=".14"/>
+    <circle cx="100" cy="68" r="40" fill="#fff" opacity=".22"/>
+    <text x="100" y="84" text-anchor="middle" font-size="44">${esc(emoji)}</text>
+    <g class="cf-text" fill="${ink}" font-family="${font}">
+      <text text-anchor="middle" font-size="${size}" font-weight="800">${lines.map((l, i) =>
+        `<tspan x="105" y="${(top + i * lineH).toFixed(1)}">${esc(l)}</tspan>`).join('')}</text>
+      ${author ? `<text x="105" y="282" text-anchor="middle" font-size="15" opacity=".88">${esc(wrapLines(author, 22, 1)[0])}</text>` : ''}
+    </g>
+    <text class="cf-letter" x="105" y="250" text-anchor="middle" font-size="120" font-weight="800" fill="${ink}"
+      font-family="${font}">${esc(coverLetter(title))}</text></svg></div>`;
 }
 
 export function cover(doc, cls = '') {
-  const fallback = coverFallback(doc.title);
+  const fallback = coverFallback(doc);
   if (!doc.cover_url) return `<div class="cover ${cls}">${fallback}</div>`;
   return `<div class="cover ${cls}">${fallback}<img src="${esc(doc.cover_url)}" alt="" loading="lazy" data-cover></div>`;
 }

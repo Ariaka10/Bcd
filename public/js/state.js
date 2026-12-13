@@ -1,6 +1,6 @@
 /** État partagé de l'application (utilisateur connecté, infos de l'école, listes de référence). */
 import { api } from './api.js';
-import { esc } from './ui.js';
+import { esc, setCoverThemes } from './ui.js';
 
 export const state = { user: null, info: null, meta: null, themes: null };
 
@@ -33,7 +33,10 @@ export const typeLabel = (t) => state.meta?.doc_types?.[t]?.label ?? t ?? '';
 
 /** Thèmes (mis en cache ; `force` après une modification). */
 export async function loadThemes(force = false) {
-  if (!state.themes || force) state.themes = await api.get('/themes');
+  if (!state.themes || force) {
+    state.themes = await api.get('/themes');
+    setCoverThemes(state.themes);
+  }
   return state.themes;
 }
 

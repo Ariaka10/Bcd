@@ -391,6 +391,9 @@ export function getSettings(db) {
 }
 
 /** Exécute fn dans une transaction. */
+/** Thèmes d'un livre (alias `d`), pour la couleur et l'emoji de la couverture de remplacement. */
+export const THEME_IDS_SQL = `(SELECT group_concat(theme_id) FROM document_themes x WHERE x.document_id = d.id)`;
+
 export function tx(db, fn) {
   db.exec('BEGIN');
   try {

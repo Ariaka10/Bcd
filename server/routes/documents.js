@@ -1,6 +1,6 @@
 import { HttpError, normalize } from '../util.js';
 import { builtinSuggestions, guessPublisher } from '../authors.js';
-import { tx } from '../db.js';
+import { tx, THEME_IDS_SQL } from '../db.js';
 import { staff, admin, anyUser, catalog } from '../guards.js';
 import { computeCote, DOC_TYPES } from '../cote.js';
 import { toIsbn13, cleanIsbn, parseIssn } from '../isbn.js';
@@ -391,7 +391,7 @@ export default function (r, deps) {
   // Coups de cœur : livres les plus « adorés » par les élèves.
   r.get('/api/coups-de-coeur', anyUser, ({ db, user }) => {
     const restrict = restrictForStudent(db, user);
-    return db.prepare(`SELECT d.id, d.title, d.authors, d.cover_url, d.cote, COUNT(*) AS loves, ${AVAILABLE_SQL} AS available_count
+    return db.prepare(`SELECT d.id, d.title, d.authors, d.cover_url, d.cote, ${THEME_IDS_SQL} AS theme_ids, COUNT(*) AS loves, ${AVAILABLE_SQL} AS available_count
       FROM reviews r JOIN documents d ON d.id = r.document_id
       WHERE r.rating = 3 ${restrict ? `AND d.id IN (SELECT dt.document_id FROM document_themes dt JOIN themes t ON t.id = dt.theme_id WHERE t.for_students = 1)` : ''}
       GROUP BY d.id ORDER BY loves DESC, d.title LIMIT 12`).all();

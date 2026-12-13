@@ -2,6 +2,16 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.10.8] — 2026-12-14 · Couvertures de remplacement plus parlantes
+
+- **Livre sans couverture** : au lieu de l'icône de BCD et d'une lettre, la vignette montre maintenant le **titre en
+  entier** et le **premier auteur**, sur la **couleur du thème** du livre, avec son **emoji** (🐾, 🏰, 💛…).
+  - Sans thème, une couleur sobre, toujours la même pour un titre donné, et l'emoji 📖.
+  - Le texte passe en foncé sur les couleurs claires (jaune…) pour rester lisible.
+  - Dans les petites vignettes (listes, comptoir), le texte serait illisible : seules la couleur, l'emoji et
+    l'initiale restent.
+  - Rien n'est enregistré : la vignette est dessinée à l'affichage, elle suit donc les changements de titre ou de thème.
+
 ## [1.10.7] — 2026-12-14 · « Mon compte » dans les Paramètres, pour chaque adulte
 
 - **« Mon compte » devient le premier onglet de ⚙️ Paramètres.** Jusqu'ici, on n'y arrivait qu'en cliquant sur son

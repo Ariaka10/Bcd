@@ -73,14 +73,14 @@ jobs:
           if (-not $text.StartsWith('OK')) { throw "Échec du démarrage" }
           if (-not (Test-Path "$env:BCD_DATA_DIR\bcd.sqlite")) { throw "Base de données non créée" }
 
-      # « BCD dans le navigateur » : raccourci du menu Démarrer et lanceur .vbs présents ; BCD.exe --navigateur démarre
+      # « BCD dans le navigateur » : raccourci du menu Démarrer et lanceur .cmd présents ; BCD.exe --navigateur démarre
       # sans fenêtre, sert la page, et s'arrête avec « Fermer BCD » (comme le bouton de la page).
       - name: Tester le mode navigateur
         shell: pwsh
         run: |
           $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\BCD dans le navigateur.lnk"
           if (-not (Test-Path $lnk)) { throw "Raccourci « BCD dans le navigateur » absent du menu Démarrer" }
-          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\BCD\BCD dans le navigateur.vbs")) { throw "Lanceur .vbs absent" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\BCD\BCD dans le navigateur.cmd")) { throw "Lanceur .cmd absent" }
           $result = "$env:RUNNER_TEMP\bcd-smoke-nav.txt"
           $env:BCD_SMOKE_TEST = $result
           $env:BCD_DATA_DIR = "$env:RUNNER_TEMP\bcd-data"
@@ -104,6 +104,30 @@ jobs:
           $text = Get-Content $result -Raw
           Write-Host $text
           if (-not $text.StartsWith('OK')) { throw "Échec du démarrage de la version zip" }
+          # Lanceur « BCD dans le navigateur.cmd » (remplace le .vbs depuis la 1.10.5) : lancé comme un double-clic.
+          $launcher = "$dir\BCD dans le navigateur.cmd"
+          if (-not (Test-Path $launcher)) { throw "Lanceur .cmd absent de la version zip" }
+          if (Test-Path "$dir\BCD dans le navigateur.vbs") { throw "Ancien lanceur .vbs encore présent dans la version zip" }
+          $result = "$env:RUNNER_TEMP\bcd-smoke-zip-nav.txt"
+          $env:BCD_SMOKE_TEST = $result
+          Start-Process -FilePath $launcher -Wait
+          $deadline = (Get-Date).AddSeconds(120)
+          while (-not (Test-Path $result) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
+          if (-not (Test-Path $result)) { throw "Le lanceur .cmd n'a pas démarré BCD en mode navigateur" }
+          Start-Sleep -Seconds 5
+          $text = Get-Content $result -Raw
+          Write-Host $text
+          if (-not $text.StartsWith('OK mode=navigateur')) { throw "Échec du lanceur .cmd" }
+          # Version zip mise à jour depuis la 1.10.4 ou avant : BCD pose le .cmd et retire l'ancien .vbs au démarrage.
+          Get-Process BCD -ErrorAction SilentlyContinue | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue
+          Remove-Item $launcher
+          Set-Content -Path "$dir\BCD dans le navigateur.vbs" -Value "' ancien lanceur"
+          $result = "$env:RUNNER_TEMP\bcd-smoke-zip-migr.txt"
+          $env:BCD_SMOKE_TEST = $result
+          $p = Start-Process -FilePath "$dir\BCD.exe" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "La version zip ne s'est pas fermée à temps" }
+          if (-not (Test-Path $launcher)) { throw "Lanceur .cmd non recréé au démarrage" }
+          if (Test-Path "$dir\BCD dans le navigateur.vbs") { throw "Ancien lanceur .vbs non retiré au démarrage" }
 
       # Mise à jour légère de la version zip : la partie « application » seule (app.asar) et sa description
       # (version du moteur Electron, empreinte). Testée en remplaçant app.asar dans la version zip dézippée.
@@ -181,7 +205,7 @@ jobs:
           Expand-Archive -Path $zip.FullName -DestinationPath $dir -Force
           Test-32bits "$dir\BCD.exe"
           Test-Start "$dir\BCD.exe" 'zip32'
-          if (-not (Test-Path "$dir\BCD dans le navigateur.vbs")) { throw "Lanceur .vbs absent de la version zip 32 bits" }
+          if (-not (Test-Path "$dir\BCD dans le navigateur.cmd")) { throw "Lanceur .cmd absent de la version zip 32 bits" }
           Test-Start "$dir\BCD.exe" 'nav32' '--navigateur'
           # Installateur 32 bits sur ce Windows 64 bits : en mode silencieux, il passe outre le conseil
           # « prenez plutôt la version 64 bits » et remplace la version installée plus haut.

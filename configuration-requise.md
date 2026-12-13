@@ -117,7 +117,7 @@ Mesuré dans le Gestionnaire des tâches de Windows (colonne *Mémoire*), avec l
 - **PC qui refuse les installations** : la version `BCD-x.y.z-sans-installation.zip` se dézippe n'importe où, puis on lance `BCD.exe`.
 - **Message « Windows a protégé votre ordinateur »** : BCD n'a pas de certificat payant. Cliquez sur *Informations
   complémentaires*, puis *Exécuter quand même*.
-- **Raccourci « BCD dans le navigateur »** (menu Démarrer, ou `BCD dans le navigateur.vbs` dans la version zip) : si la
+- **Raccourci « BCD dans le navigateur »** (menu Démarrer, ou `BCD dans le navigateur.cmd` dans la version zip) : si la
   fenêtre de BCD ne s'affiche pas sur un PC, la même BCD s'ouvre dans Edge ou Firefox. Le navigateur consomme davantage de
   mémoire que la fenêtre de BCD (environ 300 à 450 Mo, contre une centaine de Mo pour la fenêtre de BCD), sauf s'il est déjà ouvert. On arrête BCD
   avec le bouton **⏻ Fermer BCD** : fermer l'onglet ne suffit pas.

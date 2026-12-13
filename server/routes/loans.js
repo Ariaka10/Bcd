@@ -1,5 +1,5 @@
 import { HttpError, localDate, addDays, daysBetween, nowIso, normalize } from '../util.js';
-import { getSettings, tx } from '../db.js';
+import { getSettings, tx, THEME_IDS_SQL } from '../db.js';
 import { staff, anyUser } from '../guards.js';
 import { toIsbn13, parseIssn } from '../isbn.js';
 import { findPeriodicals } from '../periodicals.js';
@@ -8,7 +8,7 @@ import { toCsv } from '../csv.js';
 // Un prêt « classe » (l.class_id) est présenté comme un emprunteur « 📦 Classe X ».
 const LOAN_SELECT = `
   SELECT l.id, l.copy_id, l.document_id, l.user_id, l.loaned_at, l.due_at, l.returned_at, l.renewals, l.lost,
-    coalesce(d.title || coalesce(' — ' || c.issue_label, ''), l.doc_title) AS title, d.authors, d.cote, d.cover_url, c.barcode,
+    coalesce(d.title || coalesce(' — ' || c.issue_label, ''), l.doc_title) AS title, d.authors, d.cote, d.cover_url, c.barcode, ${THEME_IDS_SQL} AS theme_ids,
     l.class_id AS loan_class_id, l.class_id IS NOT NULL AS is_class_loan,
     CASE WHEN l.class_id IS NOT NULL THEN 'Classe' ELSE u.first_name END AS first_name,
     CASE WHEN l.class_id IS NOT NULL THEN cl.name ELSE u.last_name END AS last_name,
@@ -253,7 +253,7 @@ export function listReservations(db, { user_id, document_id } = {}) {
   if (user_id) { where.push('rv.user_id = ?'); args.push(Number(user_id)); }
   if (document_id) { where.push('rv.document_id = ?'); args.push(Number(document_id)); }
   return db.prepare(`SELECT rv.id, rv.status, rv.created_at, rv.ready_at, rv.document_id, rv.user_id,
-      d.title, d.cote, d.cover_url, u.first_name, u.last_name, u.avatar, c.name AS class_name
+      d.title, d.authors, d.cote, d.cover_url, ${THEME_IDS_SQL} AS theme_ids, u.first_name, u.last_name, u.avatar, c.name AS class_name
     FROM reservations rv JOIN documents d ON d.id = rv.document_id JOIN users u ON u.id = rv.user_id
     LEFT JOIN classes c ON c.id = u.class_id
     WHERE ${where.join(' AND ')} ORDER BY rv.status = 'prete' DESC, rv.created_at`).all(...args);
@@ -310,7 +310,7 @@ export default function (r) {
     const q = String(query.q ?? '').trim();
     if (!q) return [];
     const select = `SELECT c.id AS copy_id, c.barcode, c.state, d.id AS document_id,
-        d.title || coalesce(' — ' || c.issue_label, '') AS title, d.authors, d.cote, d.cover_url,
+        d.title || coalesce(' — ' || c.issue_label, '') AS title, d.authors, d.cote, d.cover_url, ${THEME_IDS_SQL} AS theme_ids,
         ${ON_LOAN} AS on_loan,
         (SELECT u.first_name || ' ' || u.last_name FROM reservations rv JOIN users u ON u.id = rv.user_id
           WHERE rv.document_id = d.id AND rv.status = 'prete' ORDER BY rv.ready_at LIMIT 1) AS held_for

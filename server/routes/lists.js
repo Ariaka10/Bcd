@@ -1,5 +1,5 @@
 import { HttpError } from '../util.js';
-import { tx } from '../db.js';
+import { tx, THEME_IDS_SQL } from '../db.js';
 import { staff } from '../guards.js';
 import { DOC_TYPES } from '../cote.js';
 import { toCsv } from '../csv.js';
@@ -8,7 +8,7 @@ import { buildSearch } from './documents.js';
 function listItems(db, id) {
   return db.prepare(`
     SELECT d.id, d.title, d.subtitle, d.authors, d.publisher, d.pub_year, d.cote, d.doc_type, d.cover_url, d.isbn,
-      d.series, d.summary, i.position,
+      d.series, d.summary, i.position, ${THEME_IDS_SQL} AS theme_ids,
       (SELECT COUNT(*) FROM copies c WHERE c.document_id = d.id AND c.state IN ('ok', 'abime')
         AND NOT EXISTS (SELECT 1 FROM loans l WHERE l.copy_id = c.id AND l.returned_at IS NULL)) AS available_count
     FROM list_items i JOIN documents d ON d.id = i.document_id

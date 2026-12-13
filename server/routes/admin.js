@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { HttpError, localDate, randomToken } from '../util.js';
-import { getSettings, DEFAULT_SETTINGS, ensureDefaults, currentSchoolYear } from '../db.js';
+import { getSettings, DEFAULT_SETTINGS, ensureDefaults, currentSchoolYear, THEME_IDS_SQL } from '../db.js';
 import { staff, admin, anyUser } from '../guards.js';
 import { fixMojibake, hasMojibake } from '../text.js';
 import { detailedStats } from '../stats.js';
@@ -328,7 +328,7 @@ export default function (r, deps = {}) {
         ORDER BY subscription_end`).all(),
       departed_loans: one(`SELECT COUNT(*) AS n FROM loans l JOIN users u ON u.id = l.user_id
         WHERE l.returned_at IS NULL AND u.active = 0`),
-      recent: db.prepare(`SELECT id, title, cote, cover_url FROM documents ORDER BY created_at DESC, id DESC LIMIT 8`).all(),
+      recent: db.prepare(`SELECT d.id, d.title, d.authors, d.cote, d.cover_url, ${THEME_IDS_SQL} AS theme_ids FROM documents d ORDER BY created_at DESC, id DESC LIMIT 8`).all(),
     };
   });
 }

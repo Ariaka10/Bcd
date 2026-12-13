@@ -28,7 +28,7 @@ window.addEventListener('keydown', (e) => {
     if (!document.querySelector('dialog.modal-print[open]')) window.bcdPrint();
   }
 });
-import { state } from './state.js';
+import { state, loadThemes } from './state.js';
 import * as login from './pages/login.js';
 import * as home from './pages/home.js';
 import * as catalogue from './pages/catalogue.js';
@@ -150,6 +150,12 @@ async function route() {
 
   renderNav();
   clearScanHandlers();
+  // Thèmes de la personne connectée (couleur et emoji des couvertures de remplacement) : une fois par connexion.
+  if (state.user && state.themesFor !== state.user.id) {
+    state.themesFor = state.user.id;
+    await loadThemes(true).catch(() => {});
+    if (id !== renderId) return;
+  }
   setAutoSpeak(state.user?.role === 'eleve');
   checkUpdate();
   watchUsb();

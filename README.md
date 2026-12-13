@@ -101,7 +101,7 @@ Au premier lancement, l'application demande le nom de l'école et crée le compt
 - **Périodiques** : chaque magazine avec ses numéros (prêtables un par un), suivi de l'abonnement ;
   type **Multimédia** pour les CD et DVD.
 - **Recherche** simple (sans se soucier des accents) et avancée ; **Tous les livres** : inventaire complet.
-- **Menu à gauche ou barre en haut**, au choix de chaque adulte (*Mon compte → Personnalisation*) ; réduit aux icônes sur un écran moyen.
+- **Menu à gauche ou barre en haut**, au choix de chaque adulte (*Paramètres → Mon compte*) ; réduit aux icônes sur un écran moyen.
 - **Tous les tableaux** se trient d'un clic sur une colonne (▲▼) et ont un champ « Chercher dans ce tableau » (Ctrl+F).
 - **Import d'un catalogue existant** : Hibouthèque (*Administration → Document → Export des documents en CSV*),
   ou tableur (CSV ou XML). Colonnes reconnues automatiquement, aperçu avant import, numéros d'origine conservés.
@@ -121,7 +121,7 @@ Au premier lancement, l'application demande le nom de l'école et crée le compt
 - **Douchette USB** (lecteur de codes-barres) : carte de lecteur de l'élève, puis livre (code-barres de l'ISBN au dos,
   ou étiquette du numéro d'exemplaire) ; un livre que l'enfant a déjà est rendu. Ailleurs, un livre lu à la douchette
   ouvre sa fiche (ou son ajout s'il n'est pas au catalogue). Fonctionne aussi avec une douchette réglée en clavier américain.
-- **Libre-service** : chaque enseignant·e l'active pour ses classes (Mon compte). Sur un poste de la BCD, l'élève
+- **Libre-service** : chaque enseignant·e l'active pour ses classes (Paramètres → Mon compte). Sur un poste de la BCD, l'élève
   passe sa carte (ou touche sa classe puis son avatar), montre son livre à la douchette : « C'est noté ! Tu le
   rapportes mardi 15 décembre », lu à voix haute. Retour : le livre seul suffit, puis « Tu as aimé ? » 😍🙂😐.
   Règles de prêt respectées, messages simples (« Montre-le à la maîtresse »), écran verrouillé jusqu'au mot de passe d'un adulte.

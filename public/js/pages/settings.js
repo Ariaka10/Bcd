@@ -6,7 +6,9 @@ import { renderCloudCard } from '../cloud.js';
 import { renderDocsTab, renderGuideCard } from '../docs.js';
 
 // Onglets de la page Paramètres (l'onglet choisi est dans l'adresse : #/parametres?t=sauvegardes)
+// « Mon compte » est le premier onglet, pour chaque adulte ; les autres sont réservés à l'administrateur.
 const TABS = [
+  ['compte', '👤', 'Mon compte'],
   ['ecole', '🏫', 'École et prêts'],
   ['catalogue', '📚', 'Catalogue'],
   ['sauvegardes', '💾', 'Sauvegardes'],
@@ -16,13 +18,21 @@ const TABS = [
 const TAB_KEY = 'bcd-parametres-onglet';
 
 export async function render(app, { path, query = {} }) {
-  if (path === '/mon-compte') return renderAccount(app);
-  const [s, info] = await Promise.all([api.get('/settings'), api.get('/app/info').catch(() => ({ desktop: false }))]);
-  // « Version » n'existe que dans l'application Windows
-  const tabs = TABS.filter(([k]) => k !== 'version' || info.desktop);
+  const u = state.user;
+  if (path === '/mon-compte') {
+    // Les adultes ont « Mon compte » dans Paramètres ; l'ancienne adresse y mène toujours.
+    if (u.role !== 'eleve') { location.replace('#/parametres?t=compte'); return; }
+    return renderAccount(app);
+  }
+  const admin = u.role === 'admin';
+  const [s, info] = admin
+    ? await Promise.all([api.get('/settings'), api.get('/app/info').catch(() => ({ desktop: false }))])
+    : [{}, { desktop: false }];
+  // « Version » n'existe que dans l'application Windows ; hors administrateur : Mon compte et Aide seulement
+  const tabs = TABS.filter(([k]) => (admin || ['compte', 'aide'].includes(k)) && (k !== 'version' || info.desktop));
   let remembered = null;
   try { remembered = localStorage.getItem(TAB_KEY); } catch { /* sans stockage */ }
-  const tab = [query.t, remembered, 'ecole'].find((t) => tabs.some(([k]) => k === t));
+  const tab = [query.t, remembered, 'compte'].find((t) => tabs.some(([k]) => k === t));
   try { localStorage.setItem(TAB_KEY, tab); } catch { /* sans stockage */ }
   const num = (k, label) => `<label>${label}<input type="number" min="0" name="${k}" value="${esc(s[k])}"></label>`;
   const sections = {
@@ -58,7 +68,8 @@ export async function render(app, { path, query = {} }) {
     <div class="card" id="extra"></div>
     <div class="card" id="cloud"></div>`,
     version: '<div class="card" id="version"></div>',
-    aide: '<div id="docs"></div>',
+    aide: admin ? '<div id="docs"></div>' : '<div class="card account-card" id="guide-card"></div>',
+    compte: '<div id="account"></div>',
   };
   app.innerHTML = `<div class="page-head"><h1>Paramètres</h1></div>
     <nav class="tabs settings-tabs">${tabs.map(([k, icon, label]) => `<a href="#/parametres?t=${k}" class="${k === tab ? 'active' : ''}"
@@ -71,7 +82,8 @@ export async function render(app, { path, query = {} }) {
     renderCloudCard($('#cloud'));
   }
   if (tab === 'version') renderVersion();
-  if (tab === 'aide') renderDocsTab($('#docs'));
+  if (tab === 'aide') admin ? renderDocsTab($('#docs')) : renderGuideCard($('#guide-card'));
+  if (tab === 'compte') renderAccount($('#account'), { inTab: true });
   if (tab === 'ecole') bindSchool();
   if (tab === 'catalogue') bindCatalogue();
 }
@@ -113,33 +125,31 @@ function bindCatalogue() {
   };
 }
 
-async function renderAccount(app) {
+const ROLE_LABEL = { admin: 'Administrateur·rice', enseignant: 'Enseignant·e', catalogueur: 'Ajout de livres' };
+
+async function renderAccount(app, { inTab = false } = {}) {
   const u = state.user;
   const meta = await api.get('/meta/avatars');
-  app.innerHTML = `<div class="page-head"><h1>Mon compte</h1></div>
-    <div class="card"><h2 style="margin-top:0">${u.role === 'eleve' ? 'Choisis ton avatar' : 'Mon avatar'}</h2>
-      ${u.role === 'eleve' && meta.taken?.length ? '<p class="muted small" style="margin-top:0">Les avatars grisés sont déjà pris par un camarade de ta classe.</p>' : ''}
-      <div id="avatars">${avatarPickerHtml(meta, u.avatar, { taken: meta.taken ?? [], lockTaken: u.role === 'eleve' })}</div></div>
-    ${u.role !== 'eleve' ? `<form class="card grid" id="pwd" style="max-width:460px">
+  if (!app.isConnected) return;
+  const kid = u.role === 'eleve';
+  // Élève : la page entière sert à choisir son avatar. Adulte : onglet « Mon compte » des Paramètres, en cartes côte à côte.
+  const avatarCard = kid ? `<div class="card"><h2 style="margin-top:0">Choisis ton avatar</h2>
+      ${meta.taken?.length ? '<p class="muted small" style="margin-top:0">Les avatars grisés sont déjà pris par un camarade de ta classe.</p>' : ''}
+      <div id="avatars">${avatarPickerHtml(meta, u.avatar, { taken: meta.taken ?? [], lockTaken: true })}</div></div>`
+    : `<div class="card account-card account-profile">
+      <span class="account-avatar" aria-hidden="true">${esc(u.avatar ?? '🙂')}</span>
+      <div><h2>${esc(u.first_name)} ${esc(u.last_name ?? '')}</h2>
+        <p class="muted" style="margin:.1rem 0 .6rem">${ROLE_LABEL[u.role] ?? ''}${u.username ? ` · identifiant <b>${esc(u.username)}</b>` : ''}</p>
+        <button type="button" class="btn btn-sm" id="pick-avatar">🙂 Changer d'avatar</button></div></div>`;
+  const pwdCard = kid ? '' : `<form class="card account-card" id="pwd">
       <h2 style="margin-top:0">${u.has_password ? '🔒 Mot de passe' : '🔓 Pas de mot de passe'}</h2>
-      ${u.has_password ? '' : '<p class="muted" style="margin:0">Votre carte ouvre votre compte d\'un simple clic. Vous pouvez la protéger par un mot de passe.</p>'}
+      ${u.has_password ? '' : '<p class="muted" style="margin:0 0 .6rem">Votre carte ouvre votre compte d\'un simple clic. Vous pouvez la protéger par un mot de passe.</p>'}
       ${u.has_password ? '<label>Mot de passe actuel<input type="password" name="old_password" autocomplete="current-password" required></label>' : ''}
       <label>${u.has_password ? 'Nouveau mot de passe' : 'Mot de passe (6 caractères minimum)'}<input type="password" name="new_password" autocomplete="new-password" minlength="6" required></label>
       <div class="actions">
         ${u.has_password && u.role !== 'admin' ? '<button type="button" class="btn btn-ghost" id="remove-pwd" style="margin-right:auto">Retirer le mot de passe</button>' : ''}
-        <button class="btn btn-primary">${u.has_password ? 'Changer' : '🔒 Définir'}</button></div></form>` : ''}
-    ${['admin', 'enseignant'].includes(u.role) ? `<div class="card" style="max-width:640px" id="prefs">
-      <h2 style="margin-top:0">🧑‍🏫 Pour mes élèves</h2>
-      <p style="margin:.2rem 0">Les élèves m'appellent :
-        <label class="check inline"><input type="radio" name="sex" value="F" ${u.sex === 'F' ? 'checked' : ''}> la maîtresse</label>
-        <label class="check inline"><input type="radio" name="sex" value="M" ${u.sex === 'M' ? 'checked' : ''}> le maître</label></p>
-      <p class="muted small" style="margin:0 0 .8rem">Utilisé sur le diplôme du petit lecteur et dans les messages lus aux enfants.</p>
-      <label class="check"><input type="checkbox" name="self_service" ${u.self_service ? 'checked' : ''}>
-        <span><b>🙋 Libre-service :</b> mes élèves empruntent et rendent seuls, avec leur carte de lecteur et la douchette</span></label>
-      <p class="muted small" style="margin:.3rem 0 0">Pour toutes mes classes. Le poste en libre-service s'ouvre depuis
-        « Prêts » → « 🙋 Libre-service », et se ferme avec un mot de passe d'adulte.</p>
-      ${u.self_service ? '<div class="actions"><a class="btn btn-primary" href="#/libre-service">▶️ Ouvrir le libre-service sur ce poste</a></div>' : ''}</div>` : ''}
-    ${u.role !== 'eleve' ? `<div class="card" style="max-width:640px" id="layout">
+        <button class="btn btn-primary">${u.has_password ? 'Changer' : '🔒 Définir'}</button></div></form>`;
+  const layoutCard = kid ? '' : `<div class="card account-card" id="layout">
       <h2 style="margin-top:0">🎨 Personnalisation</h2>
       <p style="margin:.2rem 0 .7rem">Disposition du menu, pour mon compte seulement :</p>
       <div class="layout-choice">
@@ -151,16 +161,38 @@ async function renderAccount(app) {
           Menu à gauche</label>
       </div>
       <p class="muted small" style="margin:.7rem 0 0">Sur un écran moyen, le menu à gauche n'affiche que les icônes (le nom apparaît au survol).
-        L'espace des élèves et le libre-service gardent toujours la barre en haut.</p></div>` : ''}
-    ${['enseignant', 'catalogueur'].includes(u.role) ? '<div class="card" style="max-width:640px" id="guide-card"></div>' : ''}`;
-  renderGuideCard($('#guide-card'));
-  for (const b of $$('#avatars button')) {
-    b.onclick = async () => {
-      await api.put('/me/avatar', { avatar: b.dataset.a });
-      state.user.avatar = b.dataset.a;
-      toast(u.role === 'eleve' ? 'Super, ton nouvel avatar est enregistré !' : 'Avatar enregistré');
-      navigate(location.hash);
-    };
+        L'espace des élèves et le libre-service gardent toujours la barre en haut.</p></div>`;
+  const prefsCard = ['admin', 'enseignant'].includes(u.role) ? `<div class="card account-card" id="prefs">
+      <h2 style="margin-top:0">🧑‍🏫 Pour mes élèves</h2>
+      <p style="margin:.2rem 0">Les élèves m'appellent :
+        <label class="check inline"><input type="radio" name="sex" value="F" ${u.sex === 'F' ? 'checked' : ''}> la maîtresse</label>
+        <label class="check inline"><input type="radio" name="sex" value="M" ${u.sex === 'M' ? 'checked' : ''}> le maître</label></p>
+      <p class="muted small" style="margin:0 0 .8rem">Utilisé sur le diplôme du petit lecteur et dans les messages lus aux enfants.</p>
+      <label class="check"><input type="checkbox" name="self_service" ${u.self_service ? 'checked' : ''}>
+        <span><b>🙋 Libre-service :</b> mes élèves empruntent et rendent seuls, avec leur carte de lecteur et la douchette</span></label>
+      <p class="muted small" style="margin:.3rem 0 0">Pour toutes mes classes. Le poste en libre-service s'ouvre depuis
+        « Prêts » → « 🙋 Libre-service », et se ferme avec un mot de passe d'adulte.</p>
+      ${u.self_service ? '<div class="actions"><a class="btn btn-primary" href="#/libre-service">▶️ Ouvrir le libre-service sur ce poste</a></div>' : ''}</div>` : '';
+  app.innerHTML = kid
+    ? `<div class="page-head"><h1>Mon compte</h1></div>${avatarCard}`
+    : `${inTab ? '' : '<div class="page-head"><h1>Mon compte</h1></div>'}
+      <div class="account-grid">${avatarCard}${pwdCard}${layoutCard}${prefsCard}</div>`;
+  const pick = $('#pick-avatar');
+  if (pick) pick.onclick = () => {
+    const dlg = modal('Choisir mon avatar', `<div id="avatars">${avatarPickerHtml(meta, u.avatar)}</div>`, { wide: true });
+    bindAvatars(dlg);
+  };
+  bindAvatars(app);
+  function bindAvatars(root) {
+    for (const b of $$('#avatars button', root)) {
+      b.onclick = async () => {
+        await api.put('/me/avatar', { avatar: b.dataset.a });
+        state.user.avatar = b.dataset.a;
+        toast(kid ? 'Super, ton nouvel avatar est enregistré !' : 'Avatar enregistré');
+        b.closest('dialog')?.close();
+        navigate(location.hash);
+      };
+    }
   }
   for (const input of $$('#layout input[name=layout]')) {
     input.onchange = async () => {

@@ -2,6 +2,19 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.10.7] — 2026-12-14 · « Mon compte » dans les Paramètres, pour chaque adulte
+
+- **« Mon compte » devient le premier onglet de ⚙️ Paramètres.** Jusqu'ici, on n'y arrivait qu'en cliquant sur son
+  prénom en haut à droite, et beaucoup ne le trouvaient jamais (ni la Personnalisation qu'il contient).
+  - Les **enseignant·es** et le compte **Ajout de livres** ont maintenant, eux aussi, une entrée ⚙️ Paramètres dans
+    le menu, avec deux onglets seulement : *Mon compte* et *Aide et documents* (le guide d'utilisation).
+    Les réglages de l'école, du catalogue, des sauvegardes et des mises à jour restent réservés à l'administrateur.
+  - Le prénom en haut à droite et l'ancienne adresse mènent au même endroit.
+- **Page « Mon compte » réorganisée** : des cartes côte à côte, sur deux colonnes (une seule sur écran étroit) :
+  le profil (avatar, nom, identifiant) et le mot de passe, puis la personnalisation et « Pour mes élèves ».
+  La grande grille d'avatars, qui occupait tout l'écran, s'ouvre maintenant dans une fenêtre avec « Changer d'avatar ».
+  Les élèves gardent leur page actuelle, où ils choisissent leur avatar directement.
+
 ## [1.10.6] — 2026-12-13 · Menu à gauche au choix, politique de sécurité des pages
 
 - **Nouveau : Mon compte → 🎨 Personnalisation.** Chaque adulte choisit la disposition du menu : **barre en haut**

@@ -44,7 +44,7 @@ export async function render(app, { query }) {
   app.innerHTML = `<div class="page-head no-print"><div><h1>🏅 Diplôme du petit lecteur</h1>
       <p class="muted">${esc(title)} · ${r.diplomas.length > 1 ? `${r.diplomas.length} diplômes, ` : ''}livres empruntés depuis la rentrée ${esc(r.school_year)}, les préférés d'abord.
         À imprimer en <b>A4 paysage</b>, en couleur.</p>
-      ${missing ? `<p class="badge badge-warn">Indiquez « la maîtresse » ou « le maître » dans Mon compte (ou dans la fiche de l'enseignant·e)
+      ${missing ? `<p class="badge badge-warn">Indiquez « la maîtresse » ou « le maître » dans Paramètres → Mon compte (ou dans la fiche de l'enseignant·e)
         pour que la signature soit exacte.</p>` : ''}</div>
       <div class="row"><a href="#" data-back class="btn btn-back"><span class="arrow">⬅</span> Retour</a>
         <button class="btn btn-primary" id="print-dip">🖨️ Imprimer</button></div></div>

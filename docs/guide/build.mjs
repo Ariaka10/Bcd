@@ -353,7 +353,7 @@ async function captures(browser, { kids, classIds, docs }) {
   await shot('accueil-enseignante');
   await go('#/usagers');
   await shot('ma-classe');
-  await go('#/mon-compte', 1200);
+  await go('#/parametres?t=compte', 1200);
   await shot('mon-compte', null, { full: true });
 
   // Libre-service (ouvert par l'enseignante)

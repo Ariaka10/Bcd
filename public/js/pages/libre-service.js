@@ -48,7 +48,7 @@ export async function render(app) {
     setKiosk(false);
     app.innerHTML = `<div class="page-head"><h1>🙋 Libre-service</h1></div>
       <div class="card"><p>Aucune classe n'emprunte encore en libre-service.</p>
-      <p class="muted">Chaque enseignant·e l'active pour ses classes dans <a href="#/mon-compte">Mon compte</a>
+      <p class="muted">Chaque enseignant·e l'active pour ses classes dans <a href="#/parametres?t=compte">Paramètres → Mon compte</a>
         (« Libre-service : mes élèves empruntent seuls »).</p></div>`;
     return;
   }

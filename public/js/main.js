@@ -98,13 +98,15 @@ function renderNav() {
   const nav = $('#nav');
   const u = state.user;
   document.body.dataset.role = u?.role ?? 'anon';
+  // Menu à gauche : choix de l'adulte (Mon compte → Personnalisation). Jamais pour les élèves.
+  document.body.dataset.layout = u && u.role !== 'eleve' && u.layout === 'side' ? 'side' : 'top';
   $('#school-name').textContent = state.info?.school_name ?? 'BCD';
   $('#school-name').title = $('#school-name').textContent;
   if (!u) { nav.innerHTML = ''; $('#user-box').innerHTML = ''; return; }
   let current = '#' + (location.hash.slice(1).split('?')[0] || '/');
   if (['#/inventaire', '#/themes', '#/desherbage', '#/import-livres'].includes(current)) current = '#/catalogue';
   nav.innerHTML = NAV[u.role].map(([href, icon, label]) =>
-    `<a href="${href}" class="${current === href ? 'active' : ''}"><span class="nav-icon">${icon}</span><span>${label}</span></a>`).join('');
+    `<a href="${href}" class="${current === href ? 'active' : ''}" title="${label}"><span class="nav-icon">${icon}</span><span class="nav-label">${label}</span></a>`).join('');
   $('#user-box').innerHTML = `<a href="#/mon-compte" class="user-chip" title="Mon compte">
       <span class="avatar-sm">${esc(u.avatar ?? '🙂')}</span><span class="user-name">${esc(u.first_name)}</span></a>
     <button class="btn btn-ghost btn-sm" id="logout">Quitter</button>`;

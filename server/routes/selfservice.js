@@ -61,8 +61,17 @@ function childMessage(err) {
 
 export default function (r, deps = {}) {
   // Réglages de l'adulte connecté : libre-service pour ses classes, et maître / maîtresse (diplômes).
+  // Disposition du menu (tous les adultes) : barre en haut ou menu à gauche.
   r.put('/api/me/preferences', anyUser, ({ db, user, body }) => {
-    if (!['admin', 'enseignant'].includes(user.role)) throw new HttpError(403, 'Réservé aux enseignants');
+    if (user.role === 'eleve') throw new HttpError(403, 'Réservé aux adultes');
+    if (body.layout !== undefined) {
+      if (!['top', 'side'].includes(body.layout)) throw new HttpError(400, 'Disposition inconnue');
+      db.prepare('UPDATE users SET layout = ?, layout_tip_done = 1 WHERE id = ?').run(body.layout, user.id);
+    }
+    if (body.layout_tip_done) db.prepare('UPDATE users SET layout_tip_done = 1 WHERE id = ?').run(user.id);
+    if ((body.self_service !== undefined || body.sex !== undefined) && !['admin', 'enseignant'].includes(user.role)) {
+      throw new HttpError(403, 'Réservé aux enseignants');
+    }
     if (body.self_service !== undefined) db.prepare('UPDATE users SET self_service = ? WHERE id = ?').run(body.self_service ? 1 : 0, user.id);
     if (body.sex !== undefined) {
       if (!['F', 'M', null, ''].includes(body.sex)) throw new HttpError(400, 'Valeur inconnue');

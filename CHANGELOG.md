@@ -2,8 +2,17 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
-## [1.10.6] — 2026-12-13 · Politique de sécurité des pages
+## [1.10.6] — 2026-12-13 · Menu à gauche au choix, politique de sécurité des pages
 
+- **Nouveau : Mon compte → 🎨 Personnalisation.** Chaque adulte choisit la disposition du menu : **barre en haut**
+  (comme avant, par défaut) ou **menu à gauche**, sur fond vert, avec le nom de l'école en haut et le compte en bas.
+  Le choix est propre à chaque compte : la directrice peut avoir le menu à gauche, une enseignante la barre en haut,
+  sur le même ordinateur.
+  - Sur un écran moyen (1366 × 768, 1280 × 1024…), le menu à gauche n'affiche que les icônes, pour laisser la place
+    aux tableaux ; le nom de chaque entrée apparaît au survol. Dans une fenêtre étroite, la barre en haut revient.
+  - L'espace des élèves et le libre-service gardent toujours la barre en haut, plus simple pour les petits.
+  - Une astuce s'affiche **une seule fois** sur l'accueil, après une semaine d'utilisation, pour signaler ce choix
+    à qui ne l'a pas encore vu. Rien n'est demandé au premier démarrage.
 - **Deuxième barrière de sécurité (Content-Security-Policy)** : les pages de BCD indiquent au navigateur de n'exécuter
   que les fichiers de programme de BCD, et de ne contacter que BCD. Un texte piégé (titre de livre importé, notice…)
   qui contiendrait un bout de programme ne pourrait pas s'exécuter, même si l'échappement des textes l'avait laissé

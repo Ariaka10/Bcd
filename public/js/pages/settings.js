@@ -139,6 +139,19 @@ async function renderAccount(app) {
       <p class="muted small" style="margin:.3rem 0 0">Pour toutes mes classes. Le poste en libre-service s'ouvre depuis
         « Prêts » → « 🙋 Libre-service », et se ferme avec un mot de passe d'adulte.</p>
       ${u.self_service ? '<div class="actions"><a class="btn btn-primary" href="#/libre-service">▶️ Ouvrir le libre-service sur ce poste</a></div>' : ''}</div>` : ''}
+    ${u.role !== 'eleve' ? `<div class="card" style="max-width:640px" id="layout">
+      <h2 style="margin-top:0">🎨 Personnalisation</h2>
+      <p style="margin:.2rem 0 .7rem">Disposition du menu, pour mon compte seulement :</p>
+      <div class="layout-choice">
+        <label><input type="radio" name="layout" value="top" ${u.layout !== 'side' ? 'checked' : ''}>
+          <span class="layout-thumb top" aria-hidden="true"><span class="t-bar"></span><span class="t-body"><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+          Barre en haut</label>
+        <label><input type="radio" name="layout" value="side" ${u.layout === 'side' ? 'checked' : ''}>
+          <span class="layout-thumb side" aria-hidden="true"><span class="t-bar"></span><span class="t-body"><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+          Menu à gauche</label>
+      </div>
+      <p class="muted small" style="margin:.7rem 0 0">Sur un écran moyen, le menu à gauche n'affiche que les icônes (le nom apparaît au survol).
+        L'espace des élèves et le libre-service gardent toujours la barre en haut.</p></div>` : ''}
     ${['enseignant', 'catalogueur'].includes(u.role) ? '<div class="card" style="max-width:640px" id="guide-card"></div>' : ''}`;
   renderGuideCard($('#guide-card'));
   for (const b of $$('#avatars button')) {
@@ -147,6 +160,16 @@ async function renderAccount(app) {
       state.user.avatar = b.dataset.a;
       toast(u.role === 'eleve' ? 'Super, ton nouvel avatar est enregistré !' : 'Avatar enregistré');
       navigate(location.hash);
+    };
+  }
+  for (const input of $$('#layout input[name=layout]')) {
+    input.onchange = async () => {
+      try {
+        await api.put('/me/preferences', { layout: input.value });
+        state.user = (await api.get('/me')).user;
+        toast(input.value === 'side' ? 'Menu à gauche' : 'Barre en haut');
+        navigate(location.hash);
+      } catch (err) { toast(err.message, 'error'); }
     };
   }
   const prefs = $('#prefs');

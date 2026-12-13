@@ -10,6 +10,7 @@ import { knownKeys } from '../usb.js';
 import { coverStoresFor, completeRestore } from '../restore.js';
 import { STORE_FOLDER } from '../cover-store.js';
 import { writeBackup, backupFileName, autoBackup, listBackups, restoreFrom, resolveExtraDir, copyToExtraDir, checkBackup, contentsOf, latestBackupIn, resolveBackup } from '../backup.js';
+import { teacherScope, scopeSql } from './loans.js';
 
 function tempFile() {
   return path.join(os.tmpdir(), `bcd-${randomToken().slice(0, 12)}.sqlite`);
@@ -302,9 +303,14 @@ export default function (r, deps = {}) {
   // Statistiques détaillées d'une année scolaire (accueil → « Statistiques »).
   r.get('/api/stats/details', staff, ({ db, query }) => detailedStats(db, query.year));
 
-  r.get('/api/stats', staff, ({ db }) => {
+  r.get('/api/stats', staff, ({ db, user }) => {
     const today = localDate();
     const one = (sql, ...a) => db.prepare(sql).get(...a).n;
+    // Prêts en cours et retards : ceux des classes de l'enseignant·e (toute l'école pour l'admin).
+    const scope = teacherScope(db, user);
+    const sc = scope ? scopeSql(scope) : { sql: '1', args: [] };
+    const myLoans = (extra, ...a) => one(`SELECT COUNT(*) AS n FROM loans l LEFT JOIN users u ON u.id = l.user_id
+      WHERE l.returned_at IS NULL ${extra} AND ${sc.sql}`, ...a, ...sc.args);
     const year = new Date().getMonth() >= 8 ? new Date().getFullYear() : new Date().getFullYear() - 1;
     const schoolYearStart = `${year}-09-01`;
     return {
@@ -312,8 +318,9 @@ export default function (r, deps = {}) {
       copies: one('SELECT COUNT(*) AS n FROM copies'),
       students: one(`SELECT COUNT(*) AS n FROM users WHERE role = 'eleve' AND active = 1`),
       classes: one('SELECT COUNT(*) AS n FROM classes'),
-      active_loans: one('SELECT COUNT(*) AS n FROM loans WHERE returned_at IS NULL'),
-      overdue: one('SELECT COUNT(*) AS n FROM loans WHERE returned_at IS NULL AND due_at < ?', today),
+      active_loans: myLoans(''),
+      overdue: myLoans('AND l.due_at < ?', today),
+      scoped: Boolean(scope),
       loans_this_year: one('SELECT COUNT(*) AS n FROM loans WHERE loaned_at >= ?', schoolYearStart),
       by_type: db.prepare('SELECT doc_type, COUNT(*) AS n FROM documents GROUP BY doc_type ORDER BY n DESC').all(),
       top_documents: db.prepare(`SELECT d.id, d.title, d.cote, COUNT(*) AS n FROM loans l JOIN documents d ON d.id = l.document_id

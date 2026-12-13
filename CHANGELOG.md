@@ -2,6 +2,19 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.10.9] — 2026-12-14 · Retards et prêts en cours : chacun ses classes
+
+- **Menu des classes** dans l'onglet ⏰ Retards : on garde une seule classe pour le tableau, les **mots pour les
+  familles** et le fichier CSV. Plus besoin d'imprimer les retards de toute l'école.
+- **Chaque enseignante ne voit que ses classes** (celles où elle est rattachée dans Paramètres → Classes), plus ses
+  propres emprunts. Seul l'administrateur voit et choisit toutes les classes. Le serveur refuse aussi la classe
+  d'une collègue, même en tapant l'adresse à la main.
+- Une enseignante sans classe attribuée voit un message qui explique pourquoi la liste est vide.
+- **Prêts en cours** suivent la même règle : une enseignante ne voit que les livres sortis de ses classes, avec un
+  menu limité à ses classes. Le **comptoir** reste ouvert à tous les élèves, puisque n'importe qui peut tenir la BCD.
+- **Accueil** : pour une enseignante, les chiffres « prêts en cours » et « retards » comptent seulement ses classes
+  (« vos classes »). Le chiffre des prêts en cours mène maintenant directement à l'onglet Prêts en cours.
+
 ## [1.10.8] — 2026-12-14 · Couvertures de remplacement plus parlantes
 
 - **Livre sans couverture** : au lieu de l'icône de BCD et d'une lettre, la vignette montre maintenant le **titre en

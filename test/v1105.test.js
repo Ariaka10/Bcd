@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { LAUNCHER_NAME, LAUNCHER_TEXT, ensureBrowserLauncher } from '../electron/browser-launcher.js';
 
-const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('1.10.5 : le lanceur .cmd livré est celui que BCD recrée, en ASCII avec fins de ligne Windows', () => {
   const shipped = fs.readFileSync(path.join(root, 'build', LAUNCHER_NAME), 'latin1');

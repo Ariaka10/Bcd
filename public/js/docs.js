@@ -98,7 +98,7 @@ export async function renderDocsTab(box) {
   bind(box, st, () => renderDocsTab(box));
 }
 
-/** Carte « Guide d'utilisation » de Mon compte, pour les adultes qui n'ont pas accès aux Paramètres. */
+/** Carte « Guide d'utilisation » (onglet Aide des Paramètres), pour les adultes autres que l'administrateur. */
 export async function renderGuideCard(box) {
   if (!box) return;
   const st = await api.get('/docs').catch(() => null);

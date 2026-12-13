@@ -54,12 +54,13 @@ const NAV = {
   enseignant: [
     ['#/', '🏠', 'Accueil'], ['#/catalogue', '🔎', 'Catalogue'], ['#/document/nouveau', '➕', 'Ajouter'],
     ['#/prets', '📚', 'Prêts'], ['#/usagers', '👧', 'Ma classe'], ['#/listes', '📋', 'Listes'],
+    ['#/parametres', '⚙️', 'Paramètres'],
   ],
   eleve: [['#/', '🔎', 'Chercher un livre'], ['#/mes-prets', '📚', 'Mes livres']],
   // Compte « Ajout de livres » (bénévole, service civique, stagiaire) : catalogue seulement
   catalogueur: [
     ['#/', '🏠', 'Accueil'], ['#/document/nouveau', '➕', 'Ajouter'], ['#/inventaire', '📚', 'Tous les livres'],
-    ['#/catalogue', '🔎', 'Catalogue'],
+    ['#/catalogue', '🔎', 'Catalogue'], ['#/parametres', '⚙️', 'Paramètres'],
   ],
 };
 
@@ -87,7 +88,7 @@ const ROUTES = [
   [/^\/liste\/(\d+)$/, lists, ['admin', 'enseignant']],
   [/^\/etiquettes$/, etiquettes, ['admin', 'enseignant', 'catalogueur']],
   [/^\/desherbage$/, weeding, ['admin']],
-  [/^\/parametres$/, settings, ['admin']],
+  [/^\/parametres$/, settings, ['admin', 'enseignant', 'catalogueur']],
   [/^\/rentree$/, rentree, ['admin']],
   [/^\/classe\/(\d+)$/, users, ['admin', 'enseignant']],
   [/^\/mon-compte$/, settings, ['admin', 'enseignant', 'eleve', 'catalogueur']],
@@ -98,7 +99,7 @@ function renderNav() {
   const nav = $('#nav');
   const u = state.user;
   document.body.dataset.role = u?.role ?? 'anon';
-  // Menu à gauche : choix de l'adulte (Mon compte → Personnalisation). Jamais pour les élèves.
+  // Menu à gauche : choix de l'adulte (Paramètres → Mon compte → Personnalisation). Jamais pour les élèves.
   document.body.dataset.layout = u && u.role !== 'eleve' && u.layout === 'side' ? 'side' : 'top';
   $('#school-name').textContent = state.info?.school_name ?? 'BCD';
   $('#school-name').title = $('#school-name').textContent;
@@ -107,7 +108,7 @@ function renderNav() {
   if (['#/inventaire', '#/themes', '#/desherbage', '#/import-livres'].includes(current)) current = '#/catalogue';
   nav.innerHTML = NAV[u.role].map(([href, icon, label]) =>
     `<a href="${href}" class="${current === href ? 'active' : ''}" title="${label}"><span class="nav-icon">${icon}</span><span class="nav-label">${label}</span></a>`).join('');
-  $('#user-box').innerHTML = `<a href="#/mon-compte" class="user-chip" title="Mon compte">
+  $('#user-box').innerHTML = `<a href="${u.role === 'eleve' ? '#/mon-compte' : '#/parametres?t=compte'}" class="user-chip" title="Mon compte">
       <span class="avatar-sm">${esc(u.avatar ?? '🙂')}</span><span class="user-name">${esc(u.first_name)}</span></a>
     <button class="btn btn-ghost btn-sm" id="logout">Quitter</button>`;
   $('#logout').onclick = async () => {

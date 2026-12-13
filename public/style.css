@@ -880,3 +880,15 @@ body.kiosk .browser-quit { display: none; }
 .layout-thumb.side .t-bar { background: #1c4a42; border: 0; }
 .layout-thumb .t-body { padding: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; align-content: start; }
 .layout-thumb .t-body i { height: 26px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); }
+
+/* Paramètres → Mon compte (adultes) : cartes côte à côte, une colonne sur écran étroit */
+.account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+@media (max-width: 900px) { .account-grid { grid-template-columns: 1fr; } }
+.account-grid > .card { margin: 0; }
+.account-card h2 { font-size: 1.15rem; }
+.account-card label:not(.check):not(.layout-choice label) { display: grid; gap: .3rem; margin-bottom: .6rem; }
+.account-profile { display: flex; gap: 1rem; align-items: center; }
+.account-profile h2 { margin: 0; }
+.account-avatar { font-size: 3.2rem; line-height: 1; width: 4.6rem; height: 4.6rem; display: grid; place-items: center;
+  background: var(--bg); border-radius: 50%; flex: none; }
+#guide-card.account-card { max-width: 640px; }

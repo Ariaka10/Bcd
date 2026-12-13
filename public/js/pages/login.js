@@ -16,7 +16,7 @@ export function offerPassword() {
       Voulez-vous le protéger par un mot de passe ?</p>
     <label>Mot de passe (6 caractères minimum)<input type="password" name="new_password" minlength="6" autocomplete="new-password"></label>
     <label>Confirmer<input type="password" name="confirm" minlength="6" autocomplete="new-password"></label>
-    <p class="muted small" style="margin:0">Vous pourrez le modifier ou le retirer plus tard dans « Mon compte ».</p>
+    <p class="muted small" style="margin:0">Vous pourrez le modifier ou le retirer plus tard dans « Paramètres → Mon compte ».</p>
     <div class="actions"><button type="button" class="btn" id="no">Non merci</button>
       <button class="btn btn-primary">🔒 Définir ce mot de passe</button></div></form>`);
   $('#no', dlg).onclick = async () => {

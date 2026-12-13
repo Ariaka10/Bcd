@@ -513,14 +513,36 @@ function drawLog() {
 
 /* ---------- Tableaux de prêts ---------- */
 
+/**
+ * Classes qu'on peut choisir : toutes pour l'admin, les siennes pour un·e enseignant·e.
+ * Renvoie aussi le menu (vide s'il n'y a qu'une classe) et la phrase qui rappelle le périmètre.
+ */
+async function classScope(query, what) {
+  const admin = state.user.role === 'admin';
+  const classes = (await api.get('/classes')).filter((c) => admin || c.teacher_ids.includes(state.user.id));
+  const classId = classes.some((c) => String(c.id) === String(query.class_id)) ? String(query.class_id) : '';
+  const select = (id) => (admin || classes.length > 1 ? `<select id="${id}" style="width:auto" aria-label="Classe">
+      <option value="">${admin ? 'Toutes les classes' : 'Toutes mes classes'}</option>
+      ${classes.map((c) => `<option value="${c.id}" ${String(c.id) === classId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '');
+  const note = admin ? '' : !classes.length
+    ? `<p class="muted small no-print">Aucune classe ne vous est attribuée : seuls vos propres emprunts apparaissent ici. L'administrateur peut vous rattacher à une classe dans Paramètres → Classes.</p>`
+    : `<p class="muted small no-print">${what} de ${classes.length > 1 ? 'vos classes' : 'votre classe'} uniquement.</p>`;
+  return { admin, classes, classId, picked: classes.find((c) => String(c.id) === classId), select, note };
+}
+
 async function loanTable(el, query, tab) {
-  const classes = await api.get('/classes');
-  const loans = await api.get('/loans' + qs({ status: tab === 'history' ? 'history' : 'current', class_id: query.class_id, limit: tab === 'history' ? 300 : 2000 }));
+  // Prêts en cours : limités aux classes de l'enseignant·e ; l'historique reste celui de l'école.
+  const current = tab !== 'history';
+  const sc = current ? await classScope(query, 'Prêts') : null;
+  const classes = current ? sc.classes : await api.get('/classes');
+  const classId = current ? sc.classId : query.class_id;
+  const loans = await api.get('/loans' + qs({ status: current ? 'current' : 'history', class_id: classId || undefined, limit: current ? 2000 : 300 }));
   el.innerHTML = `<div class="row no-print" style="margin-bottom:.8rem">
-      <select id="class-filter" style="width:auto"><option value="">Toutes les classes</option>
-        ${classes.map((c) => `<option value="${c.id}" ${String(query.class_id) === String(c.id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+      ${current ? sc.select('class-filter') : `<select id="class-filter" style="width:auto"><option value="">Toutes les classes</option>
+        ${classes.map((c) => `<option value="${c.id}" ${String(query.class_id) === String(c.id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`}
       <span class="muted">${plural(loans.length, 'prêt')}</span><span class="grow"></span>
       <button class="btn" data-print>🖨️ Imprimer</button></div>
+    ${current ? sc.note : ''}
     ${loans.length ? `<div class="table-wrap"><table><thead><tr><th>Emprunteur</th><th>Classe</th><th>Document</th><th>N°</th>
       <th>Prêté le</th><th>${tab === 'history' ? 'Rendu le' : 'À rendre le'}</th>${tab === 'history' ? '' : '<th class="no-print"></th>'}</tr></thead>
       <tbody>${loans.map((l) => `<tr>
@@ -537,7 +559,8 @@ async function loanTable(el, query, tab) {
           <button class="btn btn-sm act" data-act="lost" data-id="${l.id}" title="Déclarer perdu">❓</button></td>`}
       </tr>`).join('')}</tbody></table></div>` : '<div class="empty">Aucun prêt.</div>'}`;
 
-  $('#class-filter').onchange = (e) => navigate('#/prets' + qs({ vue: tab, class_id: e.target.value }));
+  const filter = $('#class-filter', el);
+  if (filter) filter.onchange = (e) => navigate('#/prets' + qs({ vue: tab, class_id: e.target.value }));
   bindLoanActions(el);
 }
 
@@ -578,21 +601,13 @@ const who = (l) => (l.user_id
   : '📦 <b>Toute la classe</b>');
 
 async function overdue(el, query) {
-  const admin = state.user.role === 'admin';
   // L'admin choisit parmi toutes les classes ; un·e enseignant·e seulement parmi les siennes.
-  const classes = (await api.get('/classes')).filter((c) => admin || c.teacher_ids.includes(state.user.id));
-  const classId = classes.some((c) => String(c.id) === String(query.class_id)) ? String(query.class_id) : '';
+  const { classId, picked, select, note: scopeNote } = await classScope(query, 'Retards');
   const mode = query.mode === 'slips' ? 'slips' : 'table';
   const loans = await api.get('/loans' + qs({ status: 'overdue', class_id: classId || undefined }));
   const link = (o) => '#/retards' + qs({ class_id: classId || undefined, mode: mode === 'slips' ? 'slips' : undefined, ...o });
-  const picked = classes.find((c) => String(c.id) === classId);
-  const scopeNote = admin ? '' : !classes.length
-    ? '<p class="muted small no-print">Aucune classe ne vous est attribuée : seuls vos propres emprunts apparaissent ici. L\'administrateur peut vous rattacher à une classe dans Paramètres → Classes.</p>'
-    : `<p class="muted small no-print">Retards de ${classes.length > 1 ? 'vos classes' : 'votre classe'} uniquement.</p>`;
   el.innerHTML = `<div class="row no-print" style="margin-bottom:.8rem">
-      ${admin || classes.length > 1 ? `<select id="late-class" style="width:auto" aria-label="Classe">
-        <option value="">${admin ? 'Toutes les classes' : 'Toutes mes classes'}</option>
-        ${classes.map((c) => `<option value="${c.id}" ${String(c.id) === classId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : ''}
+      ${select('late-class')}
       <span class="muted">${plural(loans.length, 'livre')} en retard${picked ? ` en ${esc(picked.name)}` : ''}</span><span class="grow"></span>
       <a class="btn" href="${link({ mode: mode === 'slips' ? undefined : 'slips' })}">${mode === 'slips' ? '📋 Vue tableau' : '✉️ Mots pour les familles'}</a>
       <a class="btn" href="/api/loans/overdue.csv${qs({ class_id: classId || undefined })}" download>⬇️ CSV</a>

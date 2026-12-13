@@ -236,9 +236,9 @@ export function listLoans(db, q) {
   if (q.document_id) { where.push('l.document_id = ?'); args.push(Number(q.document_id)); }
   // Périmètre d'un·e enseignant·e (objet interne, jamais lu depuis l'URL) : ses classes et ses propres prêts.
   if (Array.isArray(q.scope?.classIds)) {
-    const ids = q.scope.classIds;
-    where.push(`(${ids.length ? `coalesce(l.class_id, u.class_id) IN (${ids.map(() => '?').join(',')}) OR ` : ''}l.user_id = ?)`);
-    args.push(...ids, q.scope.userId);
+    const s = scopeSql(q.scope);
+    where.push(s.sql);
+    args.push(...s.args);
   }
   if (q.q) {
     for (const t of normalize(q.q).split(' ').filter(Boolean)) {
@@ -297,25 +297,49 @@ function cancelReservation(db, id) {
 }
 
 /**
- * Retards : l'admin voit toute l'école ; un·e enseignant·e ne voit que ses classes
+ * Périmètre d'un·e enseignant·e : ses classes (class_teachers) et ses propres emprunts.
+ * null pour l'admin, qui voit toute l'école.
+ */
+export function teacherScope(db, user) {
+  if (user.role === 'admin') return null;
+  const classIds = db.prepare('SELECT class_id FROM class_teachers WHERE user_id = ?').all(user.id).map((c) => c.class_id);
+  return { classIds, userId: user.id };
+}
+
+/** Condition SQL du périmètre (alias l = loans, u = users de l'emprunteur). */
+export function scopeSql({ classIds, userId }) {
+  return {
+    sql: `(${classIds.length ? `coalesce(l.class_id, u.class_id) IN (${classIds.map(() => '?').join(',')}) OR ` : ''}l.user_id = ?)`,
+    args: [...classIds, userId],
+  };
+}
+
+/**
+ * Retards et prêts en cours : l'admin voit toute l'école ; un·e enseignant·e ne voit que ses classes
  * (et ses propres emprunts). Demander la classe d'un·e collègue est refusé.
  */
-export function overdueQuery(db, user, query) {
-  const q = { ...query, status: 'overdue' };
+export function scopedQuery(db, user, query, status) {
+  const q = { ...query, status };
   delete q.scope;
-  if (user.role === 'admin') return q;
-  const classIds = db.prepare('SELECT class_id FROM class_teachers WHERE user_id = ?').all(user.id).map((c) => c.class_id);
-  if (q.class_id && !classIds.includes(Number(q.class_id))) throw new HttpError(403, "Cette classe n'est pas la vôtre");
-  q.scope = { classIds, userId: user.id };
+  const scope = teacherScope(db, user);
+  if (!scope) return q;
+  if (q.class_id && !scope.classIds.includes(Number(q.class_id))) throw new HttpError(403, "Cette classe n'est pas la vôtre");
+  q.scope = scope;
   return q;
 }
 
+const SCOPED = new Set(['overdue', 'current']);
+
 export default function (r) {
-  r.get('/api/loans', staff, ({ db, query, user }) => listLoans(db, query.status === 'overdue' ? overdueQuery(db, user, query) : query));
+  r.get('/api/loans', staff, ({ db, query, user }) => {
+    const q = { ...query };
+    delete q.scope;
+    return listLoans(db, SCOPED.has(q.status) ? scopedQuery(db, user, q, q.status) : q);
+  });
 
   r.get('/api/loans/overdue.csv', staff, ({ db, query, res, user }) => {
     const rows = [['Classe', 'Nom', 'Prénom', 'Titre', 'Cote', 'N° du livre', 'Prêté le', 'À rendre le', 'Jours de retard']];
-    for (const l of listLoans(db, overdueQuery(db, user, query))) {
+    for (const l of listLoans(db, scopedQuery(db, user, query, 'overdue'))) {
       rows.push([l.class_name, l.last_name, l.first_name, l.title, l.cote, l.barcode, l.loaned_at.slice(0, 10), l.due_at, l.days_late]);
     }
     res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="retards.csv"' });

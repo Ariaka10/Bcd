@@ -17,6 +17,7 @@ import { createSecretStore } from './secrets.js';
 import { installDocs } from '../server/documentation.js';
 import { DatabaseSync } from 'node:sqlite';
 import { checkForUpdate, updateInfo, installUpdate, updateProgress } from './updater.js';
+import { ensureBrowserLauncher } from './browser-launcher.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SMOKE_TEST = process.env.BCD_SMOKE_TEST; // chemin d'un fichier de résultat : test automatique
@@ -128,6 +129,8 @@ async function start() {
   // Clés USB : repérées dès qu'elles sont branchées (sauvegarde proposée, ou faite si la clé est mémorisée).
   usb = createUsbWatcher(db, { listDrives, backupDir, onError: (e) => console.error('Clés USB :', e) }).start();
   // Guide, dossier RGPD et licence : copiés dans Documents\BCD\Documentation (le Word de l'école n'est jamais remplacé)
+  // Version zip passée par la mise à jour légère : lanceur « BCD dans le navigateur » en .cmd au lieu de l'ancien .vbs.
+  if (app.isPackaged && process.platform === 'win32') ensureBrowserLauncher(path.dirname(process.execPath));
   const docsDir = path.join(dataDir, 'Documentation');
   try {
     installDocs(app.getAppPath(), docsDir);

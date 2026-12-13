@@ -2,6 +2,16 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.10.5] — 2026-12-13 · « BCD dans le navigateur » sans VBScript
+
+- **Version zip : le lanceur `BCD dans le navigateur.vbs` devient `BCD dans le navigateur.cmd`.** Les PC de mairie
+  bloquent souvent les scripts VBScript (c'est une recommandation de sécurité courante), et Microsoft retire
+  VBScript de Windows. Un fichier `.cmd` est rarement bloqué : il s'utilise de la même façon (double-clic). Une
+  fenêtre noire s'affiche une fraction de seconde, le temps de lancer BCD.
+- Les versions zip déjà en service reçoivent le nouveau lanceur toutes seules : au premier démarrage après la mise à
+  jour, BCD pose le `.cmd` à côté de `BCD.exe` et retire l'ancien `.vbs`.
+- Version installée : rien ne change, le raccourci « BCD dans le navigateur » du menu Démarrer lance directement BCD.
+
 ## [1.10.4] — 2026-12-08 · « Tous les livres » plus léger
 
 - **« Tous les livres » par pages de 100** : avec une vraie BCD (2 200 livres), afficher tout l'inventaire d'un coup

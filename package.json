@@ -1,7 +1,7 @@
 {
   "name": "bcd",
   "productName": "BCD",
-  "version": "1.10.4",
+  "version": "1.10.5",
   "description": "Gestion de BCD (bibliothèque centre documentaire) pour l'école maternelle et élémentaire : catalogue, notices BnF par ISBN, prêts, élèves (import ONDE), thèmes, réservations, sauvegardes.",
   "author": "BCD",
   "type": "module",
@@ -74,8 +74,8 @@
     },
     "extraFiles": [
       {
-        "from": "build/BCD dans le navigateur.vbs",
-        "to": "BCD dans le navigateur.vbs"
+        "from": "build/BCD dans le navigateur.cmd",
+        "to": "BCD dans le navigateur.cmd"
       }
     ]
   }

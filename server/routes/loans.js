@@ -234,6 +234,12 @@ export function listLoans(db, q) {
   if (q.departed === '1') where.push('l.user_id IS NOT NULL AND u.active = 0'); // élèves partis avec un livre
   if (q.loan_class_id) { where.push('l.class_id = ?'); args.push(Number(q.loan_class_id)); }
   if (q.document_id) { where.push('l.document_id = ?'); args.push(Number(q.document_id)); }
+  // Périmètre d'un·e enseignant·e (objet interne, jamais lu depuis l'URL) : ses classes et ses propres prêts.
+  if (Array.isArray(q.scope?.classIds)) {
+    const ids = q.scope.classIds;
+    where.push(`(${ids.length ? `coalesce(l.class_id, u.class_id) IN (${ids.map(() => '?').join(',')}) OR ` : ''}l.user_id = ?)`);
+    args.push(...ids, q.scope.userId);
+  }
   if (q.q) {
     for (const t of normalize(q.q).split(' ').filter(Boolean)) {
       where.push(`(c.barcode = ? OR norm(coalesce(d.title, l.doc_title) || ' ' || coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')
@@ -290,12 +296,26 @@ function cancelReservation(db, id) {
   });
 }
 
-export default function (r) {
-  r.get('/api/loans', staff, ({ db, query }) => listLoans(db, query));
+/**
+ * Retards : l'admin voit toute l'école ; un·e enseignant·e ne voit que ses classes
+ * (et ses propres emprunts). Demander la classe d'un·e collègue est refusé.
+ */
+export function overdueQuery(db, user, query) {
+  const q = { ...query, status: 'overdue' };
+  delete q.scope;
+  if (user.role === 'admin') return q;
+  const classIds = db.prepare('SELECT class_id FROM class_teachers WHERE user_id = ?').all(user.id).map((c) => c.class_id);
+  if (q.class_id && !classIds.includes(Number(q.class_id))) throw new HttpError(403, "Cette classe n'est pas la vôtre");
+  q.scope = { classIds, userId: user.id };
+  return q;
+}
 
-  r.get('/api/loans/overdue.csv', staff, ({ db, query, res }) => {
+export default function (r) {
+  r.get('/api/loans', staff, ({ db, query, user }) => listLoans(db, query.status === 'overdue' ? overdueQuery(db, user, query) : query));
+
+  r.get('/api/loans/overdue.csv', staff, ({ db, query, res, user }) => {
     const rows = [['Classe', 'Nom', 'Prénom', 'Titre', 'Cote', 'N° du livre', 'Prêté le', 'À rendre le', 'Jours de retard']];
-    for (const l of listLoans(db, { ...query, status: 'overdue' })) {
+    for (const l of listLoans(db, overdueQuery(db, user, query))) {
       rows.push([l.class_name, l.last_name, l.first_name, l.title, l.cote, l.barcode, l.loaned_at.slice(0, 10), l.due_at, l.days_late]);
     }
     res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="retards.csv"' });

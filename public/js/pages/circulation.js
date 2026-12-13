@@ -578,14 +578,27 @@ const who = (l) => (l.user_id
   : '📦 <b>Toute la classe</b>');
 
 async function overdue(el, query) {
-  const loans = await api.get('/loans' + qs({ status: 'overdue' }));
-  const mode = query.mode ?? 'table';
+  const admin = state.user.role === 'admin';
+  // L'admin choisit parmi toutes les classes ; un·e enseignant·e seulement parmi les siennes.
+  const classes = (await api.get('/classes')).filter((c) => admin || c.teacher_ids.includes(state.user.id));
+  const classId = classes.some((c) => String(c.id) === String(query.class_id)) ? String(query.class_id) : '';
+  const mode = query.mode === 'slips' ? 'slips' : 'table';
+  const loans = await api.get('/loans' + qs({ status: 'overdue', class_id: classId || undefined }));
+  const link = (o) => '#/retards' + qs({ class_id: classId || undefined, mode: mode === 'slips' ? 'slips' : undefined, ...o });
+  const picked = classes.find((c) => String(c.id) === classId);
+  const scopeNote = admin ? '' : !classes.length
+    ? '<p class="muted small no-print">Aucune classe ne vous est attribuée : seuls vos propres emprunts apparaissent ici. L\'administrateur peut vous rattacher à une classe dans Paramètres → Classes.</p>'
+    : `<p class="muted small no-print">Retards de ${classes.length > 1 ? 'vos classes' : 'votre classe'} uniquement.</p>`;
   el.innerHTML = `<div class="row no-print" style="margin-bottom:.8rem">
-      <span class="muted">${plural(loans.length, 'livre')} en retard</span><span class="grow"></span>
-      <a class="btn" href="#/retards${mode === 'slips' ? '' : '?mode=slips'}">${mode === 'slips' ? '📋 Vue tableau' : '✉️ Mots pour les familles'}</a>
-      <a class="btn" href="/api/loans/overdue.csv" download>⬇️ CSV</a>
+      ${admin || classes.length > 1 ? `<select id="late-class" style="width:auto" aria-label="Classe">
+        <option value="">${admin ? 'Toutes les classes' : 'Toutes mes classes'}</option>
+        ${classes.map((c) => `<option value="${c.id}" ${String(c.id) === classId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : ''}
+      <span class="muted">${plural(loans.length, 'livre')} en retard${picked ? ` en ${esc(picked.name)}` : ''}</span><span class="grow"></span>
+      <a class="btn" href="${link({ mode: mode === 'slips' ? undefined : 'slips' })}">${mode === 'slips' ? '📋 Vue tableau' : '✉️ Mots pour les familles'}</a>
+      <a class="btn" href="/api/loans/overdue.csv${qs({ class_id: classId || undefined })}" download>⬇️ CSV</a>
       <button class="btn btn-primary" data-print>🖨️ Imprimer</button></div>
-    ${!loans.length ? '<div class="empty">🎉 Aucun retard !</div>' : mode === 'slips' ? slips(loans.filter((l) => l.user_id)) : [...groupByClass(loans)].map(([cls, list]) => `
+    ${scopeNote}
+    ${!loans.length ? `<div class="empty">🎉 Aucun retard${picked ? ` en ${esc(picked.name)}` : ''} !</div>` : mode === 'slips' ? slips(loans.filter((l) => l.user_id)) : [...groupByClass(loans)].map(([cls, list]) => `
       <div class="card" style="break-inside:avoid"><h2 style="margin-top:0">${esc(cls)} <span class="muted small">(${list.length})</span></h2>
       <div class="table-wrap"><table><thead><tr><th>Emprunteur</th><th>Document</th><th>N°</th><th>À rendre le</th><th class="num">Retard</th><th class="no-print"></th></tr></thead>
       <tbody>${list.map((l) => `<tr><td>${who(l)}</td><td>${esc(l.title)}</td>
@@ -593,6 +606,8 @@ async function overdue(el, query) {
         <td class="num"><span class="badge badge-late">${plural(l.days_late, 'jour')}</span></td>
         <td class="no-print nowrap"><button class="btn btn-sm act" data-act="return" data-id="${l.id}">Retour</button>
           <button class="btn btn-sm act" data-act="renew" data-id="${l.id}">⏩</button></td></tr>`).join('')}</tbody></table></div></div>`).join('')}`;
+  const sel = $('#late-class', el);
+  if (sel) sel.onchange = () => navigate(link({ class_id: sel.value || undefined }));
   bindLoanActions(el);
 }
 

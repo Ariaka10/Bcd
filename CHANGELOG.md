@@ -2,6 +2,15 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.10.6] — 2026-12-13 · Politique de sécurité des pages
+
+- **Deuxième barrière de sécurité (Content-Security-Policy)** : les pages de BCD indiquent au navigateur de n'exécuter
+  que les fichiers de programme de BCD, et de ne contacter que BCD. Un texte piégé (titre de livre importé, notice…)
+  qui contiendrait un bout de programme ne pourrait pas s'exécuter, même si l'échappement des textes l'avait laissé
+  passer. Les couvertures venues d'Internet (« Chercher par titre et auteur ») restent affichées.
+- Pour cela, les boutons « Imprimer » et « Retour » et le retrait des couvertures introuvables ne sont plus écrits
+  dans le HTML des pages : ils fonctionnent de la même façon, y compris dans l'aperçu avant impression.
+
 ## [1.10.5] — 2026-12-13 · « BCD dans le navigateur » sans VBScript
 
 - **Version zip : le lanceur `BCD dans le navigateur.vbs` devient `BCD dans le navigateur.cmd`.** Les PC de mairie

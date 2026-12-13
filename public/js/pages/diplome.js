@@ -13,7 +13,7 @@ const today = () => new Date().toLocaleDateString('fr-FR', { day: 'numeric', mon
   .replace(/^1 /, '1er ');
 
 function bookTile(b, i) {
-  const img = b.cover_url ? `<img src="${esc(b.cover_url)}" alt="" onerror="this.remove()">` : '';
+  const img = b.cover_url ? `<img src="${esc(b.cover_url)}" alt="" data-cover>` : '';
   return `<div class="dip-book"><div class="dip-cover" style="background:${TILE_COLORS[i % TILE_COLORS.length]}">
       <span>${esc(b.title)}</span>${img}</div>
     <span class="dip-face">${b.rating ? FACES[b.rating] : ''}</span></div>`;
@@ -46,7 +46,7 @@ export async function render(app, { query }) {
         À imprimer en <b>A4 paysage</b>, en couleur.</p>
       ${missing ? `<p class="badge badge-warn">Indiquez « la maîtresse » ou « le maître » dans Mon compte (ou dans la fiche de l'enseignant·e)
         pour que la signature soit exacte.</p>` : ''}</div>
-      <div class="row"><a href="javascript:history.back()" class="btn btn-back"><span class="arrow">⬅</span> Retour</a>
+      <div class="row"><a href="#" data-back class="btn btn-back"><span class="arrow">⬅</span> Retour</a>
         <button class="btn btn-primary" id="print-dip">🖨️ Imprimer</button></div></div>
     <div class="diplomas">${r.diplomas.map((d) => diploma(d, r.school_name, r.school_year)).join('')}</div>`;
   // Feuilles A4 paysage déjà mises en page : impression sans marge ajoutée.

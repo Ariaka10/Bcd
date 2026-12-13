@@ -9,6 +9,19 @@ import { installScanner, setScanFallback, clearScanHandlers } from './scanner.js
 // Tous les boutons « Imprimer » (et Ctrl+P) ouvrent d'abord l'aperçu avant impression.
 // Une page affichée par morceaux (« Tous les livres ») a son propre bouton, qui charge tout avant l'aperçu.
 window.bcdPrint = () => { const own = document.querySelector('[data-print-all]'); return own ? own.click() : printPreview(); };
+// Boutons « Imprimer » des pages (attribut data-print) : pas de onclick=… dans le HTML, que la politique de
+// sécurité des pages (CSP) interdit.
+document.addEventListener('click', (e) => {
+  if (e.target.closest?.('[data-print]')) { e.preventDefault(); window.bcdPrint(); }
+  // Boutons « Retour » (attribut data-back) : la CSP interdit aussi les liens javascript:…
+  if (e.target.closest?.('[data-back]')) { e.preventDefault(); history.back(); }
+});
+// Couvertures (attribut data-cover) : retirées si l'image manque ou n'est qu'un pixel (Amazon, Open Library),
+// pour laisser voir la couverture dessinée en dessous. Ces évènements ne remontent pas : écoute à la capture.
+document.addEventListener('error', (e) => { if (e.target.matches?.('img[data-cover]')) e.target.remove(); }, true);
+document.addEventListener('load', (e) => {
+  if (e.target.matches?.('img[data-cover]') && e.target.naturalWidth < 2) e.target.remove();
+}, true);
 window.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
     e.preventDefault();

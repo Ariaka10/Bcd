@@ -65,7 +65,7 @@ async function renderList(app, id, query) {
         <a class="btn" href="#/catalogue${qs({ list_id: l.id })}" title="Ouvrir dans le catalogue">🔎 Catalogue</a>
         <button class="btn" id="labels">🏷️ Étiquettes</button>
         <a class="btn" href="/api/lists/${l.id}/export.csv" download>⬇️ CSV</a>
-        <button class="btn btn-primary" onclick="bcdPrint()">🖨️ Imprimer</button>
+        <button class="btn btn-primary" data-print>🖨️ Imprimer</button>
         <button class="btn btn-danger" id="del">🗑️</button></div></div>
     <div class="card">
       <h1>${esc(l.name)}</h1>

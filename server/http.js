@@ -75,15 +75,38 @@ const MIME = {
   '.webmanifest': 'application/manifest+json',
 };
 
+/**
+ * Politique de sécurité des pages (Content-Security-Policy) : deuxième barrière derrière l'échappement des textes.
+ * Le navigateur n'exécute que les fichiers de programme de BCD (aucun script écrit dans la page, aucun attribut
+ * onclick=…), et la page ne contacte que BCD. Les images peuvent venir d'Internet : couvertures proposées par
+ * « Chercher par titre et auteur » avant leur enregistrement. Les styles écrits dans la page restent permis
+ * (attributs style=…, aperçu avant impression).
+ */
+export const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self'",
+  "font-src 'self' data:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join('; ');
+
 export function serveStatic(root, req, res, pathname) {
   let rel = decodeURIComponent(pathname);
   if (rel === '/' || !path.extname(rel)) rel = '/index.html';
   const file = path.normalize(path.join(root, rel));
   if (!file.startsWith(root)) return false;
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
+  const html = path.extname(file) === '.html';
   res.writeHead(200, {
     'Content-Type': MIME[path.extname(file)] ?? 'application/octet-stream',
     'Cache-Control': 'no-cache',
+    'X-Content-Type-Options': 'nosniff',
+    ...(html ? { 'Content-Security-Policy': CSP } : {}),
   });
   fs.createReadStream(file).pipe(res);
   return true;

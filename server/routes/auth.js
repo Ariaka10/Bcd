@@ -60,7 +60,7 @@ export default function (r, deps = {}) {
     ORDER BY role = 'admin', first_name, last_name`).all());
 
   r.post('/api/login/carte', (ctx) => {
-    const u = ctx.db.prepare(`SELECT * FROM users WHERE id = ? AND role != 'eleve' AND active = 1`).get(ctx.body.user_id);
+    const u = ctx.db.prepare(`SELECT * FROM users WHERE id = ? AND role != 'eleve' AND active = 1`).get(Number(ctx.body.user_id) || 0);
     if (!u) throw new HttpError(404, 'Compte introuvable');
     if (u.role === 'admin' || u.password_hash) {
       if (!verifyPassword(ctx.body.password, u.password_hash)) throw new HttpError(401, 'Mot de passe incorrect');
@@ -82,7 +82,7 @@ export default function (r, deps = {}) {
 
   r.post('/api/login/eleve', (ctx) => {
     const { user_id, code } = ctx.body;
-    const u = ctx.db.prepare(`SELECT * FROM users WHERE id = ? AND role = 'eleve' AND active = 1`).get(user_id);
+    const u = ctx.db.prepare(`SELECT * FROM users WHERE id = ? AND role = 'eleve' AND active = 1`).get(Number(user_id) || 0);
     if (!u) throw new HttpError(404, 'Élève introuvable');
     if (u.secret_code) {
       const given = Array.isArray(code) ? code.join('') : String(code ?? '');

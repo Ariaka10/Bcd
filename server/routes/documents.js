@@ -535,17 +535,17 @@ export default function (r, deps) {
     return { barcodes: addCopies(db, Number(params.id), { count: body.count ?? (body.barcode ? 0 : 1), barcodes: body.barcode ? [body.barcode] : [], ...issue }) };
   }));
 
-  r.get('/api/copies/by-barcode/:code', staff, ({ db, params }) => {
+  r.get('/api/copies/by-barcode/:code', staff, ({ db, params, user }) => {
     const code = String(params.code).trim();
     let c = db.prepare('SELECT id, document_id FROM copies WHERE barcode = ? COLLATE NOCASE').get(code);
     if (!c) {
       // Lecture de l'ISBN au lieu du code-barres de l'exemplaire.
       const isbn = toIsbn13(code);
       const doc = isbn && db.prepare('SELECT id FROM documents WHERE isbn = ?').get(isbn);
-      if (doc) return { document: getDocument(db, doc.id, { role: 'admin' }), by_isbn: true };
+      if (doc) return { document: getDocument(db, doc.id, user), by_isbn: true };
       throw new HttpError(404, `Aucun exemplaire « ${code} »`);
     }
-    return { copy_id: c.id, document: getDocument(db, c.document_id, { role: 'admin' }) };
+    return { copy_id: c.id, document: getDocument(db, c.document_id, user) };
   });
 
   r.put('/api/copies/:id', catalog, ({ db, params, body }) => {

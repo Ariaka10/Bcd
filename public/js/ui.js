@@ -146,16 +146,24 @@ export function firstAuthor(authors) {
 function wrapLines(text, width, max) {
   const lines = [];
   let line = '';
-  for (const word of String(text ?? '').trim().split(/\s+/).filter(Boolean)) {
-    const w = word.length > width ? word.slice(0, width - 1) + '-' : word;
-    if (!line) line = w;
-    else if (line.length + 1 + w.length <= width) line += ' ' + w;
-    else { lines.push(line); line = w; }
+  for (let word of String(text ?? '').trim().split(/\s+/).filter(Boolean)) {
+    // Mot trop long (« Anticonstitutionnellement ») : coupé avec un tiret, la suite passe à la ligne.
+    while (word.length > width) {
+      if (line) { lines.push(line); line = ''; }
+      lines.push(word.slice(0, width - 1) + '-');
+      word = word.slice(width - 1);
+    }
+    if (!line) line = word;
+    else if (line.length + 1 + word.length <= width) line += ' ' + word;
+    else { lines.push(line); line = word; }
   }
   if (line) lines.push(line);
   if (lines.length > max) {
     lines.length = max;
-    lines[max - 1] = lines[max - 1].replace(/\s*\S*$/, '').trimEnd() + ' …';
+    const last = lines[max - 1];
+    // On retire le dernier mot pour placer « … », sauf s'il est seul sur la ligne.
+    const cut = last.includes(' ') ? last.replace(/\s*\S*$/, '') : last.replace(/-$/, '').slice(0, width - 2);
+    lines[max - 1] = cut.trimEnd() + ' …';
   }
   return lines;
 }

@@ -2,6 +2,22 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
+## [1.10.10] — 2026-12-14 · Chasse aux bugs
+
+Une journée de vérification complète : chaque écran ouvert avec chaque rôle (administrateur, enseignante, compte
+Ajout de livres, élève, petit écran), plus de 450 clics automatiques sur tous les boutons, et 1 658 appels au serveur
+avec des données volontairement absurdes. Aucune erreur dans les écrans ; voici ce qui a été corrigé.
+
+- **Le serveur ne répond plus jamais « Erreur interne » à des données mal formées** : une requête vide, un texte ou
+  une liste à la place des informations attendues, un identifiant manquant ou de travers sont maintenant refusés
+  avec un message clair. Cela ne pouvait pas arriver en utilisant BCD normalement, mais un plantage de ce genre
+  aurait pu masquer un vrai problème.
+- **Recherche d'un exemplaire par son code-barres** (fonction interne, pas encore utilisée par les écrans) : elle
+  plantait à chaque appel. Corrigée et testée, pour le jour où elle servira.
+- **Couvertures de remplacement** : un mot très long (« Anticonstitutionnellement ») est coupé avec un tiret et la
+  suite passe à la ligne, au lieu d'être perdue. Quand le titre est trop long, la dernière ligne garde toujours un
+  bout de mot avant « … » (elle pouvait n'afficher que « … »).
+
 ## [1.10.9] — 2026-12-14 · Mon compte, menu au choix, couvertures, retards par classe
 
 Cette entrée regroupe les versions **1.10.6 à 1.10.9** (13 et 14 décembre 2026). Les numéros entre crochets

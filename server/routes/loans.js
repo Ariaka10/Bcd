@@ -267,6 +267,8 @@ export function listReservations(db, { user_id, document_id } = {}) {
 
 export function createReservation(db, { document_id, user_id, created_by }) {
   return tx(db, () => {
+    document_id = Number(document_id) || 0;
+    user_id = Number(user_id) || 0;
     const doc = db.prepare('SELECT id, title FROM documents WHERE id = ?').get(document_id);
     if (!doc) throw new HttpError(404, 'Document introuvable');
     if (!db.prepare('SELECT 1 FROM users WHERE id = ? AND active = 1').get(user_id)) throw new HttpError(404, 'Usager introuvable');

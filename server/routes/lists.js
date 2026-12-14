@@ -19,6 +19,7 @@ function addItems(db, listId, ids) {
   const max = db.prepare('SELECT coalesce(MAX(position), 0) AS m FROM list_items WHERE list_id = ?').get(listId).m;
   const ins = db.prepare('INSERT OR IGNORE INTO list_items (list_id, document_id, position) VALUES (?, ?, ?)');
   let added = 0;
+  if (!Array.isArray(ids)) return 0;
   ids.forEach((id, i) => { added += Number(ins.run(listId, Number(id), max + i + 1).changes); });
   return added;
 }

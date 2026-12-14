@@ -2,59 +2,77 @@
 
 Toutes les évolutions notables de **BCD**. Les numéros suivent la forme `majeure.mineure.correctif`.
 
-## [1.10.9] — 2026-12-14 · Retards et prêts en cours : chacun ses classes
+## [1.10.10] — 2026-12-14 · Chasse aux bugs
 
-- **Menu des classes** dans l'onglet ⏰ Retards : on garde une seule classe pour le tableau, les **mots pour les
+Une journée de vérification complète : chaque écran ouvert avec chaque rôle (administrateur, enseignante, compte
+Ajout de livres, élève, petit écran), plus de 450 clics automatiques sur tous les boutons, et 1 658 appels au serveur
+avec des données volontairement absurdes. Aucune erreur dans les écrans ; voici ce qui a été corrigé.
+
+- **Le serveur ne répond plus jamais « Erreur interne » à des données mal formées** : une requête vide, un texte ou
+  une liste à la place des informations attendues, un identifiant manquant ou de travers sont maintenant refusés
+  avec un message clair. Cela ne pouvait pas arriver en utilisant BCD normalement, mais un plantage de ce genre
+  aurait pu masquer un vrai problème.
+- **Recherche d'un exemplaire par son code-barres** (fonction interne, pas encore utilisée par les écrans) : elle
+  plantait à chaque appel. Corrigée et testée, pour le jour où elle servira.
+- **Couvertures de remplacement** : un mot très long (« Anticonstitutionnellement ») est coupé avec un tiret et la
+  suite passe à la ligne, au lieu d'être perdue. Quand le titre est trop long, la dernière ligne garde toujours un
+  bout de mot avant « … » (elle pouvait n'afficher que « … »).
+
+## [1.10.9] — 2026-12-14 · Mon compte, menu au choix, couvertures, retards par classe
+
+Cette entrée regroupe les versions **1.10.6 à 1.10.9** (13 et 14 décembre 2026). Les numéros entre crochets
+indiquent la version qui a apporté chaque nouveauté.
+
+### 👤 Mon compte et personnalisation
+
+- **« Mon compte » devient le premier onglet de ⚙️ Paramètres** [1.10.7]. Jusqu'ici, on n'y arrivait qu'en cliquant
+  sur son prénom en haut à droite, et beaucoup ne le trouvaient jamais.
+  - Les **enseignant·es** et le compte **Ajout de livres** ont maintenant, eux aussi, une entrée ⚙️ Paramètres, avec
+    deux onglets seulement : *Mon compte* et *Aide et documents* (le guide d'utilisation). Les réglages de l'école,
+    du catalogue, des sauvegardes et des mises à jour restent réservés à l'administrateur.
+  - Le prénom en haut à droite et l'ancienne adresse mènent au même endroit.
+- **Page réorganisée** [1.10.7] : des cartes sur deux colonnes (une seule sur écran étroit) : le profil (avatar, nom,
+  identifiant) et le mot de passe, puis la personnalisation et « Pour mes élèves ». La grande grille d'avatars s'ouvre
+  dans une fenêtre avec « Changer d'avatar ». Les élèves gardent leur page actuelle.
+- **Menu à gauche, au choix** (Mon compte → 🎨 Personnalisation) [1.10.6] : **barre en haut** (par défaut) ou **menu à
+  gauche**, sur fond vert, avec le nom de l'école en haut et le compte en bas. Le choix est propre à chaque compte,
+  sur le même ordinateur.
+  - Sur un écran moyen (1366 × 768, 1280 × 1024…), le menu à gauche n'affiche que les icônes ; le nom apparaît au
+    survol. Dans une fenêtre étroite, la barre en haut revient.
+  - L'espace des élèves et le libre-service gardent toujours la barre en haut, plus simple pour les petits.
+  - Une astuce s'affiche **une seule fois** sur l'accueil, après une semaine d'utilisation. Rien n'est demandé au
+    premier démarrage.
+
+### ⏰ Retards et prêts : chacun ses classes
+
+- **Menu des classes dans l'onglet Retards** [1.10.9] : on garde une seule classe pour le tableau, les **mots pour les
   familles** et le fichier CSV. Plus besoin d'imprimer les retards de toute l'école.
-- **Chaque enseignante ne voit que ses classes** (celles où elle est rattachée dans Paramètres → Classes), plus ses
-  propres emprunts. Seul l'administrateur voit et choisit toutes les classes. Le serveur refuse aussi la classe
-  d'une collègue, même en tapant l'adresse à la main.
-- Une enseignante sans classe attribuée voit un message qui explique pourquoi la liste est vide.
-- **Prêts en cours** suivent la même règle : une enseignante ne voit que les livres sortis de ses classes, avec un
-  menu limité à ses classes. Le **comptoir** reste ouvert à tous les élèves, puisque n'importe qui peut tenir la BCD.
-- **Accueil** : pour une enseignante, les chiffres « prêts en cours » et « retards » comptent seulement ses classes
-  (« vos classes »). Le chiffre des prêts en cours mène maintenant directement à l'onglet Prêts en cours.
+- **Chaque enseignante ne voit que ses classes** [1.10.9] (celles où elle est rattachée dans Paramètres → Classes),
+  plus ses propres emprunts, dans les **Retards** et les **Prêts en cours**. Seul l'administrateur voit et choisit
+  toutes les classes. Le serveur refuse la classe d'une collègue, même en tapant l'adresse à la main.
+  - Une enseignante sans classe attribuée voit un message qui explique pourquoi la liste est vide.
+  - Le **comptoir** reste ouvert à tous les élèves, puisque n'importe qui peut tenir la BCD. L'historique, la fin
+    d'année et les élèves partis ne changent pas.
+- **Accueil** [1.10.9] : pour une enseignante, les chiffres « prêts en cours » et « retards » comptent seulement ses
+  classes (« vos classes »). Le chiffre des prêts en cours mène directement à l'onglet Prêts en cours.
 
-## [1.10.8] — 2026-12-14 · Couvertures de remplacement plus parlantes
+### 📚 Couvertures de remplacement
 
-- **Livre sans couverture** : au lieu de l'icône de BCD et d'une lettre, la vignette montre maintenant le **titre en
+- **Livre sans couverture** [1.10.8] : au lieu de l'icône de BCD et d'une lettre, la vignette montre le **titre en
   entier** et le **premier auteur**, sur la **couleur du thème** du livre, avec son **emoji** (🐾, 🏰, 💛…).
   - Sans thème, une couleur sobre, toujours la même pour un titre donné, et l'emoji 📖.
   - Le texte passe en foncé sur les couleurs claires (jaune…) pour rester lisible.
-  - Dans les petites vignettes (listes, comptoir), le texte serait illisible : seules la couleur, l'emoji et
-    l'initiale restent.
-  - Rien n'est enregistré : la vignette est dessinée à l'affichage, elle suit donc les changements de titre ou de thème.
+  - Dans les petites vignettes (listes, comptoir), seules la couleur, l'emoji et l'initiale restent.
+  - Rien n'est enregistré : la vignette suit les changements de titre ou de thème.
 
-## [1.10.7] — 2026-12-14 · « Mon compte » dans les Paramètres, pour chaque adulte
+### 🔒 Sécurité
 
-- **« Mon compte » devient le premier onglet de ⚙️ Paramètres.** Jusqu'ici, on n'y arrivait qu'en cliquant sur son
-  prénom en haut à droite, et beaucoup ne le trouvaient jamais (ni la Personnalisation qu'il contient).
-  - Les **enseignant·es** et le compte **Ajout de livres** ont maintenant, eux aussi, une entrée ⚙️ Paramètres dans
-    le menu, avec deux onglets seulement : *Mon compte* et *Aide et documents* (le guide d'utilisation).
-    Les réglages de l'école, du catalogue, des sauvegardes et des mises à jour restent réservés à l'administrateur.
-  - Le prénom en haut à droite et l'ancienne adresse mènent au même endroit.
-- **Page « Mon compte » réorganisée** : des cartes côte à côte, sur deux colonnes (une seule sur écran étroit) :
-  le profil (avatar, nom, identifiant) et le mot de passe, puis la personnalisation et « Pour mes élèves ».
-  La grande grille d'avatars, qui occupait tout l'écran, s'ouvre maintenant dans une fenêtre avec « Changer d'avatar ».
-  Les élèves gardent leur page actuelle, où ils choisissent leur avatar directement.
-
-## [1.10.6] — 2026-12-13 · Menu à gauche au choix, politique de sécurité des pages
-
-- **Nouveau : Mon compte → 🎨 Personnalisation.** Chaque adulte choisit la disposition du menu : **barre en haut**
-  (comme avant, par défaut) ou **menu à gauche**, sur fond vert, avec le nom de l'école en haut et le compte en bas.
-  Le choix est propre à chaque compte : la directrice peut avoir le menu à gauche, une enseignante la barre en haut,
-  sur le même ordinateur.
-  - Sur un écran moyen (1366 × 768, 1280 × 1024…), le menu à gauche n'affiche que les icônes, pour laisser la place
-    aux tableaux ; le nom de chaque entrée apparaît au survol. Dans une fenêtre étroite, la barre en haut revient.
-  - L'espace des élèves et le libre-service gardent toujours la barre en haut, plus simple pour les petits.
-  - Une astuce s'affiche **une seule fois** sur l'accueil, après une semaine d'utilisation, pour signaler ce choix
-    à qui ne l'a pas encore vu. Rien n'est demandé au premier démarrage.
-- **Deuxième barrière de sécurité (Content-Security-Policy)** : les pages de BCD indiquent au navigateur de n'exécuter
+- **Deuxième barrière (Content-Security-Policy)** [1.10.6] : les pages de BCD indiquent au navigateur de n'exécuter
   que les fichiers de programme de BCD, et de ne contacter que BCD. Un texte piégé (titre de livre importé, notice…)
-  qui contiendrait un bout de programme ne pourrait pas s'exécuter, même si l'échappement des textes l'avait laissé
-  passer. Les couvertures venues d'Internet (« Chercher par titre et auteur ») restent affichées.
-- Pour cela, les boutons « Imprimer » et « Retour » et le retrait des couvertures introuvables ne sont plus écrits
-  dans le HTML des pages : ils fonctionnent de la même façon, y compris dans l'aperçu avant impression.
+  ne pourrait pas s'exécuter, même si l'échappement des textes l'avait laissé passer. Les couvertures venues
+  d'Internet restent affichées.
+  - Les boutons « Imprimer » et « Retour » et le retrait des couvertures introuvables ne sont plus écrits dans le
+    HTML des pages : ils fonctionnent de la même façon, y compris dans l'aperçu avant impression.
 
 ## [1.10.5] — 2026-12-13 · « BCD dans le navigateur » sans VBScript
 

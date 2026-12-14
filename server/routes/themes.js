@@ -42,7 +42,7 @@ export default function (r) {
 
   r.post('/api/themes/order', admin, ({ db, body }) => tx(db, () => {
     const upd = db.prepare('UPDATE themes SET position = ? WHERE id = ?');
-    (body.ids ?? []).forEach((id, i) => upd.run(i + 1, Number(id)));
+    (Array.isArray(body.ids) ? body.ids : []).forEach((id, i) => upd.run(i + 1, Number(id)));
     return { ok: true };
   }));
 

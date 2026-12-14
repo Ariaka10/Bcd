@@ -42,11 +42,16 @@ export async function readRaw(req, limit) {
 export async function readJson(req, limit = 10 * 1024 * 1024) {
   const buf = await readRaw(req, limit);
   if (!buf.length) return {};
+  let data;
   try {
-    return JSON.parse(buf.toString('utf8'));
+    data = JSON.parse(buf.toString('utf8'));
   } catch {
     throw new HttpError(400, 'JSON invalide');
   }
+  // Toutes les routes attendent un objet { … } : null, un tableau ou un texte seul sont refusés ici
+  // plutôt que de faire planter la route (« Erreur interne »).
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) throw new HttpError(400, 'Données invalides');
+  return data;
 }
 
 export function parseCookies(header) {

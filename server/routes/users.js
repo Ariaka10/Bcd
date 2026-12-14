@@ -237,7 +237,7 @@ export default function (r) {
 
   /** Actions groupées : archiver, réactiver, changer de classe, supprimer. */
   r.post('/api/users/batch', admin, ({ db, body, user }) => tx(db, () => {
-    const ids = (body.ids ?? []).map(Number).filter((id) => id !== user.id);
+    const ids = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter((id) => id !== user.id);
     let done = 0;
     const skipped = [];
     for (const id of ids) {
